@@ -1,13 +1,13 @@
 # Compass Timetable
 
-A Firefox extension that replaces the [Compass](https://www.compass.education/) school portal with a faster,  customisable interface: a timetable (week, month and term views), a home page of widgets, learning tasks with grades, news, events, staff, classes, locations, attendance and more. It is built from Compass's own web requests, made from your own browser while you are logged in.
+A Firefox extension that replaces the [Compass](https://www.compass.education/) school portal with a faster, more customisable interface: a timetable (week, month and term views), a home page of widgets, learning tasks with grades, news, events, staff, classes, locations, attendance and more. It is built from Compass's own web requests, made from your own browser while you are logged in.
 
 > This project is not made by, affiliated with, or endorsed by Compass Education. It only reads and changes what *you* can already see and do in your own Compass account.
 
 ## Install (from source)
 
 1. Download or clone this repository.
-2. In Firefox open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…** and pick `manifest.json`.
+2. In Firefox open `about:debugging`, click "This Firefox", choose **Load Temporary Add-on…** and pick `manifest.json`.
    (Temporary add-ons last until Firefox restarts. For a permanent install, package the folder with [`web-ext build`](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/) and sign it, or use Firefox Developer Edition / Nightly with `xpinstall.signatures.required` turned off.)
 3. Open your school's Compass website and log in. Use the **Custom view** button (top right) to switch between this interface and the original.
 
@@ -39,6 +39,9 @@ Any address ending in `.compass.education` works with no setup. If your school's
 | `https://api.open-meteo.com/*`, `https://geocoding-api.open-meteo.com/*` | The weather widget. |
 | Optional: any `https://` site | Only the single address you choose to add, when you add it. |
 
+## Quirks/Bugs
+- Sometimes, Compass will randomly log you out. If school widgets and data show HTTP 500 error, switch back to original view and log in there.
+
 ## Development
 
 - No build step and no dependencies: plain JavaScript content scripts that share one global scope (listed in order in `manifest.json`), one stylesheet (`content/timetable.css`) loaded into a shadow root, and a small event page (`background.js`).
@@ -48,4 +51,4 @@ Any address ending in `.compass.education` works with no setup. If your school's
 
 ## Licence
 
-Add a licence file of your choice (for example MIT) before publishing. The liquid glass effects are based on the techniques in the Liquid Glass Framework (MIT) and ybouane/liquidglass; see `THIRD_PARTY_NOTICES.md`.
+The liquid glass effects are based on the techniques in the Liquid Glass Framework (MIT) and ybouane/liquidglass; see `THIRD_PARTY_NOTICES.md`.
