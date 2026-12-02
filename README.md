@@ -30,7 +30,7 @@ Any address ending in `.compass.education` works with no setup. If your school's
 - Everything is stored in your browser (`storage.local`). Nothing is sent to any server run by this project, and there is no analytics.
 - The extension talks to your Compass site (as you, using your existing login) and, for the weather widget only, to [Open-Meteo](https://open-meteo.com/) (place name and coordinates).
 - Photos of other people, events and so on are fetched from Compass only when you look at them, and only what you could already open in Compass is shown. Medical details and emergency contacts that appear in some Compass responses are never read or displayed.
-- Backend api stuff may be introduced later but will only collect vote info and responses, the rest will be announcement based.
+- Backend API stuff may be introduced later but will only collect vote info and responses, the rest will be announcement based. This will be communicated and optional features.
 
 ## Permissions
 
