@@ -4,6 +4,8 @@ A Firefox extension that replaces the [Compass](https://www.compass.education/) 
 
 > This project is not made by, affiliated with, or endorsed by Compass Education. It only reads and changes what *you* can already see and do in your own Compass account.
 
+⚠️VIBECODED SLOP
+
 ## Install (from source)
 
 1. Download or clone this repository.
