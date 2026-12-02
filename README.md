@@ -4,7 +4,7 @@ A Firefox extension that replaces the [Compass](https://www.compass.education/) 
 
 > This project is not made by, affiliated with, or endorsed by Compass Education. It only reads and changes what *you* can already see and do in your own Compass account.
 
-⚠️VIBECODED SLOP
+⚠️VIBECODED SLOP 😇
 
 ## Install (from source)
 
@@ -30,6 +30,7 @@ Any address ending in `.compass.education` works with no setup. If your school's
 - Everything is stored in your browser (`storage.local`). Nothing is sent to any server run by this project, and there is no analytics.
 - The extension talks to your Compass site (as you, using your existing login) and, for the weather widget only, to [Open-Meteo](https://open-meteo.com/) (place name and coordinates).
 - Photos of other people, events and so on are fetched from Compass only when you look at them, and only what you could already open in Compass is shown. Medical details and emergency contacts that appear in some Compass responses are never read or displayed.
+- Backend api stuff may be introduced later but will only collect vote info and responses, the rest will be announcement based.
 
 ## Permissions
 
@@ -43,6 +44,7 @@ Any address ending in `.compass.education` works with no setup. If your school's
 
 ## Quirks/Bugs
 - Sometimes, Compass will randomly log you out. If school widgets and data show HTTP 500 error, switch back to original view and log in there.
+- Description of specific classes may not appear. If you go to learning tasks and back to the class it should fix the issue.
 
 ## Development
 
