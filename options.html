@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Compass Timetable: your Compass address</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <h1>Compass Timetable</h1>
+    <p class="lead">Which Compass website should this run on?</p>
+
+    <section>
+      <h2>Schools on compass.education</h2>
+      <p>Every address ending in <code>.compass.education</code> works automatically. There is nothing to set up.</p>
+    </section>
+
+    <section>
+      <h2>Another address</h2>
+      <p>If your school's Compass lives somewhere else, add its address here. Firefox will ask you to allow the extension on that site, and you can remove it again at any time.</p>
+      <form id="add">
+        <label for="address">Address</label>
+        <div class="row">
+          <input id="address" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://compass.yourschool.edu.au">
+          <button type="submit" class="primary">Add address</button>
+        </div>
+      </form>
+      <p id="status" role="status"></p>
+      <ul id="list"></ul>
+      <p id="empty" class="muted">You haven't added any other addresses.</p>
+    </section>
+
+    <section>
+      <h2>Good to know</h2>
+      <p class="muted">The extension only changes pages on the addresses above. It talks to Compass as you, from your own browser, and keeps its settings on this computer. The one outside site it contacts is Open-Meteo, for the weather widget.</p>
+    </section>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

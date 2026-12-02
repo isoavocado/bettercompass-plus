@@ -1,0 +1,271 @@
+// Colour palettes: pull colours out of the background image, then build a full set of interface colours from one of them
+// with a named scheme (Material You, tonal spot, analogous, complementary, ...). All colour maths is in OKLCH, which keeps
+// "the same lightness" looking the same across hues, so every scheme gets readable text and surfaces by construction.
+//
+// A palette is { bg, card, text, muted, line, accent, accent2, accent3, onAccent } for the light theme and again for the dark one.
+// settings.js (applySettingsToHost) writes the right half onto the host as --bg, --card, --text, --muted, --line, --accent,
+// --accent2, --accent3 and --on-accent.
+
+const PAL_KEYS = ['bg', 'card', 'text', 'muted', 'line', 'accent', 'accent2', 'accent3'];
+const PAL_LABELS = {
+  bg: 'Page background', card: 'Cards and buttons', text: 'Text', muted: 'Quiet text and icons', line: 'Borders and dividers',
+  accent: 'Accent', accent2: 'Second accent (title bar, glows)', accent3: 'Third accent (bold flair)',
+};
+// the built-in colours, as in DESIGN.md: the starting point for a custom palette
+const PAL_BASE = {
+  light: { bg: '#ffffff', card: '#f5f6f8', text: '#1b1f24', muted: '#667085', line: '#e3e6ea', accent: '#2951a5', accent2: '#af52de', accent3: '#ff2d55' },
+  dark: { bg: '#14161a', card: '#1e2127', text: '#e8eaed', muted: '#9aa3ad', line: '#2b2f36', accent: '#2951a5', accent2: '#af52de', accent3: '#ff2d55' },
+};
+
+// ---------- colour maths ----------
+const palHexToRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+const palToLin = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const palFromLin = c => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+
+function palRgbToOklab(r, g, b) {                          // r, g, b in 0..1 (sRGB)
+  const [lr, lg, lb] = [r, g, b].map(palToLin);
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+function palOklabToLinRgb(L, a, b) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+}
+const palOklch = hex => {
+  const [L, a, b] = palRgbToOklab(...palHexToRgb(hex));
+  return { L, C: Math.hypot(a, b), h: ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360 };
+};
+// OKLCH -> #rrggbb. Colours outside the screen's range lose chroma (not lightness) until they fit.
+function palHex({ L, C, h }) {
+  const rad = (h * Math.PI) / 180;
+  const at = c => palOklabToLinRgb(L, c * Math.cos(rad), c * Math.sin(rad));
+  const fits = rgb => rgb.every(v => v >= -0.0005 && v <= 1.0005);
+  let lo = 0, hi = Math.max(0, C), rgb = at(hi);
+  if (!fits(rgb)) {
+    for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (fits(at(mid))) lo = mid; else hi = mid; }
+    rgb = at(lo);
+  }
+  return '#' + rgb.map(v => Math.round(Math.min(1, Math.max(0, palFromLin(Math.min(1, Math.max(0, v))))) * 255).toString(16).padStart(2, '0')).join('');
+}
+const palLum = hex => { const [r, g, b] = palHexToRgb(hex).map(palToLin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const palContrast = (a, b) => { const [x, y] = [palLum(a), palLum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const palOn = hex => (palContrast(hex, '#ffffff') >= palContrast(hex, '#111111') ? '#ffffff' : '#111111');   // text colour that reads on `hex`
+const palHue = h => ((h % 360) + 360) % 360;
+
+// ---------- colours from an image ----------
+// pixels: RGBA bytes (a small downscaled copy of the image). Returns the colours it is made of, as
+// { common: the biggest group, vivid: the most striking one, swatches: up to five distinct ones, best first }.
+function palQuantise(pixels, k = 6) {
+  const pts = [];
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 128) continue;
+    pts.push(palRgbToOklab(pixels[i] / 255, pixels[i + 1] / 255, pixels[i + 2] / 255));
+  }
+  if (!pts.length) return null;
+  k = Math.min(k, pts.length);
+  let cent = Array.from({ length: k }, (_, i) => pts[Math.floor(((i + 0.5) * pts.length) / k)].slice());
+  let count = new Array(k).fill(0);
+  for (let it = 0; it < 10; it++) {                        // a few rounds of k-means in OKLab
+    const sum = Array.from({ length: k }, () => [0, 0, 0]);
+    count = new Array(k).fill(0);
+    for (const p of pts) {
+      let best = 0, bd = Infinity;
+      for (let j = 0; j < k; j++) {
+        const d = (p[0] - cent[j][0]) ** 2 + (p[1] - cent[j][1]) ** 2 + (p[2] - cent[j][2]) ** 2;
+        if (d < bd) { bd = d; best = j; }
+      }
+      sum[best][0] += p[0]; sum[best][1] += p[1]; sum[best][2] += p[2]; count[best]++;
+    }
+    cent = cent.map((c, j) => (count[j] ? sum[j].map(v => v / count[j]) : c));
+  }
+  const groups = cent.map((c, j) => {
+    const C = Math.hypot(c[1], c[2]), h = ((Math.atan2(c[2], c[1]) * 180) / Math.PI + 360) % 360;
+    const usable = c[0] > 0.2 && c[0] < 0.96 ? 1 : 0.15;   // near-black and near-white make poor seeds
+    return { hex: palHex({ L: c[0], C, h }), n: count[j] / pts.length, C, h, score: count[j] / pts.length * (C ** 1.4) * usable };
+  }).filter(g => g.n > 0);
+  const common = [...groups].sort((a, b) => b.n - a.n)[0];
+  const ranked = [...groups].sort((a, b) => b.score - a.score);
+  const swatches = [];
+  for (const g of ranked) {
+    if (swatches.every(s => Math.min(Math.abs(s.h - g.h), 360 - Math.abs(s.h - g.h)) > 14 || Math.abs(s.C - g.C) > 0.06)) swatches.push(g);
+    if (swatches.length === 5) break;
+  }
+  const vivid = ranked[0].C > 0.03 ? ranked[0] : common;    // a grey picture has no vivid colour: use what is there
+  return { common: common.hex, vivid: vivid.hex, swatches: swatches.map(s => s.hex) };
+}
+
+async function palSeedsFromImage(dataUrl) {
+  const blob = await (await fetch(dataUrl)).blob();
+  const bmp = await createImageBitmap(blob);
+  const side = 56, k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+  bmp.close?.();
+  return palQuantise(ctx.getImageData(0, 0, cv.width, cv.height).data);
+}
+
+// What was found in the current background image (kept in memory; redone when the image changes)
+const palState = { key: '', seeds: null, busy: false, failed: false };
+const palImageKey = url => (url ? `${url.length}:${url.slice(40, 80)}:${url.slice(-60)}` : '');
+function palEnsureSeeds(onReady) {
+  const url = bgState.image, key = palImageKey(url);
+  if (key === palState.key && (palState.seeds || palState.busy || palState.failed || !url)) return;
+  palState.key = key; palState.seeds = null; palState.failed = false;
+  if (!url) { onReady?.(); return; }
+  palState.busy = true;
+  palSeedsFromImage(url)
+    .then(s => { if (palState.key === key) palState.seeds = s; })
+    .catch(err => { palState.failed = true; console.error('[Compass Timetable] could not read colours from the background:', err); })
+    .finally(() => { palState.busy = false; onReady?.(); });
+}
+
+// ---------- schemes ----------
+// Each scheme turns the seed colour (hue h, chroma c) into three accent colours (p, s, t) and a tinted neutral (n).
+// `floor` keeps the second and third accent from fading to grey; the quiet schemes turn it off.
+const palC = (c, lo, hi) => Math.min(hi, Math.max(lo, c));
+const PAL_SCHEMES = [
+  {
+    id: 'materialYou', name: 'Material You',
+    blurb: "Android's dynamic colour: a confident accent from your wallpaper, a softer partner colour and gently tinted surfaces.",
+    make: (h, c) => ({ p: { h, c: palC(c, 0.1, 0.15) }, s: { h, c: 0.05 }, t: { h: h + 60, c: 0.09 }, n: { h, c: 0.012 } }),
+  },
+  {
+    id: 'tonalSpot', name: 'Tonal spot',
+    blurb: 'The calm version: a mid-strength accent and quiet, slightly tinted surfaces. Easy to live with all day.',
+    make: (h) => ({ p: { h, c: 0.105 }, s: { h, c: 0.04 }, t: { h: h + 60, c: 0.07 }, n: { h, c: 0.008 } }),
+  },
+  {
+    id: 'vibrant', name: 'Vibrant',
+    blurb: 'Turns the colour up: a punchy accent and lively, colourful surfaces.',
+    make: (h) => ({ p: { h, c: 0.2 }, s: { h: h + 20, c: 0.1 }, t: { h: h + 60, c: 0.14 }, n: { h, c: 0.024 } }),
+  },
+  {
+    id: 'expressive', name: 'Expressive',
+    blurb: 'Moves the hues away from the wallpaper for a playful, unexpected mix.',
+    make: (h) => ({ p: { h: h + 240, c: 0.14 }, s: { h: h + 15, c: 0.07 }, t: { h: h + 135, c: 0.12 }, n: { h: h + 15, c: 0.016 } }),
+  },
+  {
+    id: 'faithful', name: 'Faithful',
+    blurb: "Keeps the wallpaper's own colour and richness as the accent, so the interface looks like the picture.",
+    make: (h, c) => ({ p: { h, c: palC(c, 0.06, 0.24) }, s: { h, c: c * 0.35 }, t: { h: h + 30, c: c * 0.6 }, n: { h, c: 0.012 } }),
+  },
+  {
+    id: 'neutral', name: 'Neutral', floor: 0,
+    blurb: 'Almost grey, with only a hint of the wallpaper. The accent stays quiet.',
+    make: (h) => ({ p: { h, c: 0.045 }, s: { h, c: 0.02 }, t: { h: h + 60, c: 0.03 }, n: { h, c: 0.004 } }),
+  },
+  {
+    id: 'monochrome', name: 'Monochrome', floor: 0,
+    blurb: 'Pure black, white and grey. Nothing but light and dark.',
+    make: (h) => ({ p: { h, c: 0 }, s: { h, c: 0 }, t: { h, c: 0 }, n: { h, c: 0 } }),
+  },
+  {
+    id: 'analogous', name: 'Analogous',
+    blurb: 'Neighbouring colours on the wheel (about 30 degrees either side). Calm and cohesive.',
+    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h - 30, c: 0.11 }, t: { h: h + 30, c: 0.11 }, n: { h, c: 0.01 } }),
+  },
+  {
+    id: 'complementary', name: 'Complementary',
+    blurb: 'Pairs the accent with the colour directly opposite it. The strongest contrast.',
+    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h + 180, c: 0.12 }, t: { h: h + 180, c: 0.07 }, n: { h, c: 0.01 } }),
+  },
+  {
+    id: 'splitComplementary', name: 'Split-complementary',
+    blurb: 'Uses the two colours either side of the opposite one. Strong contrast with less tension.',
+    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h + 150, c: 0.11 }, t: { h: h + 210, c: 0.11 }, n: { h, c: 0.01 } }),
+  },
+  {
+    id: 'triadic', name: 'Triadic',
+    blurb: 'Three colours spaced evenly around the wheel. Balanced and colourful.',
+    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h + 120, c: 0.11 }, t: { h: h + 240, c: 0.11 }, n: { h, c: 0.01 } }),
+  },
+  {
+    id: 'tetradic', name: 'Tetradic',
+    blurb: 'Four colours in a square on the wheel (90 degrees apart). Rich, with the most variety.',
+    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h + 90, c: 0.11 }, t: { h: h + 180, c: 0.11 }, n: { h: h + 270, c: 0.01 } }),
+  },
+];
+
+// One theme's colours from the scheme's roles. Lightness is fixed per role, so text always reads on its background.
+function palTheme(spec, dark, floor) {
+  const o = (r, L, mul = 1, min = 0) => palHex({ L, C: Math.max(r.c * mul, min), h: palHue(r.h) });
+  const { p, s, t, n } = spec;
+  const t1 = dark
+    ? { bg: o(n, 0.165, 1), card: o(n, 0.215, 1.5), text: o(n, 0.93, 1), muted: o(n, 0.72, 2.2), line: o(n, 0.32, 1.8), accent: o(p, 0.76, 1, floor ? 0.04 : 0), accent2: o(t, 0.74, 1, floor), accent3: o(s, 0.74, 1, floor) }
+    : { bg: o(n, 0.985, 0.6), card: o(n, 0.955, 1.2), text: o(n, 0.21, 1.2), muted: o(n, 0.5, 2.4), line: o(n, 0.89, 1.4), accent: o(p, 0.46, 1, floor ? 0.04 : 0), accent2: o(t, 0.56, 1, floor), accent3: o(s, 0.56, 1, floor) };
+  return t1;
+}
+
+// seedHex + scheme id -> { light, dark }
+function palBuild(seedHex, schemeId) {
+  const scheme = PAL_SCHEMES.find(s => s.id === schemeId) ?? PAL_SCHEMES[0];
+  const { h, C } = palOklch(HEX.test(seedHex) ? seedHex : PAL_BASE.light.accent);
+  const spec = scheme.make(h, C);
+  const floor = scheme.floor ?? 0.07;
+  return { light: palTheme(spec, false, floor), dark: palTheme(spec, true, floor) };
+}
+
+// ---------- what the settings say ----------
+// Returns { light, dark } or null when the palette is off (or the image's colours are not ready yet).
+function palResolve(P) {
+  if (!P || P.mode === 'off') return null;
+  if (P.mode === 'custom') return { light: { ...PAL_BASE.light, ...P.light }, dark: { ...PAL_BASE.dark, ...P.dark } };
+  let seed = null;
+  if (P.mode === 'colour') seed = P.seedColour;
+  else if (P.mode === 'image') {
+    const s = palState.seeds;
+    seed = HEX.test(P.seed) ? P.seed : s ? (P.seed === 'common' ? s.common : s.vivid) : null;
+  }
+  return seed ? palBuild(seed, P.scheme) : null;
+}
+// the host variables for one theme (null removes the variable)
+function palVars(pal, dark) {
+  const t = pal ? (dark ? pal.dark : pal.light) : null;
+  const out = {};
+  for (const k of PAL_KEYS) out[k === 'accent' ? '--accent' : `--${k}`] = t ? t[k] : null;
+  out['--on-accent'] = t ? palOn(t.accent) : null;
+  return out;
+}
+
+
+// ---------- subject colours ----------
+// Timetable lessons, class cards and task groups are tinted with the subject's colour (from Compass, or the one you chose).
+// With a palette on, Settings > Colours can re-tone them: 'tone' keeps each subject's hue but uses the palette's lightness and
+// strength; 'palette' hands the subjects the palette's own accents. A colour you set yourself for a subject is never changed.
+const palHash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return h >>> 0; };
+function palRetint(key, bg, fg) {
+  const P = settings.appearance.palette;
+  if (!P || P.mode === 'off' || P.tints === 'subject') return { bg, fg };
+  const pal = palResolve(P);
+  if (!pal) return { bg, fg };
+  const dark = palIsDark(settings.appearance), t = dark ? pal.dark : pal.light, ref = palOklch(t.accent);
+  if (P.tints === 'tone') {
+    const re = c => {
+      if (!c || !HEX.test(c)) return c;
+      const o = palOklch(c);
+      return o.C < 0.03 ? c : palHex({ L: ref.L, C: Math.min(o.C, Math.max(ref.C, 0.08)), h: o.h });   // greys are text colours: leave them
+    };
+    return { bg: re(bg), fg: re(fg) };
+  }
+  const pool = [t.accent, t.accent2, t.accent3].flatMap(c => { const o = palOklch(c); return [c, palHex({ ...o, L: o.L + (dark ? -0.1 : 0.1) })]; });
+  const c = pool[palHash(key) % pool.length];
+  return { bg: c, fg: c };
+}
+
+// A colour for a subject by name (task groups, which don't come with colours): the one the timetable uses for it when the
+// name matches, else a steady colour picked from the name.
+function subjectColourFor(name) {
+  const key = String(name ?? '').trim();
+  const want = normKey(key);
+  let found = null;
+  for (const [k, v] of subjectsSeen) { const n = normKey(k); if (want && (n === want || n.includes(want) || want.includes(n))) { found = [k, v]; break; } }
+  const [k, v] = found ?? [key, { bg: palHex({ L: 0.62, C: 0.12, h: palHash(key) % 360 }) }];
+  const mine = custom.subjects[k] ?? {};
+  return subjectColours(k, mine, v.bg, v.fg).bg ?? v.bg;
+}

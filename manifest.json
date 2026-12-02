@@ -1,0 +1,83 @@
+{
+  "manifest_version": 3,
+  "name": "Compass Timetable",
+  "version": "0.34.0",
+  "description": "Replaces the Compass UI with a custom, modern layout built from Compass's own API.",
+  "permissions": [
+    "storage",
+    "scripting"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "compass-timetable@local"
+    }
+  },
+  "host_permissions": [
+    "https://*.compass.education/*",
+    "https://api.open-meteo.com/*",
+    "https://geocoding-api.open-meteo.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.compass.education/*"
+      ],
+      "js": [
+        "content/api.js",
+        "content/terms.js",
+        "content/palette.js",
+        "content/settings.js",
+        "content/custom.js",
+        "content/render.js",
+        "content/news.js",
+        "content/tasks.js",
+        "content/staff.js",
+        "content/rooms.js",
+        "content/arrange.js",
+        "content/window.js",
+        "content/photo.js",
+        "content/lesson.js",
+        "content/classes.js",
+        "content/attendance.js",
+        "content/widgets.js",
+        "content/widgets-live.js",
+        "content/widgets-school.js",
+        "content/widgets-custom.js",
+        "content/changelog.js",
+        "content/timetable-page.js",
+        "content/events.js",
+        "content/home.js",
+        "content/palette-ui.js",
+        "content/backup.js",
+        "content/settings-ui.js",
+        "content/refract-gl.js",
+        "content/refract.js",
+        "content/fx.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "content/timetable.css"
+      ],
+      "matches": [
+        "https://*/*"
+      ]
+    }
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

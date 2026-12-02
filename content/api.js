@@ -1,0 +1,549 @@
+// ---- date helpers (all LOCAL time) ----
+const dayKey = d => d.toLocaleDateString('sv'); // YYYY-MM-DD in local time
+
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+function mondayOf(d) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return x;
+}
+
+// On Sat/Sun default to next week
+function startWeek(d = new Date()) {
+  const m = mondayOf(d);
+  if (d.getDay() === 0 || d.getDay() === 6) m.setDate(m.getDate() + 7);
+  return m;
+}
+
+// ---- user id ----
+let cachedUserId = null;
+
+function getUserId() {
+  try {
+    const id = Number(window.wrappedJSObject.Compass?.organisationUserId);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  } catch { return null; }
+}
+
+async function resolveUserId() {
+  if (cachedUserId) return cachedUserId;
+  for (let i = 0; i < 20; i++) {              // page may set it slightly after document_idle
+    const id = getUserId();
+    if (id) {
+      cachedUserId = id;
+      browser.storage.local.set({ userId: id });
+      return id;
+    }
+    await new Promise(r => setTimeout(r, 250));
+  }
+  const { userId } = await browser.storage.local.get('userId');   // last known good
+  return (cachedUserId = userId ?? null);
+}
+
+// ---- calendar ----
+// start/end are local-midnight Dates, inclusive.
+async function fetchEvents(userId, start, end, signal) {
+  const days = Math.round((end - start) / 864e5) + 1;
+  const res = await fetch(
+    `/Services/Calendar.svc/GetCalendarEventsByUser?sessionstate=readonly&ExcludeNonRelevantPd=true&_dc=${Date.now()}`,
+    {
+      method: 'POST',
+      signal,
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json, text/plain, */*',
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({
+        userId,
+        homePage: true,
+        activityId: null,
+        subjectId: null,
+        locationId: null,
+        staffIds: null,
+        startDate: dayKey(start),
+        endDate: dayKey(end),
+        page: 1,
+        start: 0,
+        limit: Math.max(200, days * 12),
+      }),
+    }
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+// Shared, de-duplicated, short-lived cache. Callers share one in-flight request per range
+// and should check their own AbortSignal after awaiting rather than cancelling it.
+const eventCache = new Map();            // 'start|end' -> { at, promise }
+const EVENT_TTL = 10 * 60 * 1000;
+
+// Saved copies of timetable ranges, so the timetable still shows when Compass can't be reached. Kept in storage.local
+// (newest 24 ranges). A copy that was served instead of a live answer carries `staleAt` (when it was saved).
+const EVENT_STORE_MAX = 24;
+let eventStore = null, eventStoreTimer = 0;
+async function loadEventStore() {
+  if (eventStore) return eventStore;
+  try { eventStore = (await browser.storage.local.get('eventStore')).eventStore ?? {}; } catch { eventStore = {}; }
+  return eventStore;
+}
+function persistEvents(key, events) {
+  loadEventStore().then(store => {
+    store[key] = { at: Date.now(), events };
+    const keys = Object.keys(store);
+    if (keys.length > EVENT_STORE_MAX) for (const k of keys.sort((a, b) => store[a].at - store[b].at).slice(0, keys.length - EVENT_STORE_MAX)) delete store[k];
+    clearTimeout(eventStoreTimer);
+    eventStoreTimer = setTimeout(() => Promise.resolve(browser.storage.local.set({ eventStore: store })).catch(() => {}), 800);
+  });
+}
+
+function getEvents(start, end) {
+  const key = dayKey(start) + '|' + dayKey(end);
+  const hit = eventCache.get(key);
+  if (hit && Date.now() - hit.at < EVENT_TTL) return hit.promise;
+
+  const promise = (async () => {
+    try {
+      const userId = await resolveUserId();
+      if (!userId) throw new Error("Couldn't determine your Compass user ID");
+      const events = await fetchEvents(userId, start, end);
+      persistEvents(key, events);
+      return events;
+    } catch (err) {                                          // Compass is unreachable (or refusing us): use the saved copy if there is one
+      const saved = (await loadEventStore())[key];
+      if (!saved) throw err;
+      const copy = Array.isArray(saved.events) ? [...saved.events] : { ...saved.events };
+      Object.defineProperty(copy, 'staleAt', { value: saved.at, enumerable: false });
+      return copy;
+    }
+  })();
+  eventCache.set(key, { at: Date.now(), promise });
+  promise.then(r => { if (r?.staleAt) eventCache.set(key, { at: Date.now() - EVENT_TTL + 30000, promise }); })   // a saved copy is retried after 30 s
+    .catch(() => eventCache.delete(key));
+  return promise;
+}
+
+const getWeekEvents = monday => getEvents(monday, addDays(monday, 4));
+
+// ---- news feed (Services/Feed.svc) ----
+async function feedPost(method, body, signal) {
+  const res = await fetch(`/Services/Feed.svc/${method}`, {
+    method: 'POST',
+    signal,
+    credentials: 'same-origin',
+    headers: { Accept: '*/*', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  if (!text) return null;
+  try { const j = JSON.parse(text); return j.d ?? j; } catch { return text; }
+}
+
+// cursor = id of the last item you already have (as a string); omit for the first page
+const fetchFeed = ({ count = 20, cursor = null, savedOnly = false } = {}, signal) =>
+  feedPost('GetFeedItems', {
+    ...(cursor != null && { cursor: String(cursor) }),
+    count,
+    sortBy: 2,
+    filterOptions: { isSavedOnly: savedOnly, readFilter: 1, tags: [] },
+  }, signal);
+
+const feedCache = new Map();            // 'all' | 'saved' -> { at, promise } (first page only)
+const FEED_TTL = 2 * 60 * 1000;
+const invalidateFeed = () => feedCache.clear();
+
+function getFeed(savedOnly = false) {
+  const key = savedOnly ? 'saved' : 'all';
+  const hit = feedCache.get(key);
+  if (hit && Date.now() - hit.at < FEED_TTL) return hit.promise;
+  const promise = fetchFeed({ count: 20, savedOnly });
+  feedCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => feedCache.delete(key));
+  return promise;
+}
+
+// actions (the caller owns optimistic UI + rollback)
+const setFeedRead = (feedItemId, isRead) => feedPost('SetRead', { feedItemId, isRead });
+const setFeedSaved = async (feedItemId, isSaved) =>
+  feedPost('SaveToUser', { feedItemId, isSaved, userId: await resolveUserId() });
+const reactToFeedItem = (feedItemId, reactionType = 1) =>
+  feedPost('ReactToItem', { feedItemId, reactionType });
+
+// ---- staff directory ----
+async function fetchStaff(signal) {
+  const res = await fetch('/Services/User.svc/GetAllStaffWithoutActiveAt', {
+    method: 'POST',
+    signal,
+    credentials: 'same-origin',
+    headers: { Accept: '*/*', 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+let staffCache = null;                         // { at, promise }
+const STAFF_TTL = 30 * 60 * 1000;
+function getStaff() {
+  if (staffCache && Date.now() - staffCache.at < STAFF_TTL) return staffCache.promise;
+  const promise = fetchStaff();
+  staffCache = { at: Date.now(), promise };
+  promise.catch(() => { staffCache = null; });
+  return promise;
+}
+
+// ---- learning tasks (Services/LearningTasks.svc) ----
+// Compass's own sort: by class group, then newest due date first.
+const TASK_SORT_DEFAULT = [
+  { property: 'groupName', direction: 'ASC' },
+  { property: 'dueDateTimestamp', direction: 'DESC' },
+];
+const TASK_SORT_DUE = [{ property: 'dueDateTimestamp', direction: 'DESC' }];
+
+async function fetchTasks({ page = 1, limit = 20, sort = TASK_SORT_DEFAULT, showHidden = false } = {}, signal) {
+  const userId = await resolveUserId();
+  if (!userId) throw new Error("Couldn't determine your Compass user ID");
+  const res = await fetch(
+    `/Services/LearningTasks.svc/GetAllLearningTasksByUserId?sessionstate=readonly&_dc=${Date.now()}`,
+    {
+      method: 'POST',
+      signal,
+      credentials: 'same-origin',
+      headers: {
+        Accept: '*/*',
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({
+        userId,
+        forceTaskId: 0,
+        showHiddenTasks: showHidden,
+        page,
+        start: (page - 1) * limit,
+        limit,
+        sort: JSON.stringify(sort),          // Compass sends the sort as a JSON *string*
+      }),
+    }
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+// first page only, short cache (tasks are big)
+const taskCache = new Map();
+const TASK_TTL = 5 * 60 * 1000;
+function getTasks(opts = {}) {
+  const key = JSON.stringify([opts.sort ?? 'default', opts.limit ?? 20, !!opts.showHidden]);
+  const hit = taskCache.get(key);
+  if (hit && Date.now() - hit.at < TASK_TTL) return hit.promise;
+  const promise = fetchTasks({ ...opts, page: 1 });
+  taskCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => taskCache.delete(key));
+  return promise;
+}
+
+// ---- task files: download / upload / submit ----
+// Download is a plain same-origin GET (the browser handles the Content-Disposition).
+const taskFileUrl = (taskId, submissionId) =>
+  `/Services/FileDownload/FileRequestHandler?FileDownloadType=2&taskId=${encodeURIComponent(taskId)}&submissionId=${encodeURIComponent(submissionId)}`;
+
+const GUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+// Step 1: multipart upload -> a file id (GUID). Compass's response shape isn't confirmed, so look for
+// a fileId key in JSON first, then fall back to the first GUID anywhere in the response text.
+async function uploadTaskFile(file, signal) {
+  const form = new FormData();
+  form.append('FileUploadType', '7');                                   // 7 = learning task submission
+  form.append('fileuploadfield-1269-inputEl', file, file.name);        // field name Compass's own form uses
+  const res = await fetch('/Services/FileUpload/FileUploadHandler', {
+    method: 'POST', signal, credentials: 'same-origin', body: form,      // no Content-Type: the browser adds the boundary
+  });
+  if (!res.ok) throw new Error(`upload failed (HTTP ${res.status})`);
+  const text = await res.text();
+  let id = null;
+  try {
+    const j = JSON.parse(text);
+    const d = j?.d ?? j;
+    id = [d?.fileId, d?.FileId, d?.id, d?.Id, d?.data?.fileId].find(v => typeof v === 'string' && GUID_RE.test(v)) ?? null;
+  } catch { /* not JSON (Ext sends these as HTML/text) */ }
+  id ??= text.match(GUID_RE)?.[0] ?? null;
+  if (!id) {
+    console.error('[Compass Timetable] upload response had no file id:', text.slice(0, 500));
+    throw new Error("upload finished but Compass didn't return a file id");
+  }
+  return id;
+}
+
+// Step 1 for a link: Compass turns the address into a file id, the same kind of id an uploaded file gets.
+async function uploadTaskLink(address, signal) {
+  const res = await fetch('/Services/FileAssets.svc/UploadSubmissionUrlWithPost?sessionstate=readonly', {
+    method: 'POST', signal, credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify({ addressString: address }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  const d = json?.d ?? json;
+  if (!d?.success || !d.fileId) throw new Error(d?.message || "Compass didn't accept that link");
+  return { fileId: d.fileId, fileName: d.fileName || address };
+}
+
+// What Compass calls a file in a submission (both confirmed from real requests): 1 = an uploaded file, 4 = a link.
+const TASK_FILE_TYPE = { file: 1, link: 4 };
+
+// Step 2: attach the uploaded file (or link) to the task as a submission.
+async function createTaskSubmission({ taskSubmissionItemId, taskStudentId, fileId, fileName, submissionFileType = TASK_FILE_TYPE.file }, signal) {
+  const res = await fetch('/Services/LearningTasks.svc/CreateTaskStudentSubmission', {
+    method: 'POST', signal, credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify({
+      taskStudentSubmission: {
+        taskSubmissionItemId, taskStudentId,
+        submitterBaseRole: 1,                                            // 1 = student
+        fileId, fileName,
+        submissionFileType,                                              // see TASK_FILE_TYPE
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`submit failed (HTTP ${res.status})`);
+  const json = await res.json().catch(() => null);
+  return json?.d ?? json;
+}
+
+const invalidateTasks = () => taskCache.clear();
+
+// ---- Action Centre (events, past events, clubs) ----
+// POST {} to ActionCentre.svc/<method>. Kept for 5 minutes. The reply is a list under `d`; if it is an object holding lists
+// (the shape is not known for the methods that were empty when captured), those lists are joined.
+const actionCache = new Map();
+function getActionCentre(method) {
+  const hit = actionCache.get(method);
+  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.promise;
+  const promise = (async () => {
+    const res = await fetch(`/Services/ActionCentre.svc/${method}`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
+      body: '{}',
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const d = json?.d ?? json;
+    if (Array.isArray(d)) return d;
+    const lists = Object.values(d ?? {}).filter(Array.isArray);
+    return lists.length ? lists.flat() : [];
+  })();
+  actionCache.set(method, { at: Date.now(), promise });
+  promise.catch(() => actionCache.delete(method));
+  return promise;
+}
+
+// ---- locations (rooms) ----
+// Response lists can arrive as an array, {data: [...]}, or an index-keyed object.
+const asList = data => Array.isArray(data) ? data
+  : Array.isArray(data?.data) ? data.data
+  : Object.values(data ?? {}).filter(x => x && typeof x === 'object');
+
+async function fetchLocations(signal) {
+  // Compass's UI sends limit=25 and a cache-version "v"; we ask for everything and omit "v".
+  const res = await fetch('/Services/ReferenceDataCache.svc/GetAllLocations?sessionstate=readonly&page=1&start=0&limit=10000', {
+    signal,
+    credentials: 'same-origin',
+    headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+let locationCache = null;                    // { at, promise }
+const LOCATION_TTL = 60 * 60 * 1000;
+function getLocations() {
+  if (locationCache && Date.now() - locationCache.at < LOCATION_TTL) return locationCache.promise;
+  const promise = fetchLocations();
+  locationCache = { at: Date.now(), promise };
+  promise.catch(() => { locationCache = null; });
+  return promise;
+}
+
+// ---- lesson detail (Services/Activity.svc) ----
+// instanceId is the calendar event's own instanceId (activityId + UTC ddMMyyyyHHmm).
+async function fetchLesson(instanceId, signal) {
+  const res = await fetch('/Services/Activity.svc/GetLessonsByInstanceIdQuick?sessionstate=readonly', {
+    method: 'POST',
+    signal,
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify({ instanceId: String(instanceId) }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+const lessonCache = new Map();                 // instanceId -> { at, promise }
+const LESSON_TTL = 5 * 60 * 1000;
+function getLesson(instanceId) {
+  const key = String(instanceId);
+  const hit = lessonCache.get(key);
+  if (hit && Date.now() - hit.at < LESSON_TTL) return hit.promise;
+  const promise = fetchLesson(key);
+  lessonCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => lessonCache.delete(key));
+  return promise;
+}
+
+// ---- all lessons of a class ----
+// The activity id is the instanceId minus its last 12 digits (ddMMyyyyHHmm in UTC).
+const activityIdOf = instanceId => {
+  const s = String(instanceId);
+  return s.length > 12 ? s.slice(0, -12) : s;
+};
+
+async function fetchClassLessons(instanceId, signal) {
+  const res = await fetch('/Services/Activity.svc/GetLessonsByInstanceId?sessionstate=readonly', {
+    method: 'POST',
+    signal,
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify({ instanceId: String(instanceId) }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+const classLessonCache = new Map();             // activityId -> { at, promise }
+function getClassLessons(instanceId) {
+  const key = activityIdOf(instanceId);
+  const hit = classLessonCache.get(key);
+  if (hit && Date.now() - hit.at < LESSON_TTL) return hit.promise;
+  const promise = fetchClassLessons(instanceId);
+  classLessonCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => classLessonCache.delete(key));
+  return promise;
+}
+
+// ---- lesson plan content (Services/FileAssets.svc) ----
+// id = lp.fileAssetId, nodeId = lp.wnid. The response is an HTML (or XML-ish) document.
+async function fetchPlanHtml(fileAssetId, nodeId, signal) {
+  const params = new URLSearchParams({ sessionstate: 'readonly', id: String(fileAssetId) });
+  if (nodeId != null && nodeId !== '') params.set('nodeId', String(nodeId));
+  const res = await fetch(`/Services/FileAssets.svc/DownloadFile?${params}`, {
+    signal,
+    credentials: 'same-origin',
+    headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+}
+
+const planCache = new Map();               // 'id|nodeId' -> { at, promise }
+const PLAN_TTL = 10 * 60 * 1000;
+function getPlanHtml(fileAssetId, nodeId) {
+  const key = `${fileAssetId}|${nodeId ?? ''}`;
+  const hit = planCache.get(key);
+  if (hit && Date.now() - hit.at < PLAN_TTL) return hit.promise;
+  const promise = fetchPlanHtml(fileAssetId, nodeId);
+  planCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => planCache.delete(key));
+  return promise;
+}
+
+// ---- attendance (AttendanceV2.svc, Attendance.svc, ReferenceData.svc) ----
+async function svcPost(path, body, { readonly = true, signal } = {}) {
+  const url = `${path}?${readonly ? 'sessionstate=readonly&' : ''}_dc=${Date.now()}`;
+  const res = await fetch(url, {
+    method: 'POST', signal, credentials: 'same-origin',
+    headers: { Accept: '*/*', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+const attCache = new Map();                     // key -> { at, promise }
+function attCached(key, ttl, fn) {
+  const hit = attCache.get(key);
+  if (hit && Date.now() - hit.at < ttl) return hit.promise;
+  const promise = fn();
+  attCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => attCache.delete(key));
+  return promise;
+}
+const invalidateAttendance = () => attCache.clear();
+
+// Compass sends a day as local midnight in UTC (e.g. 15 Oct in Melbourne = "2026-10-14T13:00:00.000Z").
+const localMidnightIso = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString();
+
+const getDayPeriods = d => attCached('periods|' + dayKey(d), 2 * 60 * 1000, async () =>
+  svcPost('/Services/AttendanceV2.svc/GetPeriodsForTimeline',
+    { userId: await resolveUserId(), date: localMidnightIso(d), page: 1, start: 0, limit: 25 }, { readonly: false }));
+
+const getDayOverview = d => attCached('overview|' + dayKey(d), 2 * 60 * 1000, async () =>
+  svcPost('/Services/AttendanceV2.svc/GetDayOverviewForTimeline',
+    { userId: await resolveUserId(), date: localMidnightIso(d), page: 1, start: 0, limit: 25 }, { readonly: false }));
+
+const getTermDays = year => attCached('terms|' + year, 10 * 60 * 1000, async () =>
+  svcPost('/Services/ReferenceData.svc/GetTermAttendanceDays',
+    { userId: await resolveUserId(), year, includeYearSummaryRow: true, page: 1, start: 0, limit: 25 }));
+
+// Compass's grid pages 25 at a time; ask for more and keep going until nothing new arrives.
+const getHalfDays = year => attCached('halfdays|' + year, 10 * 60 * 1000, async () => {
+  const userId = await resolveUserId();
+  const LIMIT = 200, rows = new Map();
+  let start = 0;
+  for (let n = 0; n < 12; n++) {
+    const got = asList(await svcPost('/Services/AttendanceV2.svc/GetHalfDaySummaryGridLines',
+      { userId, year, page: Math.floor(start / LIMIT) + 1, start, limit: LIMIT }));
+    let fresh = 0;
+    for (const r of got) {
+      const k = r.dateEqualityProperty ?? r.date;
+      if (!rows.has(k)) { rows.set(k, r); fresh++; }
+    }
+    if (!got.length || !fresh) break;
+    start += got.length;
+  }
+  return [...rows.values()];
+});
+
+const getAttendanceSummary = (from, to) => attCached(`summary|${dayKey(from)}|${dayKey(to)}`, 10 * 60 * 1000, async () => {
+  const userId = await resolveUserId();
+  return svcPost('/Services/Attendance.svc/GetAttendanceSummary', {
+    startDate: localMidnightIso(from), endDate: localMidnightIso(to),
+    studentStatus: '2', inClass: ['0', '1'], overall: ['0', '1'], okClass: ['0', '1'], vce: ['0', '1'], schl: ['0', '1'],
+    perspective: '1', totalWholeDayLimit: '0', totalPartialDayLimit: '0', userId: String(userId),
+  });
+});
+
+// ---- user details by id (User.svc/GetUserDetailsBlobByUserId; the request shape is documented by github.com/heheleo/compass-education) ----
+// Works without Compass's own search bar: give it a user id. What comes back depends on what Compass lets your account see.
+const getUserDetails = userId => {
+  const id = Number(userId);
+  if (!Number.isInteger(id) || id <= 0) return Promise.reject(new Error('that is not a user ID'));
+  return attCached('user|' + id, 30 * 60 * 1000, () =>
+    svcPost('/Services/User.svc/GetUserDetailsBlobByUserId', { targetUserId: id }, { readonly: false }));
+};

@@ -1,0 +1,596 @@
+// Learning tasks, mapped to the real GetAllLearningTasksByUserId shape.
+const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, groupBy: 'class', closed: new Set() };    // survives re-renders
+
+function normaliseTasks(data, userId) {
+  const list = Array.isArray(data) ? data
+    : Array.isArray(data?.data) ? data.data
+    : Object.values(data ?? {}).filter(x => x && typeof x === 'object' && 'id' in x);
+  const now = Date.now();
+
+  return list.map(t => {
+    const mine = (t.students ?? []).find(s => s.userId === userId) ?? null;
+    const me = mine ?? (t.students ?? [])[0] ?? null;
+    const due = parseDate(t.dueDateTimestamp);
+    const subs = me?.submissions ?? [];
+    const subTimes = subs.map(s => parseDate(s.timestamp)).filter(Boolean).sort((a, b) => a - b);
+    const submittedAt = parseDate(me?.submittedTimestamp) ?? subTimes[0] ?? null;
+    const submitted = !!submittedAt || subs.length > 0;
+    const late = !!(submitted && due && submittedAt && submittedAt > due);
+
+    const gradingItems = new Map((t.gradingItems ?? []).map(g => [g.id, g]));
+    const results = (me?.results ?? [])
+      .filter(r => r.result != null && r.result !== '')
+      .map(r => {
+        const g = gradingItems.get(r.taskGradingItemId);
+        return {
+          name: g?.name || 'Result', value: String(r.result), max: g?.max || '',
+          short: g?.shortName || '', primary: !!g?.isPrimaryGrade, order: g?.ordinal ?? 99,
+        };
+      })
+      .sort((a, b) => a.order - b.order);
+
+    const submissionItems = (t.submissionItems ?? []).map(i => ({ id: i.id, name: i.name || 'Submission' }));
+    const canSubmit = !!mine && submissionItems.length > 0
+      && (t.securityOptions ?? []).some(o => o.userBaseRole === 1 && o.allowSubmission);
+
+    return {
+      id: t.id,
+      name: t.name || t.taskTitleOnReport || '(untitled task)',
+      group: t.groupName || '',
+      subject: t.subjectName || '',
+      due,
+      submitted, late,
+      overdue: !submitted && !!due && due.getTime() < now,
+      important: !!t.important,
+      hidden: !!t.hidden,
+      description: t.description || '',
+      results,
+      primary: results.find(r => r.primary) ?? results[0] ?? null,
+      graded: results.length > 0,
+      pct: taskPercent(results),
+      submissions: subs.map(s => ({ id: s.id ?? null, name: s.fileName || 'Submission', at: parseDate(s.timestamp) })),
+      taskStudentId: mine?.id ?? null,
+      submissionItems, canSubmit,
+      rawStatus: me?.submissionStatus,
+    };
+  });
+}
+
+// A task's score as a percentage, when that can be worked out: a result that is already a %, or mark / maximum.
+// Letter or word grades have no reliable numeric value (scales differ), so they are not averaged.
+const plainNumber = v => /^\s*-?\d+([.,]\d+)?\s*%?\s*$/.test(String(v ?? '')) ? parseFloat(String(v).replace(',', '.')) : NaN;
+function taskPercent(results) {
+  for (const r of results) if (r.short === '%' || /^percent/i.test(r.name)) { const n = plainNumber(r.value); if (Number.isFinite(n)) return n; }
+  for (const r of results) { const n = plainNumber(r.value), max = plainNumber(r.max); if (Number.isFinite(n) && Number.isFinite(max) && max > 0) return n / max * 100; }
+  return null;
+}
+const taskSubject = t => t.subject || t.group || 'Other';
+
+// Average per subject over the graded tasks that have a numeric score (newest due date = "latest").
+function subjectGrades(tasks) {
+  const map = new Map();
+  for (const t of tasks) {
+    if (!t.graded) continue;
+    const key = taskSubject(t);
+    const g = map.get(key) ?? { subject: key, scores: [], lettered: 0, graded: 0 };
+    g.graded++;
+    if (t.pct != null) g.scores.push({ pct: t.pct, due: t.due }); else g.lettered++;
+    map.set(key, g);
+  }
+  return [...map.values()].map(g => {
+    const n = g.scores.length, sorted = g.scores.slice().sort((a, b) => (a.due ?? 0) - (b.due ?? 0));
+    return { ...g, n, avg: n ? g.scores.reduce((s, x) => s + x.pct, 0) / n : null,
+      min: n ? Math.min(...g.scores.map(x => x.pct)) : null, max: n ? Math.max(...g.scores.map(x => x.pct)) : null,
+      latest: n ? sorted[n - 1].pct : null };
+  }).sort((a, b) => a.subject.localeCompare(b.subject));
+}
+
+const fmtResult = r => {
+  if (r.short === '%') return `${r.value}%`;
+  const num = /^\d+(\.\d+)?$/;
+  if (r.max && num.test(r.max) && num.test(r.value)) return `${r.value} / ${r.max}`;
+  return r.value;
+};
+
+function relTime(ms) {
+  const m = Math.round(ms / 60000);
+  if (m < 60) return `${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h} h`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? '' : 's'}`;
+}
+
+const dueWhen = d => d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + hm(d);
+
+function dueText(t, now = Date.now()) {
+  if (!t.due) return 'No due date';
+  if (t.submitted) return `Due ${dueWhen(t.due)}`;
+  const diff = t.due - now;
+  return diff >= 0 ? `Due in ${relTime(diff)} (${dueWhen(t.due)})` : `Overdue by ${relTime(-diff)} (${dueWhen(t.due)})`;
+}
+const dueShort = (t, now = Date.now()) =>
+  !t.due ? 'No due date' : t.due - now >= 0 ? `Due in ${relTime(t.due - now)}` : `Overdue by ${relTime(now - t.due)}`;
+
+function taskChips(t) {
+  const row = el('div', 'chips');
+  const add = (text, colour) => {
+    const c = el('span', 'chip', text);
+    if (colour) c.style.setProperty('--chip', colour);
+    row.append(c);
+    return c;
+  };
+  if (t.important) add('Important', '#d9a400');
+  if (t.submitted) add(t.late ? 'Submitted late' : 'Submitted', t.late ? '#e07b1a' : '#2e9e5b');
+  else if (t.overdue) add('Overdue', '#d64545');
+  else add('To do');
+  if (t.primary) {
+    const text = String(fmtResult(t.primary));
+    const wordy = text.length > 10 || /\s/.test(text.trim());           // written feedback, not a mark: don't stretch the chip
+    const c = add(wordy ? 'Feedback' : text, 'var(--accent)');
+    if (wordy) c.title = text;
+  }
+  return row;
+}
+
+// Upload + submit. Two-click confirm because a submission can't be undone from here.
+// Submit work: a file, or a link. Both are two steps for Compass (get a file id, then attach it to the task) and both ask you
+// to click twice, because a submission goes to your teacher.
+function buildSubmitBox(t, onSubmitted) {
+  const box = el('div', 'task-upload');
+  const msg = el('p', 'status');
+  let busy = false;
+
+  let itemSelect = null;
+  if (t.submissionItems.length > 1) {
+    itemSelect = el('select');
+    for (const i of t.submissionItems) {
+      const o = el('option', '', i.name);
+      o.value = i.id;
+      itemSelect.append(o);
+    }
+  }
+  const itemId = () => (itemSelect ? Number(itemSelect.value) : t.submissionItems[0].id);
+
+  const modes = el('div', 'tabs');
+  const fileTab = el('button', 'btn active', 'File');
+  const linkTab = el('button', 'btn', 'Link');
+  modes.append(fileTab, linkTab);
+
+  // a button that needs a second click within 4 seconds
+  const confirmable = (btn, label, run) => {
+    let armed = null;
+    const disarm = () => { clearTimeout(armed); armed = null; btn.textContent = label; };
+    btn.onclick = async () => {
+      if (btn.disabled || busy) return;
+      if (!armed) { btn.textContent = 'Click again to confirm'; armed = setTimeout(disarm, 4000); return; }
+      disarm();
+      await run();
+    };
+    return disarm;
+  };
+  const lateNote = () => (t.overdue ? 'This task is overdue, so it will be recorded as late.' : '');
+  const finish = (res, name) => {
+    invalidateTasks();
+    const newId = Number.isInteger(res) ? res : Number.isInteger(res?.id) ? res.id : null;
+    const now = new Date();
+    t.submissions.push({ id: newId, name, at: now });
+    t.late = !!(t.due && now > t.due);
+    t.submitted = true;
+    t.overdue = false;
+    onSubmitted?.();
+  };
+  const fail = (err, ...controls) => {
+    console.error('[Compass Timetable]', err);
+    msg.className = 'status error';
+    msg.textContent = `Couldn't submit: ${err.message}`;
+    busy = false;
+    for (const c of controls) c.disabled = false;
+  };
+
+  // --- a file ---
+  const filePane = el('div', 'task-upload-row');
+  const input = document.createElement('input');
+  input.type = 'file'; input.hidden = true;
+  const pick = el('button', 'btn small', 'Choose file…');
+  const name = el('span', 'muted file-name', 'No file chosen');
+  const go = el('button', 'btn small primary', 'Submit');
+  go.disabled = true;
+  let file = null;
+  const disarmFile = confirmable(go, 'Submit', async () => {
+    if (!file) return;
+    busy = true; go.disabled = pick.disabled = true;
+    msg.className = 'status';
+    try {
+      msg.textContent = 'Uploading…';
+      const fileId = await uploadTaskFile(file);
+      msg.textContent = 'Submitting…';
+      finish(await createTaskSubmission({ taskSubmissionItemId: itemId(), taskStudentId: t.taskStudentId, fileId, fileName: file.name }), file.name);
+    } catch (err) { fail(err, go, pick); }
+  });
+  pick.onclick = () => { if (!busy) input.click(); };
+  input.onchange = () => {
+    file = input.files?.[0] ?? null;
+    name.textContent = file ? file.name : 'No file chosen';
+    go.disabled = !file;
+    msg.className = 'status'; msg.textContent = file ? lateNote() : '';
+    disarmFile();
+  };
+  filePane.append(pick, name, go, input);
+
+  // --- a link ---
+  const linkPane = el('div', 'task-upload-row');
+  linkPane.hidden = true;
+  const url = el('input', 'task-link');
+  url.type = 'text'; url.placeholder = 'https://…'; url.setAttribute('aria-label', 'Link to submit');
+  for (const k of ['keydown', 'keyup', 'keypress']) url.addEventListener(k, e => e.stopPropagation());
+  const goLink = el('button', 'btn small primary', 'Submit link');
+  goLink.disabled = true;
+  const disarmLink = confirmable(goLink, 'Submit link', async () => {
+    const address = normaliseUrl(url.value);
+    if (!address) { msg.className = 'status error'; msg.textContent = 'Enter a full link that starts with http:// or https://.'; return; }
+    busy = true; goLink.disabled = url.disabled = true;
+    msg.className = 'status';
+    try {
+      msg.textContent = 'Checking the link…';
+      const up = await uploadTaskLink(address);
+      msg.textContent = 'Submitting…';
+      finish(await createTaskSubmission({
+        taskSubmissionItemId: itemId(), taskStudentId: t.taskStudentId, fileId: up.fileId, fileName: up.fileName, submissionFileType: TASK_FILE_TYPE.link,
+      }), up.fileName);
+    } catch (err) { fail(err, goLink, url); }
+  });
+  url.addEventListener('input', () => { goLink.disabled = !url.value.trim(); msg.className = 'status'; msg.textContent = url.value.trim() ? lateNote() : ''; disarmLink(); });
+  linkPane.append(url, goLink);
+
+  const setMode = link => {
+    fileTab.classList.toggle('active', !link); linkTab.classList.toggle('active', link);
+    filePane.hidden = link; linkPane.hidden = !link;
+    msg.className = 'status'; msg.textContent = '';
+  };
+  fileTab.onclick = () => setMode(false);
+  linkTab.onclick = () => setMode(true);
+
+  box.append(...[modes, itemSelect, filePane, linkPane, msg].filter(Boolean));
+  return box;
+}
+
+const isLinkName = n => /^https?:\/\//i.test(String(n ?? ''));
+
+// Left of the task window: what it is, your results, what you've handed in, and a way to hand in more.
+function buildTaskSide(t, onSubmitted) {
+  const body = el('div', 'lw-body');
+  const hero = el('section', 'lw-hero');
+  hero.append(el('div', 'lw-title', t.name));
+  const meta = [t.subject && t.subject !== t.group ? t.subject : t.group, dueText(t)].filter(Boolean);
+  if (meta.length) { const when = el('div', 'lw-when'); for (const m of meta) when.append(el('span', 'lw-date', m)); hero.append(when); }
+  const chips = taskChips(t);
+  if (chips.childNodes.length) hero.append(chips);
+  body.append(hero);
+
+  if (t.results.length) {
+    const c = lwCard('📊', 'Results');
+    const box = el('div', 'task-results');
+    for (const r of t.results) {
+      const text = String(fmtResult(r));
+      const line = el('div', `task-result${text.length > 36 || text.includes('\n') ? ' long' : ''}`);
+      line.append(el('span', 'muted', r.name), el('strong', '', text));
+      box.append(line);
+    }
+    c.append(box);
+    body.append(c);
+  }
+  if (t.submissions.length) {
+    const c = lwCard('✅', 'Your submissions');
+    const list = el('div', 'task-subs');
+    for (const s of t.submissions) {
+      const row = el('div', 'sub-row');
+      if (isLinkName(s.name)) {
+        const a = el('a', '', `🔗 ${s.name}`);
+        a.href = s.name; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = 'Open the link';
+        row.append(a);
+      } else if (s.id != null) {
+        const a = el('a', '', `📎 ${s.name}`);
+        a.href = taskFileUrl(t.id, s.id); a.download = s.name; a.rel = 'noopener'; a.title = 'Download';
+        row.append(a);
+      } else {
+        row.append(el('span', '', `📎 ${s.name}`));            // just submitted: no id until the list is refreshed
+      }
+      if (s.at) row.append(el('span', 'feed-meta', fmtDate(s.at)));
+      list.append(row);
+    }
+    c.append(list);
+    body.append(c);
+  }
+  if (t.canSubmit) body.append(lwCard('⬆️', 'Submit work', buildSubmitBox(t, onSubmitted)));
+  return body;
+}
+
+// Right of the task window: the instructions, as large as the window allows.
+function buildTaskInstructions(t) {
+  const box = el('article', 'tw-instr');
+  box.append(el('h3', 'tw-instr-h', 'Instructions'));
+  if (htmlToText(t.description)) box.append(el('div', 'tw-instr-body', ''));
+  const holder = box.lastChild;
+  if (htmlToText(t.description)) holder.append(richText(t.description));
+  else box.append(el('p', 'status', 'This task has no written instructions.'));
+  return box;
+}
+
+let closeTaskWindow = null;
+// The window: what you need to do and hand in on the left, the task's own instructions in the big pane on the right.
+function openTaskWindow(t, fromEl, onChanged) {
+  closeTaskWindow?.();
+  const w = makeWindow(fromEl.getRootNode(), { name: 'task', width: 960, onClose: () => { closeTaskWindow = null; } });
+  closeTaskWindow = w.close;
+  w.win.classList.add('tw-win');
+  const spine = subjectColourFor(t.subject || t.group);
+  if (spine) w.win.style.setProperty('--spine', spine);
+  w.setTitle(t.name, [t.subject && t.subject !== t.group ? t.subject : t.group, dueText(t)].filter(Boolean).join(', '));
+  const side = el('div', 'lw-list tw-side');
+  const detail = el('div', 'lw-detail tw-detail');
+  const paint = () => {
+    side.replaceChildren(buildTaskSide(t, () => { onChanged?.(); paint(); }));
+    detail.replaceChildren(buildTaskInstructions(t));
+  };
+  paint();
+  w.body.append(side, detail);
+  return w;
+}
+
+// One row in the list. Clicking it opens the task in a window.
+function buildTaskCard(t) {
+  const card = el('article', 'task');
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
+  const head = el('div', 'task-head');
+  const main = el('div', 'task-main');
+  const meta = el('div', 'feed-meta', [t.subject && t.subject !== t.group ? t.subject : '', dueText(t)].filter(Boolean).join(' · '));
+  main.append(el('div', 'feed-title', t.name), meta);
+  head.append(main, taskChips(t));
+  card.append(head);
+  const open = () => openTaskWindow(t, card, () => card.replaceWith(buildTaskCard(t)));
+  card.onclick = open;
+  card.addEventListener('keydown', e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } });
+  return card;
+}
+
+const TASK_FILTERS = [['all', 'All'], ['todo', 'To do'], ['overdue', 'Overdue'], ['submitted', 'Submitted'], ['graded', 'Graded']];
+const taskMatchesStatus = (t, s) =>
+  s === 'all' ? true
+  : s === 'todo' ? !t.submitted && !t.overdue
+  : s === 'overdue' ? t.overdue
+  : s === 'submitted' ? t.submitted
+  : s === 'graded' ? t.graded : true;
+
+const DUE_ORDER = ['Overdue', 'Due today', 'Due this week', 'Later', 'No due date', 'Handed in'];
+function dueBucket(t, now = new Date()) {
+  if (t.submitted || t.graded) return 'Handed in';
+  if (t.overdue) return 'Overdue';
+  if (!t.due) return 'No due date';
+  const days = Math.round((startOfDay(t.due) - startOfDay(now)) / 864e5);
+  return days <= 0 ? 'Due today' : days < 7 ? 'Due this week' : 'Later';
+}
+
+function buildTaskGroup(name, g, forceOpen) {
+  const sec = el('section', 'task-group glass');
+  sec.dataset.id = name || 'all';
+  const rows = g.tasks;
+  if (!name) { sec.classList.add('flat'); sec.append(...rows.map(buildTaskCard)); return sec; }
+  const colour = tasksUi.groupBy === 'due' ? (name === 'Overdue' ? '#d64545' : null) : subjectColourFor(g.subject || name);
+  if (colour) sec.style.setProperty('--spine', colour);
+  const open = forceOpen || !tasksUi.closed.has(name);
+
+  const head = el('button', 'tg-head');
+  head.type = 'button';
+  head.setAttribute('aria-expanded', String(open));
+  const chev = el('span', 'tg-chev', '▾');
+  const title = el('span', 'tg-title', name);
+  head.append(chev, title);
+  if (g.subject && g.subject !== name && tasksUi.groupBy === 'class') head.append(el('span', 'tg-sub muted', g.subject));
+  head.append(el('span', 'tg-spacer'));
+  const late = rows.filter(t => t.overdue).length, todo = rows.filter(t => !t.submitted && !t.overdue && !t.graded).length;
+  if (late) { const c = el('span', 'chip', `${late} overdue`); c.style.setProperty('--chip', '#d64545'); head.append(c); }
+  if (todo) head.append(el('span', 'chip', `${todo} to do`));
+  head.append(el('span', 'tg-count muted', `${rows.length} task${rows.length === 1 ? '' : 's'}`));
+
+  const body = el('div', 'tg-body');
+  body.append(...rows.map(buildTaskCard));
+  body.hidden = !open;
+  head.onclick = () => {
+    const show = body.hidden;
+    if (show) tasksUi.closed.delete(name); else tasksUi.closed.add(name);
+    head.setAttribute('aria-expanded', String(show));
+    slideToggle(body, show);
+  };
+  sec.append(head, body);
+  return sec;
+}
+
+function renderTasks(container) {
+  const ac = new AbortController();
+  const PAGE = 20;
+  let items = [], page = 0, done = false, busy = false, gen = 0;
+
+  const search = el('input');
+  search.type = 'text';
+  search.placeholder = 'Search tasks or subjects…';
+  search.value = tasksUi.q;
+  for (const t of ['keydown', 'keyup', 'keypress']) search.addEventListener(t, e => e.stopPropagation());
+
+  const chips = TASK_FILTERS.map(([id, label]) => {
+    const b = el('button', 'btn' + (tasksUi.status === id ? ' active' : ''), label);
+    b.onclick = () => {
+      tasksUi.status = id;
+      for (const c of chips) c.classList.toggle('active', c === b);
+      redraw();
+    };
+    return b;
+  });
+  const tabs = el('div', 'tabs');
+  tabs.append(...chips);
+
+  const subjectSel = el('select');
+  subjectSel.title = 'Filter by subject';
+  subjectSel.onchange = () => { tasksUi.subject = subjectSel.value; redraw(); };
+
+  const groupSel = el('select');
+  groupSel.title = 'How to group the tasks';
+  for (const [id, label] of [['class', 'Group by class'], ['subject', 'Group by subject'], ['due', 'Group by when it is due'], ['none', 'No grouping']]) {
+    const o = el('option', '', label);
+    o.value = id;
+    groupSel.append(o);
+  }
+  groupSel.value = tasksUi.groupBy;
+  groupSel.onchange = () => { tasksUi.groupBy = groupSel.value; redraw(); };
+
+  const hiddenBox = el('input');
+  hiddenBox.type = 'checkbox';
+  hiddenBox.checked = tasksUi.showHidden;
+  const hiddenLabel = el('label', 'row check');
+  hiddenLabel.append(hiddenBox, el('span', '', 'Show hidden tasks'));
+
+  const bar = el('div', 'staff-bar');
+  bar.append(search, subjectSel, groupSel, hiddenLabel);
+  const gradesBox = el('section', 'card grades-card');
+  const note = el('p', 'status');
+  const list = el('div', 'tasks-list');
+  const status = el('p', 'status');
+  const more = el('button', 'btn', 'Load more');
+  more.hidden = true;
+
+  // grades by subject on one side, the tasks on the other
+  const side = el('aside', 'tasks-side');
+  side.append(gradesBox);
+  const main = el('div', 'tasks-main');
+  main.append(note, list, status, more);
+  const split = el('div', 'tasks-split');
+  split.append(side, main);
+  const wrap = el('div', 'feed-page');
+  wrap.append(bar, tabs, split);
+  container.append(wrap);
+  const arr = makeArrangeable(list, { page: 'tasks' });
+
+  // subject dropdown (with counts) and the grade averages card
+  function drawSubjects() {
+    const counts = new Map();
+    for (const t of items) counts.set(taskSubject(t), (counts.get(taskSubject(t)) ?? 0) + 1);
+    if (tasksUi.subject && !counts.has(tasksUi.subject)) tasksUi.subject = '';
+    subjectSel.replaceChildren(Object.assign(document.createElement('option'), { value: '', textContent: `All subjects (${items.length})` }),
+      ...[...counts].sort((a, b) => a[0].localeCompare(b[0])).map(([name, n]) =>
+        Object.assign(document.createElement('option'), { value: name, textContent: `${name} (${n})` })));
+    subjectSel.value = tasksUi.subject;
+    subjectSel.hidden = counts.size < 2;
+  }
+  function drawGrades() {
+    const grades = subjectGrades(items);
+    gradesBox.hidden = !grades.length;
+    split.classList.toggle('no-grades', !grades.length);
+    if (!grades.length) return;
+    const head = el('header', 'whead');
+    head.append(el('h3', 'wtitle', 'Grades by subject'));
+    const all = grades.flatMap(g => items.filter(t => t.graded && t.pct != null && taskSubject(t) === g.subject).map(t => t.pct));
+    if (all.length) head.append(el('span', 'muted', `Overall ${(all.reduce((s, x) => s + x, 0) / all.length).toFixed(1)}% across ${all.length} graded task${all.length === 1 ? '' : 's'}`));
+    const rows = grades.map(g => {
+      const r = el('button', 'grade-row' + (tasksUi.subject === g.subject ? ' current' : ''));
+      r.title = 'Show only this subject';
+      const bar = el('span', 'grade-bar');
+      const fill = el('i');
+      if (g.avg != null) fill.style.width = `${Math.min(100, Math.max(0, g.avg))}%`;
+      bar.append(fill);
+      r.append(el('span', 'grade-name', g.subject), bar,
+        el('strong', 'grade-avg', g.avg != null ? `${g.avg.toFixed(1)}%` : '—'),
+        el('span', 'muted grade-meta', g.n
+          ? `${g.n} task${g.n === 1 ? '' : 's'} · ${g.min.toFixed(0)}–${g.max.toFixed(0)}% · latest ${g.latest.toFixed(0)}%${g.lettered ? ` · +${g.lettered} letter/word grade${g.lettered === 1 ? '' : 's'}` : ''}`
+          : `${g.lettered} letter/word grade${g.lettered === 1 ? '' : 's'} (not averaged)`));
+      r.onclick = () => { tasksUi.subject = tasksUi.subject === g.subject ? '' : g.subject; subjectSel.value = tasksUi.subject; redraw(); };
+      return r;
+    });
+    const foot = el('div', 'grades-foot');
+    foot.append(el('span', 'muted', done ? 'Based on all your tasks.' : `Based on the ${items.length} tasks loaded so far.`));
+    if (!done) { const b = el('button', 'btn small', 'Load all tasks'); b.onclick = loadAll; foot.append(b); }
+    gradesBox.replaceChildren(head, ...rows, foot);
+  }
+  async function loadAll() {
+    const my = gen;
+    for (let n = 0; n < 60 && !done && my === gen && !ac.signal.aborted; n++) {
+      if (busy) { await new Promise(r => setTimeout(r, 120)); continue; }
+      status.textContent = `Loading the rest of your tasks… (${items.length} so far)`;
+      await loadPage(false);
+    }
+    if (my === gen && done) status.textContent = '';
+  }
+
+  function redraw() {
+    drawSubjects();
+    drawGrades();
+    const tokens = normKey(tasksUi.q).split(/\s+/).filter(Boolean);
+    const shown = items.filter(t => taskMatchesStatus(t, tasksUi.status)
+      && (!tasksUi.subject || taskSubject(t) === tasksUi.subject)
+      && tokens.every(tok => normKey(`${t.name} ${t.group} ${t.subject}`).includes(tok)));
+
+    // Related tasks live together under one heading: a class, a subject, or "when it is due". Each group is a single panel with a
+    // row per task (not a card per task), with its subject colour down the side and a count of what needs doing.
+    const groups = new Map();
+    const keyOf = {
+      class: t => t.group || t.subject || 'Other',
+      subject: t => taskSubject(t),
+      due: t => dueBucket(t),
+      none: () => '',
+    }[tasksUi.groupBy] ?? (() => '');
+    for (const t of shown) {
+      const key = keyOf(t);
+      if (!groups.has(key)) groups.set(key, { subject: t.subject, tasks: [] });
+      groups.get(key).tasks.push(t);
+    }
+    const names = [...groups.keys()];
+    if (tasksUi.groupBy === 'due') names.sort((a, b) => DUE_ORDER.indexOf(a) - DUE_ORDER.indexOf(b));
+    const nodes = names.map(name => buildTaskGroup(name, groups.get(name), tokens.length > 0));
+    list.replaceChildren(...nodes);
+    arr.refresh();
+
+    note.textContent = !done && items.length
+      ? `Filters apply to the ${items.length} tasks loaded so far.` : '';
+    status.textContent = busy ? 'Loading…'
+      : !items.length ? 'No tasks.' : !shown.length ? 'No tasks match.' : '';
+    more.hidden = done || busy || !items.length;
+  }
+
+  async function loadPage(reset) {
+    if (reset) { gen++; items = []; page = 0; done = false; list.replaceChildren(); }
+    else if (busy || done) return;
+    const my = gen;
+    busy = true;
+    more.hidden = true;
+    status.textContent = 'Loading…';
+    try {
+      const next = page + 1;
+      const data = next === 1
+        ? await getTasks({ showHidden: tasksUi.showHidden })           // shared first page
+        : await fetchTasks({ page: next, limit: PAGE, showHidden: tasksUi.showHidden }, ac.signal);
+      if (ac.signal.aborted || my !== gen) return;
+      const got = normaliseTasks(data, cachedUserId);
+      page = next;
+      items.push(...got);
+      done = got.length < PAGE;
+      busy = false;
+      redraw();
+    } catch (err) {
+      if (ac.signal.aborted || my !== gen) return;
+      console.error('[Compass Timetable]', err);
+      busy = false;
+      status.textContent = `Could not load tasks (${err.message}).`;
+      more.hidden = !items.length;
+    } finally {
+      if (my === gen) busy = false;
+    }
+  }
+
+  let t;
+  search.oninput = () => { tasksUi.q = search.value; clearTimeout(t); t = setTimeout(redraw, 60); };
+  hiddenBox.onchange = () => { tasksUi.showHidden = hiddenBox.checked; loadPage(true).then(loadAll); };
+  more.onclick = () => loadPage(false);
+
+  loadPage(true).then(loadAll);                // the subject list and averages need every page, so fetch them all
+  return () => { ac.abort(); clearTimeout(t); };
+}

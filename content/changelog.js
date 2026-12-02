@@ -1,0 +1,439 @@
+// "What's new": the changelog as data, shown as a page (renderChangelog, sidebar entry in main.js) and as an optional
+// home widget (registered at the bottom). Newest first: when you ship a version, add its entry at the top of CHANGELOG
+// (and bump "version" in manifest.json, which is what the "Installed" tag compares against).
+//
+// Text supports **bold**, *italic* and `code`. An item is a string, or { t: 'text', sub: ['sub-point', ...] }.
+// A group's heading starts with Added / Changed / Fixed, which picks its colour.
+
+const CHANGELOG = [
+  { v: '0.34.0', groups: [
+    { h: 'Added', items: [
+      "**Download staff photos** from the Staff page: a download button on each person once their photo has loaded, click a photo to see it larger, and a **Download photos** button on the page that saves everyone listed (the ones Compass shares photos for) as one zip file.",
+      "**Use it on any Compass address.** Any address ending in `.compass.education` now works with no setup. For an address that ends differently, open the extension's options (or Settings > Advanced) and add it; Firefox asks you to allow it, and you can remove it again.",
+      "A **README** with install steps, permissions and privacy notes, ready for a public repository.",
+    ] },
+    { h: 'Fixed', items: [
+      "**Learning task groups** (and the event months, the month calendar and the settings tab rail) now get the liquid glass, including refraction, like the other panels.",
+    ] },
+  ] },
+  { v: '0.33.0', groups: [
+    { h: 'Added', items: [
+      "**Timetable page**: see your timetable as a **week** (the full day-by-day view), a **month** (a calendar of lessons you can click) or a whole **term** (one row per week, with a stripe for every lesson and a legend of subjects). Click any date to jump to that week. Terms come from the real Compass term dates, and a saved copy is shown if Compass can't be reached.",
+      "**Events page**: upcoming events, past events and clubs from the Action Centre, grouped by month. Each shows its date, time, place and whether consent or payment is outstanding. Click one for sessions, details, dress code, what to bring, and consent and payment status. Medical details and contacts in the same response are never shown.",
+      "**Grouped learning tasks**: each class (or subject, or due date) is one panel with its subject colour down the side, counts of what is overdue and to do, and a row per task, instead of a separate card for every task. Panels collapse. Choose how to group from the new drop-down.",
+      "**News feed** has a heading for each day (Today, Yesterday, then the weekday or date).",
+      "**Subject colours** (Settings > Colours): with a palette on, lessons, class cards and task groups can keep their own colours, match the palette's tone while keeping each subject's hue, or use the palette's colours. A colour you set yourself for a subject is never changed.",
+    ] },
+    { h: 'Changed', items: [
+      "**Expanding things animate**: news posts, location details and task groups open and close with a smooth height change, and respect the animation speed and reduced motion settings.",
+      "**Task window**: your results, submissions and the submit box are on the left, and the task's instructions have the big pane on the right.",
+      "**Submitting a link** now uses the exact request Compass sends (file type 4).",
+    ] },
+  ] },
+  { v: '0.32.0', groups: [
+    { h: 'Added', items: [
+      "**Colours tab** (Settings): build the whole palette from your **background image**, from **one colour**, or choose **every colour by hand** (light and dark). Twelve schemes, each with a short explanation and a light and dark preview: Material You, Tonal spot, Vibrant, Expressive, Faithful, Neutral, Monochrome, Analogous, Complementary, Split-complementary, Triadic and Tetradic. Text, quiet text, the accent and button text keep their contrast in every scheme.",
+      "**Your own CSS** box (Settings > Colours), applied last across the whole interface.",
+      "**Custom (HTML and CSS) widget**: write your own card. It runs in its own sandbox: scripts, frames, forms and event handlers are removed, your CSS stays inside it, and it can use the palette's colour variables.",
+      "**Glass on more surfaces** (Settings > Liquid glass): timetable lessons, list rows and tabs, the blocks inside windows, and buttons and inputs can all get the glass look.",
+      "**Learning tasks** now show grades by subject on one side and the task list on the other. Clicking a task opens it in a window (like lesson plans) with its results, details, submissions and a submit box.",
+      "**Submit a link** for a learning task, as well as a file. Both ask you to click twice before anything is sent.",
+      "**Offline timetable**: the timetable is saved as you use it. When Compass can't be reached you see the saved copy with a notice saying when it was saved, and it refreshes by itself when you are back online.",
+      "**Backup and restore** (Settings > Advanced): download your settings, layout and nicknames as a file and restore them later or on another computer. Pending changes are also saved the moment you leave the page.",
+    ] },
+    { h: 'Fixed', items: [
+      "**Staff photos** now use the address Compass supplies for each person exactly as it is. It was being URL-encoded, which broke its signed link. People with no photo on Compass keep their initials.",
+    ] },
+    { h: 'Changed', items: [
+      "The title bar gradient, glows and bold flair follow the palette's second and third accents. Button text on the accent colour now switches between white and dark to stay readable.",
+    ] },
+  ] },
+  { v: '0.31.0', groups: [
+    { h: 'Fixed', items: [
+      "**Lesson plans, news and task descriptions showed raw HTML or \"Could not load the lesson plan\".** The 0.30.0 changelog page defined a helper with the same name as the one that formats them, so it replaced it. They format again.",
+      "**Home page widgets appearing in their old positions, tiny and impossible to resize.** The grid placement used variables that the cursor glow also writes to; widgets are now placed with plain inline grid settings.",
+      "**Liquid glass seam**: with a lot of refraction a hard line ran in from each corner at 45 degrees. The bend direction is now blended smoothly across that line.",
+      "**Task cards**: a written feedback grade no longer stretches the grade chip (it shows *Feedback*, with the full text on hover and inside the card), and cards now open and close with a height animation.",
+    ] },
+    { h: 'Added', items: [
+      "**Real term dates from Compass** (`GetAllTerms`): the week badge on the timetable and clock widgets now reads like *Term 4 · Week 5*, or *School holidays*. Widgets that were still on the old *week of the year* default are switched over once; you can change it back in their settings.",
+      "**School holidays** widget: days to the next break (or until term starts again while you are in the holidays), with an option to count school days only and a list of the breaks after it.",
+      "**Term progress** widget: week of the term, how much of the term is done, school days left, and a strip of the whole school year with a red line for today.",
+      "**Card borders** (Settings > Appearance): thickness, line style, colour and strength for cards, widgets, windows and menus.",
+      "**Press physics** (Settings > Motion): cards squash under the pointer and spring back (subtle, jelly, stretch or wobble), with a soft ring spreading from where you press. Strength is adjustable, and it is off when your system asks for reduced motion.",
+      "**Class window** redesigned into separate blocks: a header with the lesson title, date, time and status in the subject's colour, cards for teacher, room and class, and the lesson plan in its own card.",
+      "**Staff photos**: click one in the class window, or on the Classes page, to view it full screen and download it. Class cards on the Classes page now show the teacher's photo when Compass shares it.",
+      "**Settings** now has a tab rail (Appearance, Layout and pages, Motion, Liquid glass, Timetable, Subjects, Advanced) and shows one group at a time. Arranging the Settings panels was dropped because the tabs replace it.",
+      "**Show raw HTML**: a setting for news posts, task descriptions and lesson plans, plus a *Show source* button on each news post.",
+    ] },
+  ] },
+  { v: '0.30.0', groups: [
+    { h: 'Added', items: [
+      "**What's new** page in the sidebar: this changelog, newest first, with search and expand/collapse. The release you are running is tagged *Installed*. Hide the page in Settings > sidebar pages if you don't want it.",
+      "**What's new widget** (+ Add widget): the latest release (or up to five) on the home page, with a button to the full changelog.",
+      '`DESIGN.md` in the project root: colours, type, spacing, radii, buttons and layout, as they are in the code.',
+    ] },
+  ] },
+  { v: '0.29.0', groups: [
+    { h: 'Added', items: [
+      '**Grid home page**: every widget sits in its own cells on a 12-column grid, so nothing re-wraps when you move or resize one. Drag the handle and a dashed ghost shows where it will land; the other widgets slide out of the way and close up when you remove one.',
+      '**Weather** widget (Open-Meteo, no account needed): current conditions, the next 6 hours and up to 7 days, in °C or °F, for a place you choose.',
+      '**Clock & date** widget (optional seconds, time zone and week number), **To-do list**, **Notes** and **Quick links** (http and https only).',
+    ] },
+    { h: 'Changed', items: [
+      'Home widgets have a fixed height and scroll inside themselves. The *Fill width* button is gone because the grid does not wrap. Saved layouts are converted automatically.',
+      'The default layout has a clock beside the greeting.',
+      'Weather requests go through a small background script that only talks to the two Open-Meteo hosts, so Firefox asks you to approve the new permissions.',
+      'Below about 720 px wide the home page stacks into one column and dragging is switched off.',
+    ] },
+  ] },
+  { v: '0.28.0', groups: [
+    { h: 'Added', items: [
+      '**Countdown** widget: pick an event, a date and an optional time. It shows days to go, or days ago once the date has passed, with optional school days only (skips weekends) and a live hours-and-minutes line.',
+      '**Week number** on the timetable widget header: week of the year, or counted from a start date such as the first day of term.',
+    ] },
+  ] },
+  { v: '0.27.0', groups: [
+    { h: 'Added', items: [
+      { t: '**Refraction controls** (Settings > Liquid glass > "More refraction controls"):', sub: [
+        '*Edge depth*: how far in from the edge the bending reaches (8 to 120 px).',
+        '*Bend distance*: how far the background shifts at the edge (20 to 300%).',
+        '*Rim clarity*: how clearly the sharp background shows through the bent rim (0 to 100%).',
+        '*Edge shine*: brightness of the lit rim (0 to 100%; 20% equals the previous fixed look).',
+        'They stay locked until glass is on and refraction is above 0%.',
+      ] },
+      '**Soft scroll edges** (Settings > Pages): content fades out where it scrolls under the page header (and off the bottom) instead of being cut by a hard line. Only the ends that have more content fade, and the glass fades with it (done in the shader, with the same 26 px).',
+      { t: '**Visual flair** (Settings > Pages: Off / Subtle / Bold), on Subtle by default:', sub: [
+        'gradient page titles with an icon tile',
+        'an accent bar in front of card headings',
+        "a soft accent glow in each card's corner",
+        'a glowing sliding highlight in the navigation and a small hover/active animation on its icons',
+        '*Bold* adds brighter glows, an animated accent line under the page header and a pop animation on the active nav icon',
+      ] },
+      '**Welcome widget**: a greeting by name ("Good afternoon, Alex", from your own user details; works without a name), the date, and chips for **Now**, **Next** (with a countdown) and **Lessons left**. It skips cancelled lessons and refreshes every 30 s. It is the first widget in the default layout; existing layouts are unchanged (add it from + Add widget).',
+      '`HANDOFF.md` in the project root: architecture, conventions and testing notes for starting a fresh chat cheaply.',
+    ] },
+  ] },
+  { v: '0.26.1', groups: [
+    { h: 'Fixed', items: [
+      'Liquid-glass layers separating from the cards when you over-scroll / bounce at the top or bottom. The bounce moves content on the compositor with no event, so the glass canvas could not follow. The scroll area now uses `overscroll-behavior: none`.',
+    ] },
+  ] },
+  { v: '0.26.0', groups: [
+    { h: 'Added', items: [
+      '**Interface layout** (Settings > Pages): *Classic* (sidebar) or *Studio* (floating pill navigation along the top, roomier centred content, dense grid packing, rounder cards, icons-only nav on narrow windows, space kept for the "Show original" button).',
+    ] },
+    { h: 'Changed (fluid layout, both layouts)', items: [
+      'One shared set of layout tokens for every page: `--col` (fluid column width) and `--gap` (fluid spacing) replace the per-page magic numbers (240, 340, 420, 480, 520 px).',
+      'Lists and page grids use `auto-fit` so columns stretch to fill the row, and cards in a row line up. Tasks and news keep their own heights because they expand in place.',
+      'Pages reflow by the width of the content area (container queries), not the window. Home widgets reflow smoothly: small ones pair up, then stack.',
+      'Card padding and the content area padding follow the same fluid rhythm.',
+      'Hover **grow** and **lift** are sized per card, so a card grows by about 7 px whatever its size (a tiny card is capped at 2.5%); lift goes from 4 px on small cards to 1.5 px on huge ones.',
+    ] },
+  ] },
+  { v: '0.25.0', groups: [
+    { h: 'Added', items: [
+      "**User lookup by ID** on the Staff page (for accounts that can't use Compass's search bar), using `POST /Services/User.svc/GetUserDetailsBlobByUserId` as documented in github.com/heheleo/compass-education. Shows photo, name, user ID, code, year level, form group, house and email. Birthday, age, gender and internal person ID are deliberately not shown.",
+      'ⓘ button on every staff row for the same details inline.',
+      "Staff photos fetched through that endpoint as each person scrolls into view (three at a time). The signed link also feeds the lesson window and news. If Compass refuses (this account gets HTTP 500), it stops after four failures and the page says why.",
+    ] },
+    { h: 'Changed', items: [
+      'Glass redrawn as **one page-sized WebGL canvas behind the interface** instead of one canvas per panel. There is nothing to copy per panel, which removes the scroll lag. Windows and menus keep frosted CSS glass without refraction because they float above page content.',
+    ] },
+    { h: 'Fixed', items: [
+      "The background re-blur ran with the previous frame's clip still enabled, which turned the glass black.",
+    ] },
+  ] },
+  { v: '0.24.2', groups: [
+    { h: 'Changed', items: [
+      'Faster glass: cached parameters, no DOM query on scroll, no frame throttle, large panels rendered at a lower resolution (about 420k pixels) and stretched, and lower resolution only while scrolling.',
+      'Much softer rim light (about a third as bright); the white glow at the edges was too noticeable.',
+    ] },
+  ] },
+  { v: '0.24.1', groups: [
+    { h: 'Fixed', items: [
+      `Glass never drawing ("The operation is insecure"): drawing the background image onto the scene canvas tainted it, and a tainted canvas can't be uploaded to WebGL. The image is now decoded from its stored bytes (Blob to ImageBitmap) and probed before use. "Check refraction" tests your real image too.`,
+    ] },
+  ] },
+  { v: '0.24.0', groups: [
+    { h: 'Changed / Added', items: [
+      'Refraction hardened: one shared GL canvas that only grows, vertex attribute location pinned for every program, a one-time check that the shader really drew, WebGL context-loss handling, and automatic fallback to plain frosted glass with the reason recorded.',
+      'CSS glass stays visible until the first panel has really been drawn (`data-refract-live`), so panels can never go transparent.',
+      '**Check refraction** button (Settings > Liquid glass) reporting the WebGL version, shader/blur/draw results and any earlier problem.',
+    ] },
+  ] },
+  { v: '0.23.0', groups: [
+    { h: 'Changed', items: [
+      '**3D tilt** is size-aware (big cards tilt proportionally less, with longer perspective), works on home widgets (not while customising or dragging), measures the card once per hover (no feedback jitter), and no longer scales (which softened text).',
+      'Glass rim shows the sharp bent background over a frosted middle, so refraction stays visible at heavy blur; the glass scene lines up with the CSS background layer.',
+      '**Learning tasks** load every page automatically, so the subject dropdown and grade averages cover everything.',
+    ] },
+    { h: 'Added', items: [
+      '**Attendance day view** shows the subject you actually had in each period (with room, teacher, class code and cancelled flag), taken from your timetable.',
+      '**Photo store**: signed photo links from lessons and news are remembered (memory + storage, expiry aware, Compass paths only) and used on the staff page and lesson window.',
+    ] },
+  ] },
+  { v: '0.22.0', groups: [
+    { h: 'Changed', items: [
+      'Glass simplified to **four controls**: blur radius, colour overlay (colour + strength), refraction strength, chromatic aberration. The separate refraction toggle, intensity levels, saturation, shadow, rim, sheen, light direction, fringing and accent palette were removed.',
+      'Blur now runs inside WebGL (shrink, then a separable Gaussian) instead of canvas filters, which some browsers ignore.',
+      'The old Card opacity / Card frosted blur sliders became part of glass (with settings migration).',
+      'Card hover applies to every card except home widgets.',
+    ] },
+  ] },
+  { v: '0.21.0', groups: [
+    { h: 'Added', items: [
+      'Settings: **Pages**, **Motion & effects** and a customisable **Liquid glass** section.',
+      '**Motion engine**: speed, feel (iOS, spring, bouncy, smooth, snappy, linear; the springs are real overshooting `linear()` curves), page entrance (fade/rise/scale/blur/slide), stagger, card hover (lift/grow/3D tilt), button press/fill, click ripple, sliding sidebar highlight, window open animation, smooth scrolling, floating glow shapes, parallax background, customisable cursor glow.',
+      '**Real refraction** (experimental): WebGL shader with bent edges, chromatic aberration, Fresnel and specular light, based on the technique in ybouane/liquidglass (credited).',
+      '**Arrange** button on Attendance, Settings, Classes, Locations and task groups: drag panels into your own order (saved per page, with Reset order).',
+      '**Tasks**: filter by subject and a "Grades by subject" card (average, count, range, latest; letter grades counted but not averaged).',
+      'News layout option (list or grid) and list columns (auto/1/2/3).',
+      'Shared reorder engine (`arrange.js`), now also used by the home widgets.',
+    ] },
+    { h: 'Changed', items: [
+      'Effect toggles moved out of Liquid glass so motion works with or without it (older settings migrate).',
+      'News feed back to a single column by default.',
+    ] },
+  ] },
+  { v: '0.20.0', groups: [
+    { h: 'Added', items: [
+      'Optional **Liquid glass** appearance based on the Liquid Glass Framework (MIT; notice shipped): translucent blurred cards, light/dark glass, intensities, accent palette, cursor glow, hover lift, button fill, page fade-in, parallax and floating glow shapes.',
+    ] },
+    { h: 'Fixed', items: [
+      'Cursor glow read nothing because `event.target` is cleared after dispatch inside a shadow root.',
+    ] },
+  ] },
+  { v: '0.19.0', groups: [
+    { h: 'Added / Changed', items: [
+      'Pages use the full width (no more 760/880 px caps); lists flow into several columns; Settings is two columns; Attendance shows the day beside the summary.',
+      'Home widgets in a row share a height; new default layout; **Fill width** button (stretches each row to 12 columns).',
+      'Sidebar icons and a collapsible icons-only sidebar.',
+    ] },
+  ] },
+  { v: '0.18.0', groups: [
+    { h: 'Added', items: [
+      '**Attendance** page and widget: green/red day timeline by period, term summary, half-day (AM/PM) year calendar, per-class figures.',
+      'News widget items expand in place to the full post.',
+    ] },
+    { h: 'Changed / Fixed', items: [
+      'Home widget dragging rebuilt on pointer events with smooth reflow of the other widgets (FLIP) and edge auto-scroll.',
+      'Scale slider applies on release (it fought itself while dragging); card opacity no longer affects the main content area.',
+      'Widget resize crashed because a local variable shadowed `settings`.',
+    ] },
+  ] },
+  { v: '0.17.0', groups: [
+    { h: 'Added', items: [
+      '**Settings page**: theme, accent, font size, UI scale, corner radius, spacing, background image (with blur and darkening), card transparency/blur, timetable options (fit or fixed size per hour, hours shown, 12/24-hour, cancelled lessons grey/hide/normal, colour strength, break labels, hour lines, current-time line, fields per lesson), sidebar page hiding, subject nicknames/colours/hide, diagnostics, reset.',
+      '**Time-proportional timetable**: each lesson sits at its real time and height, breaks show as labelled gaps, overlaps sit side by side, and the day fits the available height.',
+      'Cancelled lessons greyed out and struck through.',
+    ] },
+    { h: 'Fixed', items: ['Toggling the custom view wiped the theme variables.'] },
+  ] },
+  { v: '0.16.0', groups: [
+    { h: 'Changed', items: [
+      'Lesson details moved from a side drawer to a **floating window**: movable, resizable from any edge/corner, remembered position, Esc to close, lesson plan expanded by default, lesson list on the left.',
+      'Lesson plans tab removed.',
+      'Staff photos load only when a row scrolls into view; the lesson window falls back to the staff list for photos.',
+    ] },
+  ] },
+  { v: '0.15.0', groups: [
+    { h: 'Added', items: [
+      '**Task files**: download links on submissions and a "Submit work" box (choose file, two-click confirm, upload, create submission) using Compass\'s three file endpoints.',
+    ] },
+  ] },
+  { v: '0.14.0', groups: [{ h: 'Added', items: ['Staff photos on the Staff page.'] }] },
+  { v: '0.1.0 to 0.13.0', label: 'v0.1.0 to v0.13.0', groups: [
+    { h: 'Foundation (summarised)', items: [
+      "Firefox MV3 content-script extension that replaces the Compass UI with a full-page layout built from Compass's internal WCF/REST services (user id from `Compass.organisationUserId`), with a toggle button and SPA re-mounting.",
+      'Timetable rebuilt from `GetCalendarEventsByUser`; right-click customisation of subject nicknames/colours and teacher nicknames.',
+      'News feed (read/save, reactions, tags) with paging.',
+      'Home widget grid (up next, news, timetable, tasks due) with drag, resize and persisted layout.',
+      'Pages for staff, learning tasks, locations, classes and lesson plans, plus the lesson drawer with previous/next and an in-app lesson plan reader.',
+      'Caching for every endpoint.',
+    ] },
+  ] },
+];
+
+const CHANGELOG_LIMITS = [
+  "**Events and clubs:** upcoming events and clubs had no data when this was written (end of the school year), so those two tabs are built from the shape of the past-events reply and the usual field names. If something looks wrong or missing, the Details block in a club's window lists what came back.",
+  "**Glass on small surfaces:** the blur on lessons, rows and window blocks is clearest with refraction on. With plain frosted glass the blur inside an already frosted card is subtle, so they mainly gain the see-through tint and a lit edge.",
+  "**Extra Compass addresses** use an optional Firefox permission and a content script registered for that one site. This was tested against a simulated browser only, so try it with a real address before relying on it.",
+  "**Not seen in a real browser:** the home grid (0.29.0 to 0.31.0: the placement fix is untested in Firefox itself), the Colours tab, generated palettes on a real wallpaper, the new tasks layout and window, the custom widget, the press physics, the new class window, the Settings tabs, the weather request path and its permission prompt, the look of the new widgets and of this page, Studio layout proportions, the look of flair and soft edges, and scroll feel with glass on. These were checked structurally in a simulated browser and (for the shader) on software WebGL.",
+  "**Staff photos and user lookup** depend on Compass sharing other people's details; this account gets HTTP 500, so photos only appear for your own teachers and news authors.",
+  '**Grade averages** only cover numeric results (percent, or mark out of a maximum); letter and word grades are counted but not averaged.',
+  "**Attendance status colours** are inferred from Compass's wording and flags; hover shows the real wording.",
+  '**Cancelled lessons** are detected from Compass\'s running status or "cancelled" in the text (Settings > Diagnostics lists what has been seen).',
+  '**Refraction** is heavier than frosted glass; set refraction to 0% to use plain frosted glass. Windows and menus never refract.',
+  '**Weather** comes from Open-Meteo and is only as precise as the place you type; the forecast is cached for 10 minutes.',
+  'The sandbox this was built in was reset twice, which lost earlier automated test suites; later releases were verified with smaller fresh sets.',
+];
+
+// ---------- rendering helpers ----------
+const changelogUi = { q: '', open: null };           // survives re-renders (search text, which releases are expanded)
+
+const extVersion = () => { try { return browser.runtime.getManifest().version; } catch { return ''; } };
+
+// **bold**, *italic*, `code` -> DOM nodes (never innerHTML)
+function inlineMarkup(str) {
+  const out = [];
+  for (const part of String(str).split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g)) {
+    if (!part) continue;
+    if (part.startsWith('**') && part.length > 4) out.push(el('strong', '', part.slice(2, -2)));
+    else if (part.startsWith('`') && part.length > 2) out.push(el('code', '', part.slice(1, -1)));
+    else if (part.startsWith('*') && part.length > 2) out.push(el('em', '', part.slice(1, -1)));
+    else out.push(part);
+  }
+  return out;
+}
+
+const clItem = it => (typeof it === 'string' ? { t: it, sub: [] } : { t: it.t, sub: it.sub ?? [] });
+const clPlain = s => String(s).replace(/[*`]/g, '').toLowerCase();
+const clItemText = it => { const i = clItem(it); return clPlain([i.t, ...i.sub].join(' ')); };
+const clTone = h => ({ added: 'ok', changed: 'off', fixed: 'warn' }[String(h).trim().split(/[\s/(]/)[0].toLowerCase()] ?? 'none');
+const clCount = rel => rel.groups.reduce((n, g) => n + g.items.length, 0);
+
+// groups of a release that match the search text (everything when the version itself matches)
+function clFilterGroups(rel, q) {
+  if (!q || clPlain(`${rel.v} ${rel.label ?? ''}`).includes(q)) return rel.groups;
+  return rel.groups
+    .map(g => ({ h: g.h, items: g.items.filter(it => clItemText(it).includes(q) || clPlain(g.h).includes(q)) }))
+    .filter(g => g.items.length);
+}
+
+function clGroupsNode(groups, withSub = true) {
+  const wrap = el('div', 'cl-groups');
+  for (const g of groups) {
+    const box = el('div', `cl-group tone-${clTone(g.h)}`);
+    box.append(el('h4', 'group-label cl-gh', g.h));
+    const ul = el('ul', 'cl-items');
+    for (const raw of g.items) {
+      const it = clItem(raw), li = el('li');
+      li.append(...inlineMarkup(it.t));
+      if (withSub && it.sub.length) {
+        const sub = el('ul', 'cl-sub');
+        for (const s of it.sub) { const sl = el('li'); sl.append(...inlineMarkup(s)); sub.append(sl); }
+        li.append(sub);
+      }
+      ul.append(li);
+    }
+    box.append(ul);
+    wrap.append(box);
+  }
+  return wrap;
+}
+
+function clBadges(rel, idx, installed) {
+  const tags = [];
+  if (idx === 0) tags.push('Latest');
+  if (installed && rel.v === installed) tags.push('Installed');
+  return tags.map(t => {
+    const chip = el('span', 'chip', t);
+    chip.style.setProperty('--chip', t === 'Installed' ? 'var(--accent)' : '#2e9e5b');
+    return chip;
+  });
+}
+
+// ---------- the page ----------
+function renderChangelog(container) {
+  const installed = extVersion();
+  if (!changelogUi.open) changelogUi.open = new Set(CHANGELOG.slice(0, 2).map(r => r.v));
+
+  const page = el('div', 'cl-page');
+  const search = el('input');
+  search.type = 'text'; search.placeholder = 'Search the changelog…'; search.value = changelogUi.q;
+  stopKeys(search);
+  const expand = el('button', 'btn small', 'Expand all');
+  const collapse = el('button', 'btn small', 'Collapse all');
+  const bar = el('div', 'staff-bar');
+  bar.append(search, expand, collapse);
+  const note = el('p', 'status');
+  const list = el('div', 'cl-list');
+  page.append(bar, note, list);
+  container.append(page);
+
+  const draw = () => {
+    const q = clPlain(changelogUi.q.trim());
+    const cards = [];
+    CHANGELOG.forEach((rel, idx) => {
+      const groups = clFilterGroups(rel, q);
+      if (!groups.length) return;
+      const open = q ? true : changelogUi.open.has(rel.v);
+      const card = el('article', `card cl-release${open ? ' open' : ''}`);
+      const head = el('button', 'cl-head');
+      head.type = 'button'; head.setAttribute('aria-expanded', String(open));
+      const count = groups.reduce((n, g) => n + g.items.length, 0);
+      head.append(
+        el('span', 'cl-ver', rel.label ?? `v${rel.v}`),
+        ...clBadges(rel, idx, installed),
+        el('span', 'cl-spacer'),
+        el('span', 'cl-count', `${count} change${count === 1 ? '' : 's'}`),
+        el('span', 'cl-chev', open ? '▾' : '▸'),
+      );
+      head.onclick = () => {
+        if (changelogUi.open.has(rel.v)) changelogUi.open.delete(rel.v); else changelogUi.open.add(rel.v);
+        draw();
+      };
+      card.append(head);
+      if (open) card.append(clGroupsNode(groups));
+      cards.push(card);
+    });
+    if (!q) {
+      const lim = el('article', 'card cl-release open');
+      lim.append(el('h3', 'card-title', 'Known limitations'));
+      const ul = el('ul', 'cl-items');
+      for (const s of CHANGELOG_LIMITS) { const li = el('li'); li.append(...inlineMarkup(s)); ul.append(li); }
+      lim.append(ul);
+      cards.push(lim);
+    }
+    list.replaceChildren(...cards);
+    note.textContent = q
+      ? (cards.length ? `${cards.length} release${cards.length === 1 ? '' : 's'} match.` : `Nothing in the changelog matches "${changelogUi.q.trim()}".`)
+      : `${CHANGELOG.length} releases, newest first.${installed ? ` You are running v${installed}.` : ''}`;
+  };
+
+  search.addEventListener('input', () => { changelogUi.q = search.value; draw(); });
+  expand.onclick = () => { changelogUi.open = new Set(CHANGELOG.map(r => r.v)); draw(); };
+  collapse.onclick = () => { changelogUi.open = new Set(); draw(); };
+  draw();
+  return () => {};
+}
+
+// ---------- the optional home widget ----------
+Object.assign(WIDGETS, {
+  changelog: {
+    label: "What's new", w: 4, minW: 3, h: 10, minH: 4,
+    defaults: { releases: 1, maxItems: 8 },
+    fields: [
+      { key: 'releases', label: 'Releases to show', type: 'number', min: 1, max: 5 },
+      { key: 'maxItems', label: 'Changes per release', type: 'number', min: 3, max: 30 },
+    ],
+    render(body, cfg, ctx) {
+      const n = clamp(Math.round(Number(cfg.releases)) || 1, 1, 5);
+      const max = clamp(Math.round(Number(cfg.maxItems)) || 8, 3, 30);
+      const installed = extVersion();
+      const open = el('button', 'btn small', 'Full changelog');
+      open.onclick = () => ctx.show?.('changelog');
+      ctx.actions.append(open);
+
+      const box = el('div', 'cl-widget');
+      CHANGELOG.slice(0, n).forEach((rel, idx) => {
+        const sec = el('section', 'cl-w-rel');
+        const head = el('div', 'cl-w-head');
+        head.append(el('span', 'cl-ver', rel.label ?? `v${rel.v}`), ...clBadges(rel, idx, installed));
+        let left = max, hidden = 0;
+        const groups = [];
+        for (const g of rel.groups) {
+          const take = g.items.slice(0, Math.max(0, left));
+          left -= take.length; hidden += g.items.length - take.length;
+          if (take.length) groups.push({ h: g.h, items: take });
+        }
+        sec.append(head, clGroupsNode(groups, false));
+        if (hidden) sec.append(el('p', 'status', `+ ${hidden} more in the full changelog`));
+        box.append(sec);
+      });
+      body.append(box);
+      return () => {};
+    },
+  },
+});

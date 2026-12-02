@@ -1,0 +1,206 @@
+// Events page: excursions, performances and clubs from Compass's Action Centre. Upcoming events, past events and clubs,
+// each grouped by month, and a window with the details. Only what you need to plan is shown: when and where, what to bring,
+// dress code, and whether consent and payment are done. Medical details and contacts in the same response are never shown.
+const eventsUi = { tab: 'upcoming', q: '', shown: 40 };                  // survives re-renders
+
+const EV_TABS = [['upcoming', 'Upcoming', 'GetEvents'], ['past', 'Past', 'GetPastEvents'], ['clubs', 'Clubs', 'GetUpcomingClubs']];
+const evNum = v => { const n = parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : 0; };         // costs arrive like "0.0000JS:0"
+const evMoney = n => n.toLocaleString(undefined, { style: 'currency', currency: 'AUD' });
+const evDate = d => d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+const evMonth = d => d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const evRange = e => {
+  if (isNaN(e.finish) || e.finish - e.start < 60000) return `${evDate(e.start)}, ${hm(e.start)}`;
+  return dayKey(e.start) === dayKey(e.finish)
+    ? `${evDate(e.start)}, ${hm(e.start)} to ${hm(e.finish)}`
+    : `${evDate(e.start)}, ${hm(e.start)} to ${evDate(e.finish)}, ${hm(e.finish)}`;
+};
+
+function normaliseEvents(list) {
+  const out = [];
+  for (const e of list) {
+    const start = new Date(e?.start), finish = new Date(e?.finish);
+    if (isNaN(start)) continue;
+    const sessions = (e.sessions ?? []).map(s => ({
+      start: new Date(s.start), finish: new Date(s.finish),
+      place: s.locationComments || s.location?.locationName || s.location?.name || s.campusName || '',
+    })).filter(s => !isNaN(s.start));
+    out.push({
+      id: e.id ?? `${e.name}|${start.getTime()}`, name: String(e.name ?? e.title ?? 'Event'), start, finish, sessions,
+      place: sessions.find(s => s.place)?.place || e.locationComments || (typeof e.location === 'string' ? e.location : e.location?.locationName ?? ''),
+      about: e.additionalDetails || e.description || '', dress: e.dressCode || '', bring: e.whatToBring || '',
+      cost: evNum(e.cost), paid: evNum(e.amountPaid), payDue: e.consentPaymentDue ? new Date(e.consentPaymentDue) : null,
+      requiresConsent: !!e.requiresConsent, canConsent: e.canProvideEventConsent !== false, consentAt: e.consentDt ? new Date(e.consentDt) : null,
+      requiresPayment: !!e.requiresPayment, going: e.confirmedAttendeesCount ?? null, optIn: !!e.isOptIn,
+    });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+// Clubs came back empty when this was written, so the fields are guessed from the usual names and the window lists the rest.
+function normaliseClubs(list) {
+  return list.map(c => {
+    const start = new Date(c?.start ?? c?.startDate ?? c?.nextSession ?? NaN);
+    return {
+      id: c?.id ?? c?.clubId ?? c?.name, name: String(c?.name ?? c?.title ?? c?.clubName ?? 'Club'), start, finish: new Date(c?.finish ?? c?.endDate ?? NaN),
+      place: c?.locationName ?? c?.location?.locationName ?? c?.locationComments ?? '', about: c?.description ?? c?.additionalDetails ?? '', raw: c, club: true,
+    };
+  }).sort((a, b) => (isNaN(a.start) ? 1 : isNaN(b.start) ? -1 : a.start - b.start));
+}
+
+// consent and payment, as small status chips
+function evChips(e) {
+  const row = el('div', 'chips');
+  const add = (text, colour) => { const c = el('span', 'chip', text); if (colour) c.style.setProperty('--chip', colour); row.append(c); };
+  if (e.club) return row;
+  if (e.requiresConsent) e.consentAt ? add('Consent given', '#2e9e5b') : e.canConsent ? add('Consent needed', '#d9a400') : 0;
+  if (e.requiresPayment && e.cost > e.paid) add(`Payment due${e.payDue ? ` ${shortDate(e.payDue)}` : ''}`, '#d9a400');
+  else if (e.cost > 0) add(evMoney(e.cost), '');
+  if (e.optIn) add('Opt in');
+  return row;
+}
+
+function buildEventRow(e) {
+  const row = el('button', 'ev-row');
+  row.type = 'button';
+  const tile = el('span', 'ev-tile');
+  tile.append(el('b', '', isNaN(e.start) ? '–' : String(e.start.getDate())), el('span', '', isNaN(e.start) ? '' : e.start.toLocaleDateString(undefined, { weekday: 'short' })));
+  const main = el('span', 'ev-main');
+  main.append(el('span', 'ev-name', e.name));
+  const when = isNaN(e.start) ? '' : (e.finish - e.start < 60000 || isNaN(e.finish) ? hm(e.start) : `${hm(e.start)} to ${hm(e.finish)}`);
+  const where = [when, e.place].filter(Boolean).join(', ');
+  if (where) main.append(el('span', 'ev-meta', where));
+  row.append(tile, main);
+  const chips = evChips(e);
+  if (chips.childNodes.length) row.append(chips);
+  row.onclick = () => openEventWindow(e, row);
+  return row;
+}
+
+// the window: what, when and where, and what to do about it
+function openEventWindow(e, fromEl) {
+  const w = makeWindow(fromEl.getRootNode(), { name: 'event', width: 640 });
+  w.setTitle(e.name, isNaN(e.start) ? '' : evDate(e.start));
+  const detail = el('div', 'lw-detail');
+  const body = el('div', 'lw-body');
+  const hero = el('section', 'lw-hero');
+  hero.append(el('div', 'lw-title', e.name));
+  if (!isNaN(e.start)) hero.append(el('div', 'lw-when', ''));
+  if (!isNaN(e.start)) hero.lastChild.append(el('span', 'lw-date', evRange(e)));
+  if (e.place) hero.append(el('div', 'feed-meta', e.place));
+  const chips = evChips(e);
+  if (chips.childNodes.length) hero.append(chips);
+  body.append(hero);
+
+  if (e.sessions.length > 1) {
+    const list = el('div', 'task-subs');
+    for (const s of e.sessions) {
+      const r = el('div', 'sub-row');
+      r.append(el('strong', '', `${s.start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${hm(s.start)}${isNaN(s.finish) ? '' : ` to ${hm(s.finish)}`}`));
+      if (s.place) r.append(el('span', 'feed-meta', s.place));
+      list.append(r);
+    }
+    body.append(lwCard('🕘', 'Sessions', list));
+  }
+  if (htmlToText(e.about)) body.append(lwCard('📝', 'About this event', richText(e.about)));
+  if (e.dress) body.append(lwCard('👕', 'Dress code', el('p', 'ev-text', e.dress)));
+  if (htmlToText(e.bring)) body.append(lwCard('🎒', 'What to bring', richText(e.bring)));
+
+  if (!e.club && (e.requiresConsent || e.requiresPayment || e.cost > 0 || e.going != null)) {
+    const lines = el('div', 'ev-status');
+    const add = (k, v) => { const r = el('div', 'task-result'); r.append(el('span', 'muted', k), el('strong', '', v)); lines.append(r); };
+    if (e.requiresConsent) add('Consent', e.consentAt ? `Given on ${fmtDate(e.consentAt)}` : e.canConsent ? 'Not given yet' : 'Not needed from you');
+    if (e.requiresPayment || e.cost > 0) add('Cost', evMoney(e.cost));
+    if (e.requiresPayment) add('Paid', evMoney(e.paid));
+    if (e.requiresPayment && e.payDue && e.cost > e.paid) add('Pay by', evDate(e.payDue));
+    if (e.going != null) add('Students going', String(e.going));
+    body.append(lwCard('✅', 'Consent and payment', lines));
+  }
+
+  if (e.club && e.raw) {                                     // clubs: list whatever else came back (plain values only)
+    const lines = el('div', 'ev-status');
+    for (const [k, v] of Object.entries(e.raw)) {
+      if (v == null || v === '' || typeof v === 'object' || /(^|_)id$|guid|token|medical|contact|email|phone/i.test(k) || /^(name|title|description|additionalDetails)$/i.test(k)) continue;
+      const r = el('div', 'task-result');
+      r.append(el('span', 'muted', k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())), el('strong', '', String(v).slice(0, 200)));
+      lines.append(r);
+      if (lines.childNodes.length >= 12) break;
+    }
+    if (lines.childNodes.length) body.append(lwCard('📋', 'Details', lines));
+  }
+  detail.append(body);
+  w.body.append(detail);
+  return w;
+}
+
+function renderEvents(container) {
+  let dead = false, seq = 0, items = [];
+  const page = el('div', 'feed-page');
+  const tabs = el('div', 'tabs');
+  const tabBtns = EV_TABS.map(([id, label]) => {
+    const b = el('button', `btn${eventsUi.tab === id ? ' active' : ''}`, label);
+    b.onclick = () => { eventsUi.tab = id; eventsUi.shown = 40; for (const x of tabBtns) x.classList.toggle('active', x === b); load(); };
+    return b;
+  });
+  tabs.append(...tabBtns);
+  const search = el('input');
+  search.type = 'text'; search.placeholder = 'Search events…'; search.value = eventsUi.q;
+  for (const k of ['keydown', 'keyup', 'keypress']) search.addEventListener(k, e => e.stopPropagation());
+  const bar = el('div', 'staff-bar');
+  bar.append(search);
+  const list = el('div', 'ev-list');
+  const status = el('p', 'status');
+  const more = el('button', 'btn', 'Show more');
+  more.hidden = true;
+  page.append(bar, tabs, list, status, more);
+  container.append(page);
+
+  function draw() {
+    const tokens = normKey(eventsUi.q).split(/\s+/).filter(Boolean);
+    let shown = items.filter(e => tokens.every(t => normKey(`${e.name} ${e.place}`).includes(t)));
+    if (eventsUi.tab === 'past') shown = [...shown].reverse();                      // newest first
+    const slice = shown.slice(0, eventsUi.shown);
+    const nodes = [];
+    let panel = null, month = '';
+    for (const e of slice) {
+      const m = isNaN(e.start) ? 'No date' : evMonth(e.start);
+      if (m !== month) {                                                             // one panel per month, so related events sit together
+        month = m;
+        const n = shown.filter(x => (isNaN(x.start) ? 'No date' : evMonth(x.start)) === m).length;
+        const head = el('h3', 'ev-month');
+        head.append(m, el('span', 'muted', ` ${n} event${n === 1 ? '' : 's'}`));
+        panel = el('div', 'ev-panel glass');
+        nodes.push(head, panel);
+      }
+      panel.append(buildEventRow(e));
+    }
+    list.replaceChildren(...nodes);
+    more.hidden = shown.length <= eventsUi.shown;
+    status.textContent = shown.length ? '' : items.length ? 'No events match your search.'
+      : { upcoming: 'No upcoming events. When the school adds one, it appears here.', past: 'No past events.', clubs: 'No upcoming clubs.' }[eventsUi.tab];
+  }
+  async function load() {
+    const mine = ++seq;
+    const [, , method] = EV_TABS.find(t => t[0] === eventsUi.tab);
+    list.replaceChildren();
+    more.hidden = true;
+    status.textContent = 'Loading…';
+    try {
+      const raw = await getActionCentre(method);
+      if (dead || mine !== seq) return;
+      if (eventsUi.tab === 'clubs') items = normaliseClubs(raw);
+      else {
+        items = normaliseEvents(raw);
+        if (eventsUi.tab === 'upcoming') items = items.filter(e => (isNaN(e.finish) ? e.start : e.finish) >= startOfDay(new Date()));
+      }
+      draw();
+    } catch (err) {
+      if (dead || mine !== seq) return;
+      console.error('[Compass Timetable]', err);
+      status.textContent = `Could not load events (${err.message}).`;
+    }
+  }
+  search.oninput = () => { eventsUi.q = search.value; eventsUi.shown = 40; draw(); };
+  more.onclick = () => { eventsUi.shown += 40; draw(); };
+  load();
+  return () => { dead = true; };
+}
