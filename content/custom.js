@@ -63,13 +63,14 @@ function clearTeacherNick(userId, code) {
 
 // ---- shared menu plumbing ----
 function showMenu(root, menu, ev, focusEl) {
-  closeMenu?.();
+  sndQuiet(() => closeMenu?.());                 // replacing a menu is not a close + open
   // keep Compass's key handlers away from our inputs
   for (const t of ['keydown', 'keyup', 'keypress']) menu.addEventListener(t, e => e.stopPropagation());
   const away = e => { if (!e.composedPath().includes(menu)) closeMenu?.(); };
   const esc = e => { if (e.key === 'Escape') closeMenu?.(); };
   closeMenu = () => {
     menu.remove();
+    playSound('close');
     document.removeEventListener('pointerdown', away, true);
     document.removeEventListener('keydown', esc, true);
     closeMenu = null;
@@ -78,6 +79,7 @@ function showMenu(root, menu, ev, focusEl) {
   document.addEventListener('keydown', esc, true);
 
   root.append(menu);
+  playSound('open');
   const z = settings.appearance.scale / 100;
   if (z !== 1) { menu.style.transformOrigin = '0 0'; menu.style.transform = `scale(${z})`; }
   const r = menu.getBoundingClientRect();

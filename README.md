@@ -23,6 +23,7 @@ Any address ending in `.compass.education` works with no setup. If your school's
 - **Timetable**: week, month and whole-term views using your school's real term dates. A saved copy is shown when Compass can't be reached.
 - **Learning tasks**: grouped by class, subject or due date; grades by subject; task details in a window; submit files or links.
 - **Events and clubs**, **news**, **staff** (with photo download), **classes**, **locations**, **attendance**.
+- **Sounds** (off by default): optional interface sound effects with six built-in sound packs, volume, and a built-in or uploaded sound for each action (clicks, switches, windows, sliders, success, errors). Files you upload stay in this browser.
 - **Appearance**: colour palettes generated from your background image (Material You, tonal spot, analogous, complementary and more) or fully custom, liquid glass with refraction, card borders, motion and press physics, custom CSS, and a settings backup you can move between computers.
 
 ## Privacy

@@ -1187,3 +1187,15 @@
 :host([data-liquid]) :is(.tpg-cell, .tpg-month > .tpg-dow) { background: transparent; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent); }
 :host([data-liquid]) .task-group { border-left-color: var(--spine, var(--bc-glass, var(--lg-border))); }
 :host([data-liquid]) :is(.tg-body > .task, .ev-row) { border-top-color: color-mix(in srgb, var(--text) 12%, transparent); }
+
+/* ---- Settings > Sounds ---- */
+.snd-row { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); transition: opacity .2s; }
+.snd-row .set-row { margin: 0; }
+.snd-head { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.snd-head input { margin-top: 3px; }
+.snd-names { display: flex; flex-direction: column; gap: 1px; }
+.snd-names .set-desc { margin: 0; }
+.snd-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.snd-controls select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; max-width: 260px; }
+.snd-file { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snd-muted .snd-row { opacity: .6; }

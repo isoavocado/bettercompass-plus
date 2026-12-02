@@ -113,7 +113,7 @@
     try {
       dispose?.();
       dispose = null;
-      await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos()]);
+      await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos(), loadSounds()]);
 
       host = document.createElement('div');
       host.id = HOST_ID;
@@ -169,6 +169,7 @@
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();
       initFx(root, main);
+      initSounds(root);
       refractCtl = initRefraction(root, main);
       refractPoke = ms => refractCtl?.live?.(ms);
 
@@ -198,6 +199,7 @@
       applyAll();
       rerender();
     }
+    if (changes.soundFiles) sndUseFiles(changes.soundFiles.newValue);      // custom sound files changed in another tab
     if (changes.bgImage) {
       const v = changes.bgImage.newValue;
       bgState.image = typeof v === 'string' && BG_OK.test(v) ? v : '';

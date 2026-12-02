@@ -79,6 +79,7 @@ const SETTINGS_DEFAULT = {
     tint: 35,                  // card colour strength, %
   },
   nav: { hidden: [], collapsed: false },   // page ids hidden from the sidebar; collapsed = icons only
+  sounds: sndDefaults(),                   // interface sounds (sounds.js): on, volume, pack, and a sound per action
 };
 
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -201,6 +202,7 @@ function sanitiseSettings(raw) {
   out.nav.hidden = Array.isArray(raw.nav?.hidden)
     ? raw.nav.hidden.filter(x => typeof x === 'string' && x !== 'home' && x !== 'settings') : [];
   out.nav.collapsed = !!raw.nav?.collapsed;
+  sndSanitise(raw.sounds, out.sounds);
   return out;
 }
 
@@ -209,6 +211,7 @@ function replaceSettings(next) {
   settings.appearance = s.appearance;
   settings.timetable = s.timetable;
   settings.nav = s.nav;
+  settings.sounds = s.sounds;
 }
 
 async function loadSettings() {
@@ -227,7 +230,7 @@ function saveSettings({ now = false } = {}) {
     const rev = Math.random().toString(36).slice(2);
     myRevs.add(rev);
     Promise.resolve(browser.storage.local.set({
-      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, rev },
+      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, sounds: settings.sounds, rev },
     })).catch(() => {});
   };
   if (now) write(); else settingsTimer = setTimeout(write, 300);
@@ -346,7 +349,9 @@ const uiScale = () => settings.appearance.scale / 100;
 const refractState = { failed: false, active: false, error: '', status: '' };   // set by refract.js when WebGL isn't usable
 
 function resetSettings() {
+  const keepSounds = settings.sounds;           // sounds have their own reset (Settings > Sounds)
   replaceSettings(null);
+  settings.sounds = keepSounds;
   saveSettings({ now: true });
 }
 

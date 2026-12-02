@@ -3,7 +3,7 @@
 const BACKUP_KEYS = ['settings', 'layout', 'custom', 'arrange', 'windowGeo', 'prefs', 'migrations'];
 
 async function buildBackup({ withImage = false } = {}) {
-  const data = await browser.storage.local.get([...BACKUP_KEYS, ...(withImage ? ['bgImage'] : [])]);
+  const data = await browser.storage.local.get([...BACKUP_KEYS, ...(withImage ? ['bgImage', 'soundFiles'] : [])]);
   for (const k of Object.keys(data)) if (data[k] === undefined || data[k] === '') delete data[k];
   return { app: 'compass-timetable', backup: 1, version: browser.runtime.getManifest().version, exported: new Date().toISOString(), data };
 }
@@ -16,13 +16,15 @@ function checkBackup(obj) {
   const d = obj.data, out = {};
   if (d.settings != null) {
     const s = sanitiseSettings(d.settings);
-    out.settings = { appearance: s.appearance, timetable: s.timetable, nav: s.nav, rev: `import-${Date.now()}` };
+    out.settings = { appearance: s.appearance, timetable: s.timetable, nav: s.nav, sounds: s.sounds, rev: `import-${Date.now()}` };
   }
   if (Array.isArray(d.layout)) out.layout = sanitiseLayout(d.layout) ?? [];
   for (const k of ['custom', 'arrange', 'windowGeo', 'prefs', 'migrations']) {
     if (isPlainObject(d[k]) && JSON.stringify(d[k]).length < 600000) out[k] = JSON.parse(JSON.stringify(d[k]));
   }
   if (typeof d.bgImage === 'string' && BG_OK.test(d.bgImage)) out.bgImage = d.bgImage;
+  const files = sndCleanFiles(d.soundFiles);                  // the user's own sound files, if the backup has them
+  if (Object.keys(files).length) out.soundFiles = files;
   if (!Object.keys(out).length) throw new Error('the backup is empty');
   return out;
 }

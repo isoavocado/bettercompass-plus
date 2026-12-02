@@ -178,12 +178,14 @@ function buildSubmitBox(t, onSubmitted) {
     t.late = !!(t.due && now > t.due);
     t.submitted = true;
     t.overdue = false;
+    playSound('success');
     onSubmitted?.();
   };
   const fail = (err, ...controls) => {
     console.error('[Compass Timetable]', err);
     msg.className = 'status error';
     msg.textContent = `Couldn't submit: ${err.message}`;
+    playSound('error');
     busy = false;
     for (const c of controls) c.disabled = false;
   };

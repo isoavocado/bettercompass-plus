@@ -1,6 +1,6 @@
 # DESIGN.md — Compass Timetable
 
-Design tokens and patterns as they exist in the code at **v0.34.0** (`content/timetable.css`, `content/settings.js`).
+Design tokens and patterns as they exist in the code at **v0.35.0** (`content/timetable.css`, `content/settings.js`).
 Nothing here is aspirational: every value below is read from the source. Where a value is user-configurable in
 Settings, the default is given and the range is noted.
 
@@ -235,6 +235,14 @@ from the press point, clipped to the card's own shape.
 **Motion on buttons** (user-selectable, default `both`):
 `transition: transform, background, color, box-shadow calc(.3s * var(--tk)) var(--ease)`;
 *press* = `scale(.94)` on `:active`; *fill* = turns accent-filled on hover. Optional click ripple (off by default).
+
+**Sounds** (Settings > Sounds, default **off**; `sounds.js`, `sounds-ui.js`): no design tokens, but a few conventions. Sounds are
+synthesised with Web Audio from the layer lists in `SND_DEFS`; a *pack* (`SND_PACKS`) maps each action (`SND_EVENTS`) to one of them, and
+an action can instead use `none` or the user's own file. Listeners are delegated on the shadow root: any element with a pointer cursor
+(or a native control) plays *click*, `.nav-item` / `.set-tab` play *nav*, checkboxes play *toggleOn/Off*, drop-downs / radios / colour
+inputs play *select*, range inputs play *slider* (pitch follows the value), and *hover* is mouse-only and off by default. An element
+can opt out with `data-snd="none"`, or play another action with `data-snd="<action>"`. Code that opens or closes something calls
+`playSound('open' | 'close' | 'success' | 'error')` itself. Master volume is `(volume / 100)^1.5`, times the per-action volume.
 
 ### 7.2 Inputs
 

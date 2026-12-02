@@ -17,6 +17,7 @@ function makeWindow(root, { name = 'win', onClose, width = 560 } = {}) {
   const tools = el('div', 'win-tools');
   const closeBtn = el('button', 'btn small', '✕');
   closeBtn.title = 'Close (Esc)';
+  closeBtn.dataset.snd = 'none';                              // close() plays the close sound itself (also for Esc)
   bar.append(titles, tools, closeBtn);
   const body = el('div', 'win-body');
   win.append(bar, body);
@@ -91,6 +92,7 @@ function makeWindow(root, { name = 'win', onClose, width = 560 } = {}) {
   function close() {
     if (closed) return;
     closed = true;
+    playSound('close');
     removeEventListener('resize', onResize);
     document.removeEventListener('keydown', esc, true);
     onClose?.();
@@ -103,6 +105,7 @@ function makeWindow(root, { name = 'win', onClose, width = 560 } = {}) {
 
   apply();
   root.append(win);
+  playSound('open');
   return {
     win, body, tools, close,
     setTitle(title, subtitle = '') { heading.textContent = title; sub.textContent = subtitle; },

@@ -1,4 +1,4 @@
-// Settings page: a tab rail on the left (appearance, layout, motion, glass, timetable, subjects, advanced) and the
+// Settings page: a tab rail on the left (appearance, colours, layout, motion, glass, timetable, subjects, sounds, advanced) and the
 // matching sections on the right. Changes apply live.
 const settingsUi = { tab: 'appearance' };            // survives re-renders
 
@@ -353,6 +353,10 @@ function renderSettings(container, ctx) {
     sj.append(r);
   }
 
+  // ---- sounds (its own tab, just above Advanced) ----
+  buildTab = 'sounds';
+  const disposeSounds = buildSoundsTab({ section, slider, toggle, select, button, apply, rebuild: () => ctx?.show?.('settings') });
+
   // ---- diagnostics ----
   buildTab = 'advanced';
   const dg = section('Diagnostics', 'Lessons count as cancelled when Compass reports a status other than running normally, or says "cancelled" in the lesson text. These are the statuses seen so far, so you can check it matches what Compass shows.', { wide: true });
@@ -378,7 +382,7 @@ function renderSettings(container, ctx) {
   const withImage = el('input');
   withImage.type = 'checkbox';
   const imgLabel = el('label', 'row check');
-  imgLabel.append(withImage, el('span', '', 'Include the background image (makes the file larger)'));
+  imgLabel.append(withImage, el('span', '', 'Include the background image and your own sound files (makes the file larger)'));
   const bkMsg = el('p', 'status');
   const bkRow = el('div', 'set-actions');
   const picker = document.createElement('input');
@@ -388,8 +392,8 @@ function renderSettings(container, ctx) {
     button('Download a backup', async () => {
       try {
         downloadJson(`compass-timetable-backup-${new Date().toLocaleDateString('sv')}.json`, await buildBackup({ withImage: withImage.checked }));
-        bkMsg.className = 'status'; bkMsg.textContent = 'Backup saved to your downloads.';
-      } catch (err) { bkMsg.className = 'status error'; bkMsg.textContent = `Couldn't make the backup: ${err.message}`; }
+        bkMsg.className = 'status'; bkMsg.textContent = 'Backup saved to your downloads.'; playSound('success');
+      } catch (err) { bkMsg.className = 'status error'; bkMsg.textContent = `Couldn't make the backup: ${err.message}`; playSound('error'); }
     }),
     button('Restore from a backup…', () => picker.click()),
     picker,
@@ -401,7 +405,7 @@ function renderSettings(container, ctx) {
     try {
       pending = checkBackup(JSON.parse(await f.text()));
       bkMsg.className = 'status';
-      bkMsg.textContent = `This replaces your current ${Object.keys(pending).filter(k => ['settings', 'layout', 'custom', 'bgImage'].includes(k)).map(k => ({ settings: 'settings', layout: 'widget layout', custom: 'nicknames and colours', bgImage: 'background image' }[k])).join(', ')}.`;
+      bkMsg.textContent = `This replaces your current ${Object.keys(pending).filter(k => ['settings', 'layout', 'custom', 'bgImage', 'soundFiles'].includes(k)).map(k => ({ settings: 'settings', layout: 'widget layout', custom: 'nicknames and colours', bgImage: 'background image', soundFiles: 'sound files' }[k])).join(', ')}.`;
       confirmBtn.hidden = false;
     } catch (err) { pending = null; confirmBtn.hidden = true; bkMsg.className = 'status error'; bkMsg.textContent = `Couldn't read that file: ${err.message}.`; }
   };
@@ -433,12 +437,12 @@ function renderSettings(container, ctx) {
     applyBackground(root);
     ctx?.show?.('settings');                               // rebuild the page with the defaults
   });
-  rs.append(el('p', 'set-desc', 'Nicknames, subject colours and the home layout are kept.'), resetBtn);
+  rs.append(el('p', 'set-desc', 'Nicknames, subject colours, sounds and the home layout are kept.'), resetBtn);
 
   // ---- tab rail ----
   const TABS = [
     ['appearance', '🎨', 'Appearance'], ['colours', '🌈', 'Colours'], ['layout', '🧭', 'Layout and pages'], ['motion', '✨', 'Motion'], ['glass', '🪟', 'Liquid glass'],
-    ['timetable', '🗓️', 'Timetable'], ['subjects', '🏷️', 'Subjects'], ['advanced', '🛠️', 'Advanced'],
+    ['timetable', '🗓️', 'Timetable'], ['subjects', '🏷️', 'Subjects'], ['sounds', '🔊', 'Sounds'], ['advanced', '🛠️', 'Advanced'],
   ];
   const tabBtns = new Map();
   const showTab = id => {
@@ -457,5 +461,5 @@ function renderSettings(container, ctx) {
     rail.append(b);
   }
   showTab(settingsUi.tab);
-  return () => { clearTimeout(armed); previewBox = null; settings.onPalette = undefined; };
+  return () => { clearTimeout(armed); disposeSounds?.(); previewBox = null; settings.onPalette = undefined; };
 }
