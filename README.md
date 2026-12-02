@@ -1,6 +1,6 @@
 # BetterCompass+
 
-A Firefox extension that replaces the [Compass](https://www.compass.education/) school portal with a faster, more customisable interface: a timetable (week, month and term views), a home page of widgets, learning tasks with grades, news, events, staff, classes, locations, attendance and more. It is built from Compass's own web requests, made from your own browser while you are logged in.
+A sFirefox extension that replaces the [Compass](https://www.compass.education/) school portal with a faster, more customisable interface: a timetable (week, month and term views), a home page of widgets, learning tasks with grades, news, events, staff, classes, locations, attendance and more. It is built from Compass's own web requests, made from your own browser while you are logged in.
 
 > This project is not made by, affiliated with, or endorsed by Compass Education. It only reads and changes what *you* can already see and do in your own Compass account.
 
