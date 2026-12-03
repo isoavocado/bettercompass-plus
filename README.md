@@ -6,6 +6,8 @@ A Firefox extension that replaces the [Compass](https://www.compass.education/) 
 
 ⚠️VIBECODED SLOP 😇
 
+![Built with Claude](https://shields.io)
+
 ## Install (from source)
 
 1. Download or clone this repository.
