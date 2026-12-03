@@ -1,5 +1,5 @@
 // Staff directory with search. Only name, code, extension and photo are shown; contact details are ignored.
-onst staffUi = { q: '', former: false };     // survives re-renders (e.g. after setting a nickname)
+const staffUi = { q: '', former: false };     // survives re-renders (e.g. after setting a nickname)
 
 const normKey = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
