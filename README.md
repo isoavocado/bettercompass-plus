@@ -53,6 +53,7 @@ Any address ending in `.compass.education` works with no setup. If your school's
 - Because every script shares one scope, a duplicate top-level name silently replaces the earlier one. Run `python3 dupcheck.py` before committing; it must print `none`.
 - `DESIGN.md` documents every colour, size, radius and component. `HANDOFF.md` is the architecture and conventions guide.
 - Subject names, Victorian school-holiday names and the default weather place ("Melbourne") are the main things you may want to change for another region.
+- Request a feature/report a bug by creating an Issue.
 
 ## Licence
 
