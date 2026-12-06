@@ -1,0 +1,215 @@
+// App shell: full-page overlay that replaces the Compass UI, plus nav and view routing.
+(() => {
+  // compass.education's own public pages (marketing, help, status) are not a school's Compass: leave them alone
+  if (/^(?:www|support|help|docs|status|blog|community)\.compass\.education$/i.test(location.hostname) || location.hostname === 'compass.education') return;
+  const HOST_ID = 'cct-tt-host';
+  const state = { enabled: false, view: 'home' };
+  let host, ui, fab, refractCtl = null;
+  let dispose = null, mounting = false, applied = false, prevOverflow = '';
+
+  const comingSoon = name => container => {
+    const card = el('section', 'card');
+    const open = el('button', 'btn', 'Open in original Compass');
+    open.onclick = () => setActive(false);
+    card.append(
+      el('h3', 'card-title', name),
+      el('p', 'status', "This page isn't built yet. Once its network request is captured it will appear here."),
+      open
+    );
+    container.append(card);
+  };
+
+  // Add new pages here.
+  const VIEWS = [
+    { id: 'home',    icon: '🏠', label: 'Home',           render: renderHome },
+    { id: 'timetable', icon: '🗓️', label: 'Calendar',   render: renderTimetablePage },
+    { id: 'news',    icon: '📰', label: 'News feed',      render: renderNews },
+    { id: 'tasks',   icon: '✅', label: 'Learning tasks', render: renderTasks },
+    { id: 'events',  icon: '🎟️', label: 'Events',         render: renderEvents },
+    { id: 'staff',   icon: '👥', label: 'Staff',          render: renderStaff },
+    { id: 'rooms',   icon: '📍', label: 'Locations',      render: renderRooms },
+    { id: 'classes', icon: '📚', label: 'Classes',        render: renderClasses },
+    { id: 'attendance', icon: '📊', label: 'Attendance',  render: renderAttendance },
+    { id: 'changelog', icon: '🆕', label: "What's new",  render: renderChangelog },
+    { id: 'settings', icon: '⚙️', label: 'Settings',      render: renderSettings },
+  ];
+
+  // ---- persisted UI state ----
+  async function loadState() {
+    const { prefs } = await browser.storage.local.get('prefs');
+    Object.assign(state, prefs ?? {});
+  }
+  const saveState = () =>
+    browser.storage.local.set({ prefs: { enabled: state.enabled, view: state.view } });
+
+  // ---- routing ----
+  function show(id) {
+    let view = VIEWS.find(v => v.id === id) ?? VIEWS[0];
+    if (settings.nav.hidden.includes(view.id)) view = VIEWS[0];       // hidden pages fall back to Home
+    state.view = view.id;
+    saveState();
+    dispose?.();
+    dispose = null;
+
+    for (const b of ui.navButtons) b.classList.toggle('active', b.dataset.id === view.id);
+    ui.title.textContent = '';
+    ui.title.append(iconNode(view.icon), document.createTextNode(' ' + view.label));
+    ui.sub.textContent = new Date().toLocaleDateString(undefined,
+      { weekday: 'long', day: 'numeric', month: 'long' });
+    ui.main.replaceChildren();
+    try {
+      dispose = view.render(ui.main, { show, views: VIEWS }) ?? null;
+      fxEnter(ui.main);
+      placeNavPill(ui.nav);
+    } catch (err) {
+      console.error('[Compass Timetable]', err);
+      ui.main.replaceChildren(el('p', 'status', `This page failed to render (${err.message}).`));
+    }
+  }
+
+  // ---- toggle: cover the page, make it inert, keep ExtJS untouched underneath ----
+  function setActive(on) {
+    state.enabled = on;
+    saveState();
+
+    host.style.cssText = on
+      ? 'display:block;position:fixed;inset:0;z-index:2147483646'
+      : 'display:block';
+    applyAll();                                   // cssText above wipes the theme variables set on the host
+    ui.shell.hidden = !on;
+    ui.bg.hidden = !on;
+    fab.textContent = on ? 'Show original' : 'Custom view';
+
+    if (on && !applied) prevOverflow = document.documentElement.style.overflow;
+    document.body.inert = on;
+    document.documentElement.style.overflow = on ? 'hidden' : prevOverflow;
+    applied = on;
+
+    if (on) show(state.view);
+    else { dispose?.(); dispose = null; closeLessonWindow?.(); }
+  }
+
+  // ---- settings -> theme variables, background layer, sidebar ----
+  function applyAll() {
+    if (!host || !ui) return;
+    applySettingsToHost(host);
+    applyBackground(host.shadowRoot);
+    updateEdgeFade(ui.main);
+    for (const b of ui.navButtons) b.hidden = settings.nav.hidden.includes(b.dataset.id);
+    const c = settings.nav.collapsed;
+    ui.shell.classList.toggle('nav-collapsed', c);
+    ui.navToggle.querySelector('.ico').textContent = c ? '»' : '«';
+    ui.navToggle.querySelector('.lbl').textContent = 'Collapse';
+    ui.navToggle.title = c ? 'Expand sidebar' : 'Collapse sidebar';
+    placeNavPill(ui.nav);
+    refractCtl?.update();
+  }
+  settings.onChange = applyAll;
+
+  // ---- mounting ----
+  async function mount() {
+    if (mounting || document.getElementById(HOST_ID)) return;
+    mounting = true;
+    try {
+      dispose?.();
+      dispose = null;
+      await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos()]);
+
+      host = document.createElement('div');
+      host.id = HOST_ID;
+      const root = host.attachShadow({ mode: 'open' });
+
+      const style = document.createElement('style');
+      try {
+        style.textContent = await (await fetch(browser.runtime.getURL('content/timetable.css'))).text();
+      } catch (e) { console.warn('[Compass Timetable] CSS failed to load', e); }
+
+      const nav = el('aside', 'nav');
+      nav.append(el('div', 'nav-pill'));
+      const brand = el('div', 'brand');
+      brand.append(el('span', 'ico', '🧭'), el('span', 'lbl', 'Compass'));
+      nav.append(brand);
+      const navButtons = VIEWS.map(v => {
+        const b = el('button', 'nav-item');
+        b.append(el('span', 'ico', v.icon), el('span', 'lbl', v.label));
+        b.title = v.label;                                  // shown when the sidebar is collapsed to icons
+        b.dataset.id = v.id;
+        b.onclick = () => show(v.id);
+        nav.append(b);
+        return b;
+      });
+      const navToggle = el('button', 'nav-item nav-toggle');
+      navToggle.append(el('span', 'ico'), el('span', 'lbl'));
+      navToggle.onclick = () => { settings.nav.collapsed = !settings.nav.collapsed; settings.onChange?.(); saveSettings(); };
+      nav.append(navToggle);
+
+      const title = el('h1');
+      const sub = el('span', 'sub');
+      const top = el('header', 'top');
+      top.append(title, sub);
+      const main = el('main', 'main');
+      const content = el('div', 'content');
+      content.append(top, main);
+
+      const bgEl = el('div', 'bg');
+      const orbs = el('div', 'bg-orbs');
+      orbs.append(el('i'), el('i'), el('i'));              // floating glow shapes (Liquid glass option)
+      bgEl.append(el('div', 'bg-img'), orbs, el('div', 'bg-dim'));
+      bgEl.hidden = true;
+
+      const shellEl = el('div', 'shell');
+      shellEl.append(nav, content);
+      shellEl.hidden = true;
+
+      fab = el('button', 'fab', 'Custom view');
+      fab.onclick = () => setActive(!state.enabled);
+
+      ui = { shell: shellEl, bg: bgEl, nav, title, sub, main, navButtons, navToggle };
+      root.append(style, bgEl, shellEl, fab);
+      document.documentElement.append(host);   // outside <body>, so body can be made inert
+      applyAll();
+      initFx(root, main);
+      refractCtl = initRefraction(root, main);
+      refractPoke = ms => refractCtl?.live?.(ms);
+
+      applied = false;
+      setActive(state.enabled);
+    } finally {
+      mounting = false;
+    }
+  }
+
+  // ---- re-render when nicknames/colours change (this tab or another) ----
+  let rr;
+  const rerender = () => {
+    clearTimeout(rr);
+    // the Settings page edits these values itself; rebuilding it would steal focus while you type
+    rr = setTimeout(() => { if (state.enabled && ui && state.view !== 'settings') show(state.view); }, 0);
+  };
+  custom.onChange = rerender;
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.custom) {
+      applyCustom(changes.custom.newValue);
+      rerender();
+    }
+    if (changes.settings && !isOwnSettingsWrite(changes.settings.newValue)) {   // changed in another tab
+      replaceSettings(changes.settings.newValue);
+      applyAll();
+      rerender();
+    }
+    if (changes.bgImage) {
+      const v = changes.bgImage.newValue;
+      bgState.image = typeof v === 'string' && BG_OK.test(v) ? v : '';
+      if (host) applyBackground(host.shadowRoot);
+    }
+  });
+
+  // Compass re-renders a lot: re-mount if our host disappears
+  let t;
+  const ensure = () => { clearTimeout(t); t = setTimeout(mount, 200); };
+  new MutationObserver(ensure).observe(document.body, { childList: true, subtree: true });
+  addEventListener('popstate', ensure);
+  addEventListener('hashchange', ensure);
+  mount();
+})();

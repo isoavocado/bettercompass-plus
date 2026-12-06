@@ -1,0 +1,465 @@
+// Settings page: a tab rail on the left (appearance, layout, motion, glass, timetable, subjects, advanced) and the
+// matching sections on the right. Changes apply live.
+const settingsUi = { tab: 'appearance' };            // survives re-renders
+
+// Made-up lessons for the preview (flagged _sample so they never show up in the diagnostics or subject list).
+function sampleEvents(day) {
+  const at = (h, m) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).toISOString();
+  const ev = (n, period, code, subj, s, f, extra = {}) => ({
+    instanceId: `sample-${day.getDate()}-${n}`, allDay: false, activityTypeName: 'StandardClass', period, title: code,
+    subjectLongName: subj, start: at(...s), finish: at(...f), managers: [{ managerUserId: null, managerImportIdentifier: 'ABC' }],
+    locations: [{ locationName: 'R' + (10 + n) }], backgroundColor: '#dce6f4', textColor: '#2951a5', runningStatus: 1,
+    _sample: true, ...extra,
+  });
+  return [
+    ev(1, 'P1', '9ENG1', 'English', [8, 50], [9, 38]),
+    ev(2, 'P2', '9MAT1', 'Maths', [9, 38], [10, 26], { backgroundColor: '#f4e3dc', textColor: '#b5451b' }),
+    ev(3, 'P3', '9SCI1', 'Science', [10, 46], [11, 34], { backgroundColor: '#dcf4e3', textColor: '#1b8a3d' }),
+    ev(4, 'P4', '9HIS1', 'History', [11, 34], [12, 22], { runningStatus: 0 }),               // cancelled
+    ev(5, 'P5', '9ART1', 'Art', [13, 2], [14, 38], { backgroundColor: '#efdcf4', textColor: '#7a2aa5' }),
+    ev(6, '', '9ELE1', 'Elective', [13, 40], [14, 10], { backgroundColor: '#f4efdc', textColor: '#8a6d1b' }), // overlaps Art
+  ];
+}
+
+function renderSettings(container, ctx) {
+  const root = container.getRootNode();
+  const shell = el('div', 'settings-shell');
+  const rail = el('nav', 'set-tabs glass');
+  rail.setAttribute('aria-label', 'Settings sections');
+  const page = el('div', 'settings-page');
+  shell.append(rail, page);
+  container.append(shell);
+  let buildTab = 'appearance';                          // which tab the sections being built belong to
+  let previewBox = null;
+
+  const apply = () => { settings.onChange?.(); saveSettings(); };
+  const refractCtlHook = () => settings.onChange?.();
+  const redrawPreview = () => {
+    if (!previewBox) return;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const events = [0, 1, 2].flatMap(n => sampleEvents(addDays(today, n)));
+    previewBox.replaceChildren(buildView(events, today, addDays(today, 2), { skipWeekends: false }));
+  };
+
+  // ---- controls ----
+  const row = (parent, label, ...nodes) => {
+    const r = el('div', 'set-row' + (nodes.length < 2 ? ' plain' : ''));
+    r.append(el('span', '', label), ...nodes);
+    parent.append(r);
+    return r;
+  };
+  // onRelease: apply when the thumb is let go. Needed for the scale slider: the slider itself lives inside the
+  // box being scaled, so resizing it mid-drag moves the thumb out from under the pointer and the value snaps back.
+  const slider = (parent, label, obj, key, [lo, hi, step = 1], fmt = v => String(v), after = () => {}, { onRelease = false } = {}) => {
+    const input = el('input');
+    input.type = 'range'; input.min = lo; input.max = hi; input.step = step; input.value = obj[key];
+    const val = el('span', 'val', fmt(obj[key]));
+    const commit = () => { obj[key] = Number(input.value); val.textContent = fmt(obj[key]); after(); apply(); };
+    if (onRelease) {
+      input.oninput = () => { val.textContent = fmt(Number(input.value)); };      // label follows, layout stays put
+      input.onchange = commit;
+    } else {
+      input.oninput = commit;
+    }
+    row(parent, label, input, val);
+    return input;
+  };
+  const toggle = (parent, label, obj, key, after = () => {}) => {
+    const box = el('input');
+    box.type = 'checkbox'; box.checked = !!obj[key];
+    box.onchange = () => { obj[key] = box.checked; after(); apply(); };
+    const l = el('label', 'row check');
+    l.append(box, el('span', '', label));
+    parent.append(l);
+    return l;
+  };
+  const select = (parent, label, obj, key, options, after = () => {}) => {
+    const s = el('select');
+    for (const [value, text] of options) s.append(Object.assign(document.createElement('option'), { value, textContent: text }));
+    s.value = obj[key];
+    s.onchange = () => { obj[key] = s.value; after(); apply(); };
+    row(parent, label, s);
+    return s;
+  };
+  const colour = (parent, label, obj, key) => {
+    const c = el('input');
+    c.type = 'color'; c.value = obj[key];
+    c.oninput = () => { obj[key] = c.value; apply(); };
+    row(parent, label, c);
+  };
+  // a select of presets plus "Custom…", with a colour picker that appears for the custom choice
+  const colourChoice = (parent, label, obj, key, presets) => {
+    const s = el('select');
+    for (const [value, text] of [...presets, ['custom', 'Custom…']]) s.append(Object.assign(document.createElement('option'), { value, textContent: text }));
+    const c = el('input');
+    c.type = 'color';
+    const cur = obj[key];
+    s.value = HEX.test(cur) ? 'custom' : cur;
+    c.value = HEX.test(cur) ? cur : '#7a5cff';
+    c.hidden = s.value !== 'custom';
+    const commit = () => { obj[key] = s.value === 'custom' ? c.value : s.value; c.hidden = s.value !== 'custom'; apply(); };
+    s.onchange = commit; c.oninput = commit;
+    row(parent, label, s, c);
+    return [s, c];
+  };
+  const section = (title, desc, { wide = false } = {}) => {
+    const card = el('section', 'card' + (wide ? ' wide' : ''));
+    card.dataset.id = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    card.dataset.tab = buildTab;
+    card.append(el('h3', 'card-title', title));
+    if (desc) card.append(el('p', 'set-desc', desc));
+    page.append(card);
+    return card;
+  };
+  const button = (text, fn) => { const b = el('button', 'btn', text); b.onclick = fn; return b; };
+  const tt = () => settings.timetable;
+  const A = () => settings.appearance;
+  const pt = () => { redrawPreview(); };
+
+  // ---- appearance ----
+  const ap = section('Appearance');
+  select(ap, 'Theme', A(), 'theme', [['auto', 'Match system'], ['light', 'Light'], ['dark', 'Dark']]);
+  colour(ap, 'Accent colour', A(), 'accent');
+  ap.append(el('p', 'set-desc', 'Used with the built-in colours. When you build a palette in the Colours tab, the accent comes from the palette.'));
+  slider(ap, 'Font size', A(), 'fontSize', [11, 22], v => `${v}px`);
+  slider(ap, 'Scale (whole interface)', A(), 'scale', [70, 150, 5], v => `${v}%`, () => {}, { onRelease: true });
+  slider(ap, 'Corner roundness', A(), 'radius', [0, 24], v => `${v}px`);
+  select(ap, 'Spacing', A(), 'density', [['compact', 'Compact'], ['normal', 'Normal'], ['relaxed', 'Relaxed']]);
+  row(ap, 'Highlight subject', el('input', '', A().highlightSubject)).firstChild.oninput = () => { A().highlightSubject = ap.lastChild.firstChild.value; apply(); };
+  ap.lastChild.firstChild.placeholder = 'e.g. PE, Music';
+
+  // ---- card borders ----
+  const Bd = A().border;
+  const bd = section('Card borders', 'The outline on cards, home widgets, windows and menus.');
+  slider(bd, 'Thickness', Bd, 'width', [0, 6], v => (v ? `${v}px` : 'None'));
+  select(bd, 'Line style', Bd, 'style', [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted'], ['double', 'Double (needs 3px or more)']]);
+  colourChoice(bd, 'Colour', Bd, 'color', [['auto', 'Match the theme'], ['accent', 'Accent colour']]);
+  slider(bd, 'Strength', Bd, 'strength', [0, 100], v => `${v}%`);
+
+  // ---- colours ----
+  buildTab = 'colours';
+  const colours = buildColoursTab({ section, row, apply, A, button, goTab: id => showTab(id) });
+  settings.onPalette = () => colours.redraw();            // the image's colours finished loading
+
+  // ---- pages ----
+  buildTab = 'layout';
+  const pg = section('Pages');
+  select(pg, 'Visual flair', A(), 'flair', [['off', 'Off: plain'], ['subtle', 'Subtle: gradient titles, accent bars, soft glows'], ['bold', 'Bold: all of that, brighter, plus an animated accent line']]);
+  toggle(pg, 'Soft scroll edges (content fades out instead of being cut off)', A(), 'softEdges', () => updateEdgeFade(root.querySelector('.main')));
+  select(pg, 'Interface layout', A(), 'layout', [['classic', 'Classic: sidebar on the left'], ['studio', 'Studio: floating top bar, roomier and fluid']]);
+  select(pg, 'News feed layout', A(), 'newsLayout', [['list', 'Single column (list)'], ['grid', 'Grid of cards']]);
+  toggle(pg, 'Show the raw HTML of news posts, task descriptions and lesson plans (each news post also has its own button)', A(), 'rawMarkup');
+  select(pg, 'Columns in task, staff and location lists', A(), 'listColumns', [['auto', 'Automatic (fit the screen)'], ['1', '1 column'], ['2', '2 columns'], ['3', '3 columns']]);
+  pg.append(el('p', 'set-desc', 'On pages with panels (Attendance, Classes, task groups), use “Arrange” at the top of the page to drag them into the order you like.'));
+  slider(pg, 'Page margins', A(), 'pageMargin', [0, 48], v => `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
+  slider(pg, 'Page gap', A(), 'pageGap', [0, 48], v => `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
+
+  // ---- motion & effects ----
+  buildTab = 'motion';
+  const F = A().fx;
+  const mo = section('Motion & effects', 'Make the interface feel fluid. All of this works with or without Liquid glass, and is switched off by your system’s “reduce motion” setting.');
+  const moCtl = { tilt: [], orbs: [], glow: [], squish: [] };
+  slider(mo, 'Animation speed', F, 'speed', [25, 250, 5], v => `${v}%`);
+  select(mo, 'Feel', F, 'feel', [['ios', 'iOS (smooth deceleration)'], ['spring', 'Spring (slight overshoot)'], ['bouncy', 'Bouncy'], ['smooth', 'Smooth'], ['snappy', 'Snappy'], ['linear', 'Linear']]);
+  select(mo, 'Page entrance', F, 'pageEnter', [['none', 'None'], ['fade', 'Fade'], ['rise', 'Rise'], ['scale', 'Scale up'], ['blur', 'Blur in'], ['slide', 'Slide in']]);
+  slider(mo, 'Stagger between cards', F, 'stagger', [0, 200, 10], v => `${v} ms`);
+  select(mo, 'Card hover', F, 'cardHover', [['none', 'None'], ['lift', 'Lift'], ['scale', 'Grow'], ['tilt', '3D tilt (follows the cursor)']], () => syncAll());
+  moCtl.tilt.push(slider(mo, '3D tilt amount', F, 'tilt', [2, 20], v => `${v}°`));
+  select(mo, 'When you press a card', F, 'squish', [['off', 'Nothing'], ['subtle', 'A small press'], ['jelly', 'Jelly: squashes, then springs back'], ['stretch', 'Stretches toward the pointer'], ['wobble', 'Wobbles']], () => syncAll());
+  moCtl.squish.push(slider(mo, 'Press strength', F, 'squishAmount', [10, 100], v => `${v}%`));
+  select(mo, 'Buttons', F, 'buttons', [['none', 'Plain'], ['press', 'Squish when pressed'], ['fill', 'Fill with accent on hover'], ['both', 'Both']]);
+  select(mo, 'Windows and menus open with', F, 'windowAnim', [['none', 'No animation'], ['pop', 'Pop'], ['slide', 'Slide'], ['zoom', 'Zoom']]);
+  const moChecks = el('div', 'set-checks');
+  toggle(moChecks, 'Sliding sidebar highlight', F, 'navPill', () => placeNavPill(root.querySelector('.nav')));
+  toggle(moChecks, 'Click ripple on buttons', F, 'ripple');
+  toggle(moChecks, 'Ring spreads from where you press a card', F, 'shockwave');
+  toggle(moChecks, 'Smooth scrolling', F, 'smooth');
+  toggle(moChecks, 'Parallax background', F, 'parallax');
+  toggle(moChecks, 'Floating glow shapes', F, 'orbs', () => syncAll());
+  toggle(moChecks, 'Cursor glow on cards', F, 'glow', () => syncAll());
+  mo.append(moChecks);
+  moCtl.orbs.push(slider(mo, 'Shape speed', F, 'orbSpeed', [25, 300, 5], v => `${v}%`));
+  moCtl.orbs.push(slider(mo, 'Shape opacity', F, 'orbOpacity', [5, 60], v => `${v}%`));
+  moCtl.glow.push(slider(mo, 'Glow size', F, 'glowSize', [60, 500, 10], v => `${v}px`));
+  moCtl.glow.push(slider(mo, 'Glow intensity', F, 'glowIntensity', [3, 60], v => `${v}%`));
+  moCtl.glow.push(...colourChoice(mo, 'Glow colour', F, 'glowColor', [['white', 'White'], ['accent', 'Accent colour']]));
+
+  // ---- liquid glass (optional) ----
+  buildTab = 'glass';
+  const L = A().liquid;
+  const lg = section('Liquid glass (optional)', 'See-through, frosted cards. Four settings: how blurry, what colour is laid over the glass, how much the background bends at the edges, and how much the colours split there.');
+  const lgControls = [];
+  let aberrationSlider = null, refractAdv = [];
+  const syncAll = () => {
+    for (const c of lgControls) c.disabled = !L.on;
+    if (aberrationSlider) aberrationSlider.disabled = !L.on || L.refraction === 0 || refractState.failed;
+    for (const c of refractAdv) c.disabled = !L.on || L.refraction === 0 || refractState.failed;
+    for (const c of moCtl.tilt) c.disabled = F.cardHover !== 'tilt';
+    for (const c of moCtl.orbs) c.disabled = !F.orbs;
+    for (const c of moCtl.glow) c.disabled = !F.glow;
+    for (const c of moCtl.squish) c.disabled = F.squish === 'off';
+    refractNote.textContent = refractState.failed
+      ? `Refraction was switched off because: ${refractState.error || 'WebGL is not available'}. Plain frosted glass is used instead.`
+      : 'Refraction uses WebGL. At 0% you get plain frosted glass, which is lighter on your computer.';
+  };
+  toggle(lg, 'Turn on Liquid glass', L, 'on', () => syncAll());
+  lgControls.push(slider(lg, 'Blur radius', L, 'blur', [0, 60], v => `${v}px`));
+  lgControls.push(...colourChoice(lg, 'Colour overlay', L, 'overlayColor', [['auto', 'Automatic (white / black)']]));
+  lgControls.push(slider(lg, 'Overlay strength', L, 'overlayOpacity', [0, 90], v => `${v}%`));
+  lgControls.push(slider(lg, 'Refraction strength', L, 'refraction', [0, 100], v => `${v}%`, () => syncAll()));
+  aberrationSlider = slider(lg, 'Chromatic aberration', L, 'aberration', [0, 100], v => `${v}%`);
+  lg.append(el('p', 'set-desc', 'Also give the glass look to:'));
+  lgControls.push(
+    toggle(lg, 'Timetable lessons', L, 'lessons').querySelector('input'),
+    toggle(lg, 'List rows, tabs and option cards', L, 'rows').querySelector('input'),
+    toggle(lg, 'Blocks inside windows (class and task windows)', L, 'inner').querySelector('input'),
+    toggle(lg, 'Buttons, text boxes and drop-downs', L, 'controls').querySelector('input'),
+  );
+  lg.append(el('p', 'set-desc', 'These get the blur and see-through tint. The bending at the edges stays on the big panels. With refraction on, the blur on these small surfaces shows the bent background; with plain frosted glass the blur inside a frosted card is subtle.'));
+  const adv = document.createElement('details');
+  adv.className = 'set-adv';
+  adv.append(el('summary', '', 'More refraction controls'));
+  refractAdv = [
+    slider(adv, 'Edge depth (how far in the bending reaches)', L, 'depth', [8, 120], v => `${v}px`),
+    slider(adv, 'Bend distance (how far the background shifts)', L, 'distance', [20, 300, 5], v => `${v}%`),
+    slider(adv, 'Rim clarity (sharp view through the edge)', L, 'clarity', [0, 100], v => `${v}%`),
+    slider(adv, 'Edge shine (lit rim)', L, 'shine', [0, 100], v => `${v}%`),
+  ];
+  lg.append(adv);
+  const refractNote = el('p', 'set-desc');
+  const credit = el('p', 'set-desc', 'Style adapted from the ');
+  const link = el('a', '', 'Liquid Glass Framework');
+  link.href = 'https://github.com/javascript2025course-Oliver/liquid-glass-framework';
+  link.target = '_blank'; link.rel = 'noopener noreferrer';
+  credit.append(link, document.createTextNode(' (MIT licence).'));
+  const diagOut = el('p', 'set-desc set-diag');
+  const diagBtn = button('Check refraction', async () => { diagOut.textContent = 'Checking…'; diagOut.textContent = await refractDiagnose(); console.log('[Compass Timetable] refraction check\n' + diagOut.textContent); });
+  diagBtn.title = 'Runs a small test of the WebGL glass in this browser';
+  const diagRow = el('div', 'set-actions');
+  diagRow.append(diagBtn);
+  lg.append(refractNote, diagRow, diagOut, credit);
+
+  // ---- background ----
+  buildTab = 'appearance';
+  const bg = section('Background', 'Pick an image, then use blur and darkening to keep text readable. The image is shrunk and stored in this browser only.');
+  const file = el('input');
+  file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+  const bgNote = el('p', 'status');
+  const pick = button('Choose image…', () => file.click());
+  const clear = button('Remove image', async () => { await clearBgImage(); applyBackground(root); refractCtlHook(); colours.redraw(); bgNote.textContent = 'Background removed.'; });
+  file.onchange = async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    bgNote.textContent = 'Processing…';
+    try {
+      await setBgImage(await imageFileToDataUrl(f));
+      applyBackground(root);
+      refractCtlHook();
+      colours.redraw();
+      bgNote.textContent = '';
+    } catch (err) {
+      bgNote.textContent = `Couldn't use that image: ${err.message}.`;
+    }
+    file.value = '';
+  };
+  const bgActions = el('div', 'set-actions');
+  bgActions.append(pick, clear, file);
+  bg.append(bgActions, bgNote);
+  slider(bg, 'Image blur', A(), 'bgBlur', [0, 40], v => `${v}px`);
+  slider(bg, 'Image darkening', A(), 'bgDim', [0, 80], v => `${v}%`);
+  syncAll();
+
+  // ---- timetable + lessons ----
+  buildTab = 'timetable';
+  const tb = section('Timetable & lessons', 'Lessons are drawn at their real time, so short lessons look short and breaks show as gaps. The preview below uses made-up lessons.', { wide: true });
+  toggle(tb, 'Fit the whole day into the available height', tt(), 'fit', pt);
+  slider(tb, 'Minimum size per hour (when fitting)', tt(), 'minPxPerHour', [20, 120], v => `${v}px`, pt);
+  slider(tb, 'Size per hour (when not fitting)', tt(), 'pxPerHour', [30, 240], v => `${v}px`, pt);
+  select(tb, 'Hours shown', tt(), 'hours', [['auto', 'Earliest to latest lesson'], ['custom', 'Fixed hours']], pt);
+  slider(tb, 'Fixed hours: start', tt(), 'startHour', [0, 23], v => `${v}:00`, pt);
+  slider(tb, 'Fixed hours: end', tt(), 'endHour', [1, 24], v => `${v}:00`, pt);
+  select(tb, 'Time format', tt(), 'timeFormat', [['auto', 'Match system'], ['12h', '12-hour'], ['24h', '24-hour']], pt);
+  select(tb, 'Cancelled lessons', tt(), 'cancelled', [['grey', 'Grey them out'], ['hide', 'Hide them'], ['normal', 'Show normally']], pt);
+  slider(tb, 'Lesson colour strength', tt(), 'tint', [0, 100], v => `${v}%`, pt);
+  slider(tb, 'Shortest break to label', tt(), 'minGapMin', [5, 60], v => `${v} min`, pt);
+  const checks = el('div', 'set-checks');
+  toggle(checks, 'Hour labels', tt(), 'showAxis', pt);
+  toggle(checks, 'Hour lines', tt(), 'gridLines', pt);
+  toggle(checks, 'Current time line', tt(), 'nowLine', pt);
+  toggle(checks, 'Label breaks', tt(), 'gapLabels', pt);
+  tb.append(el('h4', 'group-label', 'Show on each lesson'), checks);
+  const fields = el('div', 'set-checks');
+  for (const [k, label] of [['time', 'Time'], ['room', 'Room'], ['teacher', 'Teacher'], ['code', 'Class code'], ['period', 'Period']]) {
+    toggle(fields, label, tt().fields, k, pt);
+  }
+  tb.append(fields);
+  previewBox = el('div', 'set-preview-box tt-content');
+  tb.append(el('h4', 'group-label', 'Preview'), previewBox);
+
+  // ---- sidebar ----
+  buildTab = 'layout';
+  const sb = section('Sidebar', 'Hide pages you never use. Home and Settings always stay.');
+  toggle(sb, 'Collapse the sidebar to icons (more room for content)', settings.nav, 'collapsed');
+  const navChecks = el('div', 'set-checks');
+  for (const v of ctx?.views ?? []) {
+    if (v.id === 'home' || v.id === 'settings') continue;
+    const box = el('input');
+    box.type = 'checkbox'; box.checked = !settings.nav.hidden.includes(v.id);
+    box.onchange = () => {
+      const hidden = new Set(settings.nav.hidden);
+      if (box.checked) hidden.delete(v.id); else hidden.add(v.id);
+      settings.nav.hidden = [...hidden];
+      apply();
+    };
+    const l = el('label', 'row check');
+    l.append(box, el('span', '', v.label));
+    navChecks.append(l);
+  }
+  sb.append(navChecks);
+
+  // ---- subjects ----
+  buildTab = 'subjects';
+  const sj = section('Subjects', 'Nickname, recolour or hide a subject everywhere. (You can also right-click a lesson.) Subjects appear here once they have been on screen.', { wide: true });
+  const keys = new Set([...subjectsSeen.keys(), ...Object.keys(custom.subjects)]);
+  if (!keys.size) sj.append(el('p', 'status', 'No subjects yet. Open Home so your timetable loads, then come back.'));
+  for (const key of [...keys].sort((a, b) => a.localeCompare(b))) {
+    const cur = custom.subjects[key] ?? {}, seen = subjectsSeen.get(key) ?? {};
+    const r = el('div', 'subj-row' + (cur.hide ? ' hiding' : ''));
+    const nick = el('input');
+    nick.type = 'text'; nick.value = cur.nick ?? ''; nick.placeholder = 'Nickname';
+    for (const t of ['keydown', 'keyup', 'keypress']) nick.addEventListener(t, e => e.stopPropagation());
+    const bgc = el('input'); bgc.type = 'color'; bgc.value = toHex(cur.bg ?? seen.bg ?? '#888888'); bgc.title = 'Card colour';
+    const fgc = el('input'); fgc.type = 'color'; fgc.value = toHex(cur.fg ?? seen.fg ?? '#888888'); fgc.title = 'Accent colour';
+    let bgTouched = false, fgTouched = false;
+    bgc.addEventListener('input', () => { bgTouched = true; });
+    fgc.addEventListener('input', () => { fgTouched = true; });
+    const hide = el('input'); hide.type = 'checkbox'; hide.checked = !!cur.hide;
+    const hideL = el('label', 'row check'); hideL.append(hide, el('span', '', 'Hide'));
+    const reset = el('button', 'btn small', 'Reset');
+    const save = async () => {
+      put(custom.subjects, key, {
+        nick: nick.value.trim(),
+        ...(bgTouched && { bg: bgc.value }), ...(fgTouched && { fg: fgc.value }),
+        hide: hide.checked,
+      });
+      r.classList.toggle('hiding', hide.checked);
+      await saveCustom();
+    };
+    nick.onchange = save; bgc.onchange = save; fgc.onchange = save; hide.onchange = save;
+    reset.onclick = async () => {
+      delete custom.subjects[key];
+      await saveCustom();
+      nick.value = ''; hide.checked = false; bgTouched = fgTouched = false;
+      bgc.value = toHex(seen.bg ?? '#888888'); fgc.value = toHex(seen.fg ?? '#888888');
+      r.classList.remove('hiding');
+    };
+    r.append(el('span', 'real', key), nick, bgc, fgc, hideL, reset);
+    sj.append(r);
+  }
+
+  // ---- diagnostics ----
+  buildTab = 'advanced';
+  const dg = section('Diagnostics', 'Lessons count as cancelled when Compass reports a status other than running normally, or says "cancelled" in the lesson text. These are the statuses seen so far, so you can check it matches what Compass shows.', { wide: true });
+  if (!statusSeen.size) dg.append(el('p', 'status', 'Nothing seen yet. Open Home first.'));
+  else {
+    const table = el('table', 'diag');
+    table.append(Object.assign(document.createElement('tr'), { innerHTML: '<th>Type: status</th><th>Example</th>' }));
+    for (const [k, example] of statusSeen) {
+      const tr = document.createElement('tr');
+      tr.append(Object.assign(document.createElement('td'), { textContent: k }), Object.assign(document.createElement('td'), { textContent: example }));
+      table.append(tr);
+    }
+    dg.append(table);
+  }
+
+  // ---- your Compass address ----
+  const ad = section('Your Compass address', 'Any address ending in compass.education works on its own. If your school uses a different address, you can add it.');
+  const here = el('p', 'status', `This page is ${location.origin}.`);
+  ad.append(here, button('Add another address…', async () => { try { await browser.runtime.sendMessage({ type: 'openOptions' }); } catch { here.textContent = 'Open the extension\'s options from the add-ons page (about:addons).'; } }));
+
+  // ---- backup ----
+  const bk = section('Backup', 'Your settings, colours, widget layout and nicknames are saved in this browser automatically. A backup file lets you keep a copy or move them to another computer.');
+  const withImage = el('input');
+  withImage.type = 'checkbox';
+  const imgLabel = el('label', 'row check');
+  imgLabel.append(withImage, el('span', '', 'Include the background image (makes the file larger)'));
+  const bkMsg = el('p', 'status');
+  const bkRow = el('div', 'set-actions');
+  const picker = document.createElement('input');
+  picker.type = 'file'; picker.accept = 'application/json,.json'; picker.hidden = true;
+  let pending = null;
+  bkRow.append(
+    button('Download a backup', async () => {
+      try {
+        downloadJson(`compass-timetable-backup-${new Date().toLocaleDateString('sv')}.json`, await buildBackup({ withImage: withImage.checked }));
+        bkMsg.className = 'status'; bkMsg.textContent = 'Backup saved to your downloads.';
+      } catch (err) { bkMsg.className = 'status error'; bkMsg.textContent = `Couldn't make the backup: ${err.message}`; }
+    }),
+    button('Restore from a backup…', () => picker.click()),
+    picker,
+  );
+  picker.onchange = async () => {
+    const f = picker.files?.[0];
+    picker.value = '';
+    if (!f) return;
+    try {
+      pending = checkBackup(JSON.parse(await f.text()));
+      bkMsg.className = 'status';
+      bkMsg.textContent = `This replaces your current ${Object.keys(pending).filter(k => ['settings', 'layout', 'custom', 'bgImage'].includes(k)).map(k => ({ settings: 'settings', layout: 'widget layout', custom: 'nicknames and colours', bgImage: 'background image' }[k])).join(', ')}.`;
+      confirmBtn.hidden = false;
+    } catch (err) { pending = null; confirmBtn.hidden = true; bkMsg.className = 'status error'; bkMsg.textContent = `Couldn't read that file: ${err.message}.`; }
+  };
+  const confirmBtn = button('Replace my settings with this backup', async () => {
+    if (!pending) return;
+    confirmBtn.disabled = true;
+    try {
+      await browser.storage.local.set(pending);
+      bkMsg.className = 'status'; bkMsg.textContent = 'Restored. Reloading…';
+      setTimeout(() => location.reload(), 700);
+    } catch (err) { confirmBtn.disabled = false; bkMsg.className = 'status error'; bkMsg.textContent = `Couldn't restore: ${err.message}`; }
+  });
+  confirmBtn.hidden = true;
+  bk.append(imgLabel, bkRow, confirmBtn, bkMsg);
+
+  // ---- reset ----
+  const rs = section('Reset');
+  let armed = 0;
+  const resetBtn = button('Reset appearance & timetable settings', async () => {
+    if (!armed) {
+      resetBtn.textContent = 'Click again to confirm';
+      armed = setTimeout(() => { armed = 0; resetBtn.textContent = 'Reset appearance & timetable settings'; }, 3000);
+      return;
+    }
+    clearTimeout(armed); armed = 0;
+    resetSettings();
+    await clearBgImage();
+    settings.onChange?.();
+    applyBackground(root);
+    ctx?.show?.('settings');                               // rebuild the page with the defaults
+  });
+  rs.append(el('p', 'set-desc', 'Nicknames, subject colours and the home layout are kept.'), resetBtn);
+
+  // ---- tab rail ----
+  const TABS = [
+    ['appearance', '🎨', 'Appearance'], ['colours', '🌈', 'Colours'], ['layout', '🧭', 'Layout and pages'], ['motion', '✨', 'Motion'], ['glass', '🪟', 'Liquid glass'],
+    ['timetable', '🗓️', 'Timetable'], ['subjects', '🏷️', 'Subjects'], ['advanced', '🛠️', 'Advanced'],
+  ];
+  const tabBtns = new Map();
+  const showTab = id => {
+    settingsUi.tab = TABS.some(t => t[0] === id) ? id : 'appearance';
+    for (const card of page.children) card.hidden = card.dataset.tab !== settingsUi.tab || card.dataset.off === '1';   // data-off: a section that only applies to the chosen option
+    for (const [tid, b] of tabBtns) { if (tid === settingsUi.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+    if (settingsUi.tab === 'timetable') redrawPreview();
+    page.scrollTop = 0;
+  };
+  for (const [id, icon, label] of TABS) {
+    const b = el('button', 'set-tab');
+    b.type = 'button';
+    b.append(el('span', 'ic', icon), el('span', '', label));
+    b.onclick = () => showTab(id);
+    tabBtns.set(id, b);
+    rail.append(b);
+  }
+  showTab(settingsUi.tab);
+  return () => { clearTimeout(armed); previewBox = null; settings.onPalette = undefined; };
+}

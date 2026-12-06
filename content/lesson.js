@@ -1,0 +1,283 @@
+// Class/lesson details in a floating window (click a timetable card or a class). Data: Activity.svc/GetLessonsByInstanceIdQuick
+// for the lesson, GetLessonsByInstanceId for the class's lesson list.
+let closeLessonWindow = null;
+const lessonUi = { plansOnly: false };      // survives window re-opens
+
+const ROOM_FACILITIES = [
+  ['hasSmartboard', 'Smartboard'], ['hasProjector', 'Projector'], ['hasTv', 'TV'], ['hasWhiteboard', 'Whiteboard'],
+  ['hasSpeakers', 'Speakers'], ['hasSoundfield', 'Soundfield'], ['hasDvd', 'DVD'],
+  ['hasCooling', 'Cooling'], ['hasHeating', 'Heating'], ['hasGas', 'Gas'], ['hasWater', 'Water'],
+  ['hasWheelchair', 'Wheelchair access'],
+];
+
+function normaliseLesson(raw) {
+  const L = normaliseLessonRaw(raw);
+  if (L) notePhoto(L.teacher.id, L.teacher.photo);           // remember the signed photo link for the staff list
+  return L;
+}
+
+function normaliseLessonRaw(raw) {
+  const d = Array.isArray(raw) ? raw[0] : raw;
+  if (!d || typeof d !== 'object') return null;
+  const mgr = (d.managers ?? [])[0] ?? {};
+  const loc = d.LocationDetails ?? {};
+  return {
+    instanceId: d.id,
+    code: d.ActivityImportIdentifier || d.ActivityDisplayName || '',
+    subject: String(d.SubjectName ?? '').trim(),
+    kind: d.ActivitySingular || 'Class',
+    title: d.name || '',
+    start: parseDate(d.st),
+    finish: parseDate(d.fn),
+    cancelled: d.RunningStatus === false,
+    state: d.RunningStatus === false ? 'Cancelled' : d.CurrentInstance ? 'Now' : d.PastInstance ? 'Past' : (d.FutureInstance || d.UpcomingInstance) ? 'Upcoming' : '',
+    teacher: {
+      const covered = d.managers?.length ? d.managers[0] : {};
+      const isCovered = covered.CoveringName || d.CoveringName;
+      return {
+        id: isCovered ? (covered.CoveringUserId ?? covered.ManagerUserId ?? d.mi ?? d.ActivityManagerId ?? null) : (covered.ManagerUserId ?? d.mi ?? d.ActivityManagerId ?? null),
+        code: isCovered ? (covered.CoveringImportIdentifier ?? covered.ManagerImportIdentifier || d.m || '') : (covered.ManagerImportIdentifier || d.m || ''),
+        name: isCovered ? (covered.CoveringName || d.CoveringName || '') : (d.ManagerTextReadable || covered.ManagerName || ''),
+        photo: isCovered ? (covered.CoveringPhotoPath || covered.ManagerPhotoPath || d.ManagerPhotoPath || '') : (covered.ManagerPhotoPath || d.ManagerPhotoPath || ''),
+        covering: isCovered ? (covered.CoveringName || d.CoveringName || '') : '',
+      };
+    },
+    room: {
+      name: loc.longName || d.l || '',
+      building: loc.building || '',
+      seats: loc.seatNumber || 0,
+      computers: loc.computerNumber || 0,
+      facilities: ROOM_FACILITIES.filter(([k]) => loc[k]).map(([, label]) => label),
+    },
+    attendees: d.AttendeeCount ?? null,
+    plan: d.lp ? { name: d.lp.name || '', wikiNodeId: d.lp.wnid ?? null, fileAssetId: d.lp.fileAssetId ?? null } : null,
+  };
+}
+
+function setAvatarPhoto(box, path) {
+  if (!path || /nopic/i.test(path)) return;
+  const img = document.createElement('img');
+  img.alt = ''; img.src = path;
+  img.onload = () => { box.replaceChildren(img); makeZoomable(box, path); };         // on error we keep the initials
+}
+
+function photoAvatar(name, path) {
+  const initials = String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const box = el('div', 'avatar', initials || '?');
+  box.dataset.name = String(name);
+  setAvatarPhoto(box, path);
+  return box;
+}
+
+// The lesson plan is shown straight away (no click needed). Cached, so stepping back and forth is instant.
+function buildPlanBox(L) {
+  if (!L.plan) return el('div', 'status', 'No lesson plan for this lesson.');
+  const planLabel = L.plan.name && L.plan.name !== L.title ? L.plan.name : 'Lesson plan attached';
+  const box = el('div', 'plan-box');
+  const label = el('div', '', `📄 ${planLabel}`);
+  if (!L.plan.fileAssetId) {
+    box.append(label, el('div', 'feed-meta', 'No readable file is attached to this plan.'));
+    return box;
+  }
+  const content = el('div', 'plan-slot');
+  box.append(label, content);
+  const load = async () => {
+    content.replaceChildren(el('p', 'status', 'Loading lesson plan…'));
+    try {
+      const html = await getPlanHtml(L.plan.fileAssetId, L.plan.wikiNodeId);
+      if (!box.isConnected) return;                    // the window moved on to another lesson
+      const doc = richText(html, { images: true });
+      content.replaceChildren(doc.textContent.trim() || doc.querySelector('img')
+        ? Object.assign(doc, { className: 'rich plan-content' })
+        : el('p', 'status', 'This lesson plan is empty.'));
+    } catch (err) {
+      if (!box.isConnected) return;
+      console.error('[Compass Timetable]', err);
+      const retry = el('button', 'btn small', 'Try again');
+      retry.onclick = load;
+      content.replaceChildren(el('p', 'status', `Could not load the lesson plan (${err.message}).`), retry);
+    }
+  };
+  load();
+  return box;
+}
+
+// A titled, bordered block: icon tile + sentence-case heading, then the content.
+function lwCard(icon, title, ...nodes) {
+  const card = el('section', 'lw-card');
+  const head = el('header', 'lw-card-h');
+  head.append(el('span', 'lw-ic', icon), el('h4', '', title));
+  card.append(head, ...nodes);
+  return card;
+}
+
+function buildLessonBody(L) {
+  const body = el('div', 'lw-body');
+
+  // what and when: the one thing you look at first
+  const hero = el('section', 'lw-hero');
+  hero.append(el('div', 'lw-title', L.title || L.subject || 'Lesson'));
+  if (L.start) {
+    const when = el('div', 'lw-when');
+    when.append(
+      el('span', 'lw-date', L.start.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })),
+      el('span', 'lw-time', `${hm(L.start)}${L.finish ? ' to ' + hm(L.finish) : ''}`));
+    hero.append(when);
+  }
+  const chips = el('div', 'chips');
+  if (L.kind) chips.append(el('span', 'chip', L.kind));
+  if (L.state) chips.append(el('span', 'chip', L.state));
+  if (L.cancelled) { const c = el('span', 'chip', 'Cancelled'); c.style.setProperty('--chip', '#d64545'); chips.append(c); }
+  if (chips.childNodes.length) hero.append(chips);
+  body.append(hero);
+
+  // who and where, side by side where there is room
+  const cards = el('div', 'lw-cards');
+  if (L.teacher.name) {
+    const nick = getTeacherNick(L.teacher.id, L.teacher.code);
+    const who = el('div', 'staff-who');
+    who.append(el('div', 'feed-title', nick || L.teacher.name));
+    const sub = [nick ? L.teacher.name : '', L.teacher.code].filter(Boolean).join(' · ');
+    if (sub) who.append(el('div', 'feed-meta', sub));
+    if (L.teacher.covering) who.append(el('div', 'feed-meta', `Covered by ${L.teacher.covering}`));
+    const av = photoAvatar(nick || L.teacher.name, L.teacher.photo);
+    if (!L.teacher.photo) staffPhotoFor(L.teacher.id, L.teacher.code).then(p => setAvatarPhoto(av, p)).catch(() => {});
+    const row = el('div', 'd-person');
+    row.append(av, who);
+    cards.append(lwCard('🧑‍🏫', 'Teacher', row));
+  }
+  if (L.room.name) {
+    const info = [L.room.building, L.room.seats ? `${L.room.seats} seats` : '', L.room.computers ? `${L.room.computers} computers` : '']
+      .filter(Boolean).join(' · ');
+    const nodes = [el('div', 'feed-title', L.room.name)];
+    if (info) nodes.push(el('div', 'feed-meta', info));
+    if (L.room.facilities.length) {
+      const fac = el('div', 'chips');
+      for (const f of L.room.facilities) fac.append(el('span', 'chip', f));
+      nodes.push(fac);
+    }
+    cards.append(lwCard('🚪', 'Room', ...nodes));
+  }
+  if (L.attendees != null) {
+    cards.append(lwCard('👥', L.kind || 'Class', el('div', 'feed-title', `${L.attendees} student${L.attendees === 1 ? '' : 's'}`),
+      ...(L.code ? [el('div', 'feed-meta', L.code)] : [])));
+  }
+  if (cards.childNodes.length) body.append(cards);
+
+  const plan = lwCard('📄', 'Lesson plan', buildPlanBox(L));
+  plan.classList.add('lw-plan');
+  body.append(plan);
+  return body;
+}
+
+const lessonDate = L => !L.start ? '' :
+  L.start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + hm(L.start);
+
+function openLesson(item, fromEl) {
+  closeLessonWindow?.();
+  const root = fromEl.getRootNode();
+  let dead = false, token = 0, current = String(item.id);
+  let sorted = [];
+  const rows = new Map();                                // instanceId -> row button
+
+  const w = makeWindow(root, { name: 'lesson', onClose: () => { dead = true; closeLessonWindow = null; } });
+  closeLessonWindow = w.close;
+  w.setTitle(item.subject || item.code || 'Lesson', item.code && item.subject ? item.code : '');
+  const spine = [item.fg, item.bg].find(c => /^#[0-9a-f]{6}$/i.test(String(c)));             // the subject's own colour
+  if (spine) w.win.style.setProperty('--spine', spine);
+
+  const prevBtn = el('button', 'btn small', '‹ Prev');
+  const nextBtn = el('button', 'btn small', 'Next ›');
+  prevBtn.disabled = nextBtn.disabled = true;           // enabled once the class's lesson list arrives
+  w.tools.append(prevBtn, nextBtn);
+
+  const listPane = el('div', 'lw-list');
+  listPane.append(el('p', 'status', 'Loading lessons…'));
+  const detail = el('div', 'lw-detail');
+  detail.append(el('p', 'status', 'Loading…'));
+  w.body.append(listPane, detail);
+
+  const showDetail = L => {
+    w.setTitle(L.subject || item.subject || item.code || 'Lesson',
+      [L.kind, L.code, L.state].filter(Boolean).join(' · '));
+    detail.replaceChildren(buildLessonBody(L));
+  };
+  const indexOfCurrent = () => sorted.findIndex(x => String(x.instanceId) === current);
+  const sync = () => {
+    for (const [id, row] of rows) row.classList.toggle('current', id === current);
+    const i = indexOfCurrent();
+    prevBtn.disabled = !(i > 0);
+    nextBtn.disabled = !(i >= 0 && i < sorted.length - 1);
+    rows.get(current)?.scrollIntoView?.({ block: 'nearest' });
+  };
+  const go = L => {
+    token++;
+    current = String(L.instanceId);
+    showDetail(L);
+    sync();
+    detail.scrollTop = 0;
+  };
+  prevBtn.onclick = () => { const i = indexOfCurrent(); if (i > 0) go(sorted[i - 1]); };
+  nextBtn.onclick = () => { const i = indexOfCurrent(); if (i >= 0 && i < sorted.length - 1) go(sorted[i + 1]); };
+
+  // both requests start together: the single lesson is quick, the class list is bigger
+  const quick = getLesson(item.id).then(normaliseLesson);
+  const all = getClassLessons(item.id).then(d => asList(d).map(normaliseLesson).filter(Boolean));
+  all.catch(() => {});                                   // handled below; avoids an unhandled rejection
+
+  const first = token;
+  quick.then(L => {
+    if (dead || token !== first) return;
+    if (L) showDetail(L); else detail.replaceChildren(el('p', 'status', 'No details found for this lesson.'));
+  }).catch(async err => {                                // fall back to the matching item from the class list
+    try {
+      const list = await all;
+      const L = list.find(x => String(x.instanceId) === String(item.id));
+      if (dead || token !== first) return;
+      if (L) showDetail(L); else throw err;
+    } catch (e) {
+      if (dead || token !== first) return;
+      console.error('[Compass Timetable]', err);
+      detail.replaceChildren(el('p', 'status', `Could not load lesson details (${err.message}).`));
+    }
+  });
+
+  all.then(list => {
+    if (dead) return;
+    sorted = list.slice().sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+    const plansBox = el('input');
+    plansBox.type = 'checkbox';
+    plansBox.checked = lessonUi.plansOnly;
+    const plansLabel = el('label', 'row check');
+    plansLabel.append(plansBox, el('span', '', 'Only with a plan'));
+    const header = el('div', 'lesson-head');
+    const count = el('span', 'chip', String(sorted.length));
+    const heading = el('h4', 'lw-list-h', 'Lessons');
+    heading.append(count);
+    header.append(heading, plansLabel);
+    const listEl = el('div', 'lesson-list');
+
+    for (const L of sorted) {
+      const row = el('button', 'lesson-row' + (L.state === 'Past' ? ' past' : '') + (L.cancelled ? ' cancelled' : ''));
+      row.append(
+        el('span', 'lr-date', lessonDate(L)),
+        el('span', 'lr-title', L.title || '—'),
+        el('span', 'lr-plan', L.plan ? '📄' : '')
+      );
+      row.hidden = lessonUi.plansOnly && !L.plan;
+      row.onclick = () => go(L);
+      rows.set(String(L.instanceId), row);
+      listEl.append(row);
+    }
+    plansBox.onchange = () => {
+      lessonUi.plansOnly = plansBox.checked;
+      for (const L of sorted) rows.get(String(L.instanceId)).hidden = lessonUi.plansOnly && !L.plan;
+    };
+    listPane.replaceChildren(header, sorted.length ? listEl : el('p', 'status', 'No lessons found.'));
+    sync();
+  }).catch(err => {
+    if (dead) return;
+    console.error('[Compass Timetable]', err);
+    listPane.replaceChildren(el('p', 'status', `Could not load the class's lesson list (${err.message}).`));
+  });
+}

@@ -1,0 +1,409 @@
+// User settings (appearance, timetable, sidebar). Stored in browser.storage.local under "settings".
+// Read them anywhere as settings.<section>.<key>; every value is validated on load.
+const SETTINGS_DEFAULT = {
+  appearance: {
+    theme: 'auto', accent: '#2951a5', fontSize: 14, scale: 100, radius: 12, density: 'normal',
+    bgBlur: 0,                 // px, blur of the background image
+    bgDim: 0,                  // %, darkening over the background image
+    layout: 'classic',         // classic (sidebar) | studio (top bar, fluid)
+    flair: 'subtle',           // off | subtle | bold: decorative touches (gradient titles, accent bars, glows)
+    softEdges: true,           // content fades out where it scrolls under the header instead of being cut off
+    pageMargin: 16,            // px, page margins on left/right
+    pageGap: 16,               // px, gap between page sections
+    newsLayout: 'list',        // list | grid
+    listColumns: 'auto',       // auto | 1 | 2 | 3  (tasks, staff, locations)
+    rawMarkup: false,          // show the raw HTML of news posts, task descriptions and lesson plans instead of formatting it
+    highlightSubject: '',      // subject to highlight on timetable pages (name match)
+    // Colours: off = the built-in colours + the accent below; image = built from the background image; colour = built from one
+    // colour; custom = every colour chosen by hand. See palette.js.
+    palette: {
+      mode: 'off',             // off | image | colour | custom
+      scheme: 'materialYou',   // see PAL_SCHEMES
+      seed: 'vivid',           // for mode image: vivid | common | #rrggbb (one of the colours found in the image)
+      seedColour: '#2951a5',   // for mode colour
+      tints: 'subject',        // subject colours: subject (as they are) | tone (re-toned to the palette) | palette (the palette's own accents)
+      light: { ...PAL_BASE.light },   // for mode custom
+      dark: { ...PAL_BASE.dark },
+    },
+    customCss: '',             // the user's own CSS, added last inside the interface
+    // Card borders (cards, widgets, windows and menus)
+    border: {
+      width: 1,                // px, 0 = none
+      style: 'solid',          // solid | dashed | dotted | double
+      color: 'auto',           // auto (the theme's line colour) | accent | #rrggbb
+      strength: 100,           // % opacity of the border colour
+    },
+    // Optional "Liquid glass" look (tokens adapted from the Liquid Glass Framework, MIT)
+    liquid: {
+      on: false,
+      blur: 20,                // px, how frosted the glass is
+      overlayColor: 'auto',    // colour laid over the glass: auto (white in light mode, black in dark) or #rrggbb
+      overlayOpacity: 30,      // % strength of that colour
+      refraction: 50,          // % how much the background bends at the glass edges (0 = plain frosted glass, no WebGL)
+      aberration: 30,          // % colour splitting at the edges (only with refraction)
+      depth: 36,               // px: how far in from the edge the bending reaches
+      distance: 100,           // % how far the background is shifted at the edge
+      clarity: 90,             // % how clearly the bent rim shows the sharp background through the frosted glass
+      shine: 20,               // % brightness of the lit edge
+      // More surfaces that get the glass look (frosted and see-through). Refraction itself stays on the big panels.
+      lessons: true,           // timetable lesson cards
+      rows: true,              // list rows, grade rows, tabs and option cards
+      inner: true,             // the blocks inside windows (class and task windows)
+      controls: false,         // buttons, text boxes and drop-downs
+    },
+    // Motion and eye candy (independent of Liquid glass)
+    fx: {
+      speed: 100, feel: 'ios', stagger: 50,
+      pageEnter: 'rise',       // none | fade | rise | scale | blur | slide
+      cardHover: 'lift',       // none | lift | scale | tilt
+      tilt: 8,                 // degrees for the tilt hover
+      buttons: 'both',         // none | press | fill | both
+      ripple: false, navPill: true, smooth: true,
+      windowAnim: 'pop',       // none | pop | slide | zoom
+      orbs: false, orbSpeed: 100, orbOpacity: 28,
+      glow: false, glowSize: 220, glowIntensity: 18, glowColor: 'white',    // white | accent | #rrggbb
+      parallax: false,
+      squish: 'jelly',         // off | subtle | jelly | stretch | wobble: cards squash and spring back when pressed
+      squishAmount: 60,        // % how strongly
+      shockwave: true,         // a soft ring spreads from where a card is pressed
+    },
+  },
+  timetable: {
+    fit: true,                 // scale lessons so the whole day fits the available height
+    pxPerHour: 72,             // used when fit is off
+    minPxPerHour: 36,          // when fitting: below this the timetable scrolls instead of squashing
+    hours: 'auto',             // 'auto' = earliest start to latest finish, 'custom' = startHour..endHour
+    startHour: 8, endHour: 16,
+    timeFormat: 'auto',        // auto | 12h | 24h
+    showAxis: true, gridLines: true, nowLine: true,
+    gapLabels: true, minGapMin: 10,
+    fields: { time: true, room: true, teacher: true, code: true, period: true },
+    cancelled: 'grey',         // grey | hide | normal
+    tint: 35,                  // card colour strength, %
+  },
+  nav: { hidden: [], collapsed: false },   // page ids hidden from the sidebar; collapsed = icons only
+};
+
+const clone = o => JSON.parse(JSON.stringify(o));
+const settings = clone(SETTINGS_DEFAULT);
+settings.onChange = null;      // set by main.js
+
+const SETTING_LIMITS = {
+  fontSize: [11, 22], scale: [70, 150], radius: [0, 24],
+  pxPerHour: [30, 240], minPxPerHour: [20, 120], startHour: [0, 23], endHour: [1, 24],
+  minGapMin: [5, 60], tint: [0, 100],
+  bgBlur: [0, 40], bgDim: [0, 80],
+};
+
+// Small declarative validator for the nested option groups: ['num', lo, hi] | ['enum', [...]] | ['bool'] | ['hex'] | {nested}
+const HEX = /^#[0-9a-f]{6}$/i;
+const LIQUID_SCHEMA = {
+  on: ['bool'], blur: ['num', 0, 60], overlayColor: ['color'], overlayOpacity: ['num', 0, 90],
+  refraction: ['num', 0, 100], aberration: ['num', 0, 100],
+  depth: ['num', 8, 120], distance: ['num', 20, 300], clarity: ['num', 0, 100], shine: ['num', 0, 100],
+  lessons: ['bool'], rows: ['bool'], inner: ['bool'], controls: ['bool'],
+};
+const PALETTE_SCHEMA = {
+  mode: ['enum', ['off', 'image', 'colour', 'custom']], tints: ['enum', ['subject', 'tone', 'palette']], scheme: ['enum', PAL_SCHEMES.map(x => x.id)], seed: ['seed'], seedColour: ['hex'],
+  light: Object.fromEntries(PAL_KEYS.map(k => [k, ['hex']])), dark: Object.fromEntries(PAL_KEYS.map(k => [k, ['hex']])),
+};
+const BORDER_SCHEMA = {
+  width: ['num', 0, 6], style: ['enum', ['solid', 'dashed', 'dotted', 'double']], color: ['color'], strength: ['num', 0, 100],
+};
+const FX_SCHEMA = {
+  speed: ['num', 25, 250], feel: ['enum', ['ios', 'spring', 'smooth', 'bouncy', 'snappy', 'linear']], stagger: ['num', 0, 200],
+  pageEnter: ['enum', ['none', 'fade', 'rise', 'scale', 'blur', 'slide']],
+  cardHover: ['enum', ['none', 'lift', 'scale', 'tilt']], tilt: ['num', 2, 20],
+  buttons: ['enum', ['none', 'press', 'fill', 'both']],
+  ripple: ['bool'], navPill: ['bool'], smooth: ['bool'],
+  windowAnim: ['enum', ['none', 'pop', 'slide', 'zoom']],
+  orbs: ['bool'], orbSpeed: ['num', 25, 300], orbOpacity: ['num', 5, 60],
+  glow: ['bool'], glowSize: ['num', 60, 500], glowIntensity: ['num', 3, 60], glowColor: ['color'],
+  parallax: ['bool'],
+  squish: ['enum', ['off', 'subtle', 'jelly', 'stretch', 'wobble']], squishAmount: ['num', 0, 100], shockwave: ['bool'],
+};
+function sanitiseObj(raw, target, schema) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  for (const [k, spec] of Object.entries(schema)) {
+    if (!Array.isArray(spec)) { sanitiseObj(src[k], target[k], spec); continue; }
+    const v = src[k], d = target[k];
+    if (spec[0] === 'bool') target[k] = typeof v === 'boolean' ? v : d;
+    else if (spec[0] === 'enum') target[k] = spec[1].includes(v) ? v : d;
+    else if (spec[0] === 'hex') target[k] = HEX.test(v) ? v : d;
+    else if (spec[0] === 'seed') target[k] = v === 'vivid' || v === 'common' || HEX.test(v) ? v : d;
+    else if (spec[0] === 'color') target[k] = (v === 'auto' || v === 'white' || v === 'accent' || HEX.test(v)) ? v : d;
+    else if (spec[0] === 'num') { const n = Math.round(Number(v)); target[k] = Number.isFinite(n) && v !== null && v !== '' ? Math.min(spec[2], Math.max(spec[1], n)) : d; }
+  }
+}
+
+function sanitiseSettings(raw) {
+  const out = clone(SETTINGS_DEFAULT);
+  if (!raw || typeof raw !== 'object') return out;
+  const num = (v, key, d) => {
+    const n = Math.round(Number(v));
+    const [lo, hi] = SETTING_LIMITS[key];
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
+  };
+  const oneOf = (v, list, d) => list.includes(v) ? v : d;
+  const bool = (v, d) => typeof v === 'boolean' ? v : d;
+
+  const a = raw.appearance ?? {}, A = out.appearance;
+  A.theme = oneOf(a.theme, ['auto', 'light', 'dark'], A.theme);
+  A.accent = /^#[0-9a-f]{6}$/i.test(a.accent) ? a.accent : A.accent;
+  A.fontSize = num(a.fontSize, 'fontSize', A.fontSize);
+  A.scale = num(a.scale, 'scale', A.scale);
+  A.radius = num(a.radius, 'radius', A.radius);
+  A.density = oneOf(a.density, ['compact', 'normal', 'relaxed'], A.density);
+  for (const k of ['bgBlur', 'bgDim']) A[k] = num(a[k], k, A[k]);
+  A.layout = oneOf(a.layout, ['classic', 'studio'], A.layout);
+  A.flair = oneOf(a.flair, ['off', 'subtle', 'bold'], A.flair);
+  A.softEdges = bool(a.softEdges, A.softEdges);
+  A.newsLayout = oneOf(a.newsLayout, ['list', 'grid'], A.newsLayout);
+  A.listColumns = oneOf(String(a.listColumns), ['auto', '1', '2', '3'], A.listColumns);
+  A.rawMarkup = bool(a.rawMarkup, A.rawMarkup);
+  sanitiseObj(a.border, A.border, BORDER_SCHEMA);
+  sanitiseObj(a.palette, A.palette, PALETTE_SCHEMA);
+  A.customCss = typeof a.customCss === 'string' ? a.customCss.slice(0, 20000) : '';
+  let lq = a.liquid ?? {};
+  if (!('overlayOpacity' in lq) && ('level' in lq || a.panelOpacity != null || a.panelBlur != null)) {   // from v0.20 / v0.21
+    const lvl = { soft: [10, 25], medium: [20, 30], strong: [25, 45] }[lq.level] ?? [20, 30];
+    lq = { on: lq.on === true, blur: lq.blur > 0 ? lq.blur : lvl[0], overlayOpacity: lvl[1],
+      refraction: lq.refract?.on ? lq.refract.strength : 0, aberration: lq.refract?.aberration };
+    if (!lq.on && (a.panelBlur > 0 || a.panelOpacity < 100)) {          // old "card opacity / frosted blur" sliders -> glass
+      lq.on = true; lq.blur = a.panelBlur || 10; lq.overlayOpacity = Math.min(90, a.panelOpacity ?? 60); lq.refraction = 0;
+    }
+  }
+  sanitiseObj(lq, A.liquid, LIQUID_SCHEMA);
+  sanitiseObj(a.fx, A.fx, FX_SCHEMA);
+  // v0.20 kept the effect toggles inside "liquid"; carry them over once
+  if (a.liquid && !a.fx) {
+    const l = a.liquid, F = A.fx;
+    if (typeof l.orbs === 'boolean') F.orbs = l.orbs;
+    if (typeof l.glow === 'boolean') F.glow = l.glow;
+    if (typeof l.parallax === 'boolean') F.parallax = l.parallax;
+    if (l.lift === false) F.cardHover = 'none';
+    if (l.fade === false) F.pageEnter = 'none';
+    if (l.btnFill === false) F.buttons = 'press';
+  }
+
+  const t = raw.timetable ?? {}, T = out.timetable;
+  T.fit = bool(t.fit, T.fit);
+  T.pxPerHour = num(t.pxPerHour, 'pxPerHour', T.pxPerHour);
+  T.minPxPerHour = num(t.minPxPerHour, 'minPxPerHour', T.minPxPerHour);
+  T.hours = oneOf(t.hours, ['auto', 'custom'], T.hours);
+  T.startHour = num(t.startHour, 'startHour', T.startHour);
+  T.endHour = num(t.endHour, 'endHour', T.endHour);
+  if (T.endHour <= T.startHour) { T.startHour = SETTINGS_DEFAULT.timetable.startHour; T.endHour = SETTINGS_DEFAULT.timetable.endHour; }
+  T.timeFormat = oneOf(t.timeFormat, ['auto', '12h', '24h'], T.timeFormat);
+  for (const k of ['showAxis', 'gridLines', 'nowLine', 'gapLabels']) T[k] = bool(t[k], T[k]);
+  T.minGapMin = num(t.minGapMin, 'minGapMin', T.minGapMin);
+  for (const k of Object.keys(T.fields)) T.fields[k] = bool(t.fields?.[k], T.fields[k]);
+  T.cancelled = oneOf(t.cancelled, ['grey', 'hide', 'normal'], T.cancelled);
+  T.tint = num(t.tint, 'tint', T.tint);
+
+  out.nav.hidden = Array.isArray(raw.nav?.hidden)
+    ? raw.nav.hidden.filter(x => typeof x === 'string' && x !== 'home' && x !== 'settings') : [];
+  out.nav.collapsed = !!raw.nav?.collapsed;
+  return out;
+}
+
+function replaceSettings(next) {
+  const s = sanitiseSettings(next);
+  settings.appearance = s.appearance;
+  settings.timetable = s.timetable;
+  settings.nav = s.nav;
+}
+
+async function loadSettings() {
+  replaceSettings((await browser.storage.local.get('settings')).settings);
+}
+
+// Our own writes come back through storage.onChanged; the rev lets us ignore them (they may be stale by then).
+const myRevs = new Set();
+let settingsTimer = 0;
+let settingsDirty = false;
+function saveSettings({ now = false } = {}) {
+  clearTimeout(settingsTimer);
+  settingsDirty = true;
+  const write = () => {
+    settingsDirty = false;
+    const rev = Math.random().toString(36).slice(2);
+    myRevs.add(rev);
+    Promise.resolve(browser.storage.local.set({
+      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, rev },
+    })).catch(() => {});
+  };
+  if (now) write(); else settingsTimer = setTimeout(write, 300);
+}
+// leaving the page or switching tab: write anything still waiting for its delay
+addEventListener('visibilitychange', () => { if (document.hidden && settingsDirty) saveSettings({ now: true }); });
+addEventListener('pagehide', () => { if (settingsDirty) saveSettings({ now: true }); });
+const isOwnSettingsWrite = v => !!v && myRevs.has(v.rev);
+
+const DENSITY = { compact: 0.7, normal: 1, relaxed: 1.3 };
+
+// Theme, font size, UI scale, accent, corner radius and density are CSS variables / attributes on the host element.
+function applySettingsToHost(host) {
+  if (!host) return;
+  const a = settings.appearance;
+  host.dataset.theme = a.theme;
+  host.style.setProperty('--fs', String(a.fontSize));
+  host.style.setProperty('--z', String(a.scale / 100));
+  host.style.setProperty('--radius', a.radius + 'px');
+  host.style.setProperty('--pad', String(DENSITY[a.density] ?? 1));
+  host.style.setProperty('--bg-blur', a.bgBlur + 'px');
+  host.style.setProperty('--bg-dim', String(a.bgDim));
+
+  const L = a.liquid, lg = L.on, F = a.fx;
+  const on = (name, v) => host.toggleAttribute(name, !!v);
+  const vars = {};                                    // set, or removed when null
+
+  // Liquid glass: blur, overlay colour and strength go in as variables; the glass CSS (and refract.js) read them.
+  on('data-liquid', lg);
+  on('data-refract', lg && L.refraction > 0 && !refractState.failed);
+  on('data-glass-lessons', lg && L.lessons);
+  on('data-glass-rows', lg && L.rows);
+  on('data-glass-inner', lg && L.inner);
+  on('data-glass-controls', lg && L.controls);
+  // Colours: a palette (from the image, a colour, or by hand) replaces the built-in colours and the accent
+  const pal = palResolve(a.palette);
+  palHost = host;
+  Object.assign(vars, palVars(pal, palIsDark(a)));
+  if (!pal) vars['--accent'] = a.accent;
+  if (a.palette.mode === 'image' && !pal) palEnsureSeeds(() => { if (palHost) applySettingsToHost(palHost); settings.onPalette?.(); });
+  vars['--lg-blur'] = L.blur + 'px';
+  vars['--lg-a'] = String(L.overlayOpacity / 100);
+  const hex = HEX.test(L.overlayColor) ? L.overlayColor : null;
+  vars['--lg-tint'] = hex ? [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ') : null;
+
+  // Motion and effects (work with or without glass)
+  host.dataset.enter = F.pageEnter;
+  host.dataset.hover = F.cardHover;
+  host.dataset.btn = F.buttons;
+  host.dataset.winanim = F.windowAnim;
+  on('data-ripple', F.ripple); on('data-navpill', F.navPill); on('data-smooth', F.smooth);
+  on('data-orbs', F.orbs); on('data-glow', F.glow); on('data-parallax', F.parallax);
+  host.dataset.layout = a.layout;
+  host.dataset.flair = a.flair;
+  on('data-softedges', a.softEdges);
+  host.dataset.news = a.newsLayout;
+  host.dataset.listcols = a.listColumns;
+  // Card borders: width, style and colour (colour mixed with transparent for the strength). --bc-glass is only set for a
+  // custom colour, so plain glass keeps its own light rim.
+  const B = a.border, bHex = HEX.test(B.color) ? B.color : null;
+  const bBase = B.color === 'accent' ? 'var(--accent)' : bHex ?? 'var(--line)';
+  vars['--bw'] = B.width + 'px';
+  vars['--bs'] = B.style;
+  vars['--bc'] = B.strength >= 100 ? bBase : `color-mix(in srgb, ${bBase} ${B.strength}%, transparent)`;
+  vars['--bc-glass'] = B.color === 'auto' && B.strength >= 100 ? null : vars['--bc'];
+  vars['--tk'] = String(100 / F.speed);                       // duration multiplier
+  vars['--ease'] = EASE[F.feel];
+  vars['--stagger'] = F.stagger + 'ms';
+  vars['--orb-speed'] = String(100 / F.orbSpeed);
+  vars['--orb-op'] = String(F.orbOpacity / 100);
+  vars['--glow-size'] = F.glowSize + 'px';
+  vars['--glow-a'] = String(F.glowIntensity);
+  vars['--glow-c'] = F.glowColor === 'accent' ? 'var(--accent)' : HEX.test(F.glowColor) ? F.glowColor : '#ffffff';
+  if (!F.parallax) vars['--parallax'] = null;
+  vars['--page-margin'] = a.pageMargin + 'px';
+  vars['--page-gap'] = a.pageGap + 'px';
+  for (const [k, v] of Object.entries(vars)) { if (v == null) host.style.removeProperty(k); else host.style.setProperty(k, v); }
+  applyUserCss(host);
+}
+
+// ---- palette helpers ----
+let palHost = null;                                          // the host the palette was last applied to
+const palIsDark = a => a.theme === 'dark' || (a.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {   // "match system" + a palette: swap halves
+  if (palHost && settings.appearance.theme === 'auto' && settings.appearance.palette.mode !== 'off') applySettingsToHost(palHost);
+});
+const cleanUserCss = css => String(css ?? '').replace(/@import[^;{]*;?/gi, '').replace(/expression\s*\(/gi, '(').replace(/javascript:/gi, '').slice(0, 20000);
+function applyUserCss(host) {
+  const root = host?.shadowRoot;
+  if (!root) return;
+  let st = root.getElementById('cct-user-css');
+  const css = cleanUserCss(settings.appearance.customCss);
+  if (!css) { st?.remove(); return; }
+  if (!st) { st = document.createElement('style'); st.id = 'cct-user-css'; root.append(st); }
+  if (st.textContent !== css) st.textContent = css;
+}
+
+// Easing curves for the "feel" setting. The two springs are sampled into a CSS linear() easing, so they really overshoot.
+function springEasing(zeta, cycles, steps = 40) {
+  const w = 2 * Math.PI * cycles, wd = w * Math.sqrt(1 - zeta * zeta);
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const v = i === steps ? 1 : 1 - Math.exp(-zeta * w * t) * (Math.cos(wd * t) + (zeta * w / wd) * Math.sin(wd * t));
+    pts.push(+v.toFixed(4));
+  }
+  return `linear(${pts.join(', ')})`;
+}
+const EASE = {
+  ios: 'cubic-bezier(.32, .72, 0, 1)',
+  spring: springEasing(0.62, 1.1),
+  smooth: 'cubic-bezier(.4, 0, .2, 1)',
+  bouncy: springEasing(0.38, 1.5),
+  snappy: 'cubic-bezier(.2, .9, .3, 1)',
+  linear: 'linear',
+};
+const uiScale = () => settings.appearance.scale / 100;
+const refractState = { failed: false, active: false, error: '', status: '' };   // set by refract.js when WebGL isn't usable
+
+function resetSettings() {
+  replaceSettings(null);
+  saveSettings({ now: true });
+}
+
+// ---- background image (kept under its own storage key so slider tweaks don't rewrite it) ----
+const bgState = { image: '' };
+const BG_OK = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+async function loadBgImage() {
+  const { bgImage } = await browser.storage.local.get('bgImage');
+  bgState.image = typeof bgImage === 'string' && BG_OK.test(bgImage) ? bgImage : '';
+}
+async function setBgImage(dataUrl) {
+  if (!BG_OK.test(dataUrl)) throw new Error('not a supported image');
+  bgState.image = dataUrl;
+  await browser.storage.local.set({ bgImage: dataUrl });
+}
+async function clearBgImage() {
+  bgState.image = '';
+  await browser.storage.local.set({ bgImage: '' });
+}
+function applyBackground(root) {
+  const layer = root?.querySelector?.('.bg');
+  if (!layer) return;
+  const img = layer.querySelector('.bg-img');
+  if (img) img.style.backgroundImage = bgState.image ? `url("${bgState.image}")` : '';
+  layer.classList.toggle('has-image', !!bgState.image);
+  root.host?.toggleAttribute('data-bgimg', !!bgState.image);
+}
+
+// Pick a file -> downscale to at most 1920px and re-encode as JPEG (stays well inside the storage quota).
+async function imageFileToDataUrl(file, maxSide = 1920, maxChars = 1_800_000) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => no(new Error("couldn't read that image"));
+      i.src = url;
+    });
+    const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas is unavailable');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    for (let q = 0.85; q >= 0.4; q -= 0.15) {
+      const out = canvas.toDataURL('image/jpeg', q);
+      if (out.length <= maxChars) return out;
+    }
+    throw new Error('that image is too large even after shrinking');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
