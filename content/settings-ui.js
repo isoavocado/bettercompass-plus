@@ -548,8 +548,8 @@ function renderSettings(container, ctx) {
 
   // ---- tab rail ----
   const TABS = [
-    ['appearance', '🎨', 'Appearance'], ['colours', '🌈', 'Colours'], ['layout', '🧭', 'Layout and pages'], ['motion', '✨', 'Motion'], ['glass', '🪟', 'Liquid glass'],
-    ['timetable', '🗓️', 'Timetable'], ['subjects', '🏷️', 'Subjects'], ['advanced', '🛠️', 'Advanced'],
+    ['appearance', 'palette', 'Appearance'], ['colours', 'rainbow', 'Colours'], ['layout', 'compass', 'Layout and pages'], ['motion', 'sparkle', 'Motion'], ['glass', 'window', 'Liquid glass'],
+    ['timetable', 'calendar', 'Timetable'], ['subjects', 'tag', 'Subjects'], ['advanced', 'tools', 'Advanced'],
   ];
   const tabBtns = new Map();
   const showTab = id => {
@@ -562,7 +562,7 @@ function renderSettings(container, ctx) {
   for (const [id, icon, label] of TABS) {
     const b = el('button', 'set-tab');
     b.type = 'button';
-    b.append(el('span', 'ic', icon), el('span', '', label));
+    b.append(iconNode(icon), el('span', '', label));
     b.onclick = () => showTab(id);
     tabBtns.set(id, b);
     rail.append(b);

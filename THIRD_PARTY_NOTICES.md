@@ -1,5 +1,38 @@
 # Third-party notices
 
+## Phosphor Icons
+
+The SVG icon set used when an icon style other than "Emoji" is chosen (Settings > Appearance > Icon style)
+is **Phosphor Icons** v2 by Helena Zhang and Tobias Fried: the inner SVG markup of
+`assets/regular/*.svg` and `raw/{bold,fill,duotone}/*.svg` from the `phosphor-icons/core` repository, bundled as
+`content/icons-data.js` and rendered with `fill="currentColor"` so icons follow the theme text colour.
+
+Source: https://github.com/phosphor-icons/core — https://phosphoricons.com
+
+```
+MIT License
+
+Copyright (c) 2022 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Liquid Glass Framework
 
 The optional "Liquid glass" appearance (Settings > Liquid glass) adapts design tokens and motion ideas from

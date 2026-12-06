@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Compass Timetable",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "description": "Replaces the Compass UI with a custom, modern layout built from Compass's own API.",
   "permissions": [
     "storage",

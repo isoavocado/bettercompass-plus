@@ -12,8 +12,9 @@ const ICON_STYLES = [
 
 const ICON_EMOJI = {
   home: '🏠', calendar: '🗓️', news: '📰', tasks: '✅', events: '🎟️', staff: '👥',
-  classes: '🏫', rooms: '📍', attendance: '🙋', reports: '📄', bell: '🔔', sparkle: '✨',
+  classes: '📚', rooms: '📍', attendance: '📊', reports: '📄', bell: '🔔', sparkle: '✨',
   settings: '⚙️', clock: '🕒', weather: '⛅', done: '✔️', notes: '📝', link: '🔗',
+  whatsnew: '🆕', compass: '🧭', rainbow: '🌈', tools: '🛠️',
   holiday: '🏖️', term: '⏳', code: '💻', hello: '👋', timer: '⏱️', download: '⬇️',
   upload: '⬆️', close: '✕', down: '▾', right: '›', left: '‹', search: '🔍', eye: '👁️',
   eyeoff: '🙈', trash: '🗑️', plus: '+', grip: '⠿', palette: '🎨', window: '🪟',

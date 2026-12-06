@@ -65,6 +65,9 @@
   padding: 9px 12px; border-radius: 10px; font: inherit; cursor: pointer;
 }
 .nav-item .ico, .brand .ico { width: 1.5em; text-align: center; flex: none; }
+/* iconNode() spans: centre the SVG (or emoji) inside the .ico box, at text size */
+.ico.icn { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.ico.icn > svg { width: 1.15em; height: 1.15em; display: block; flex: none; }
 .nav-toggle { margin-top: auto; color: var(--muted); }
 .shell.nav-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
 .shell.nav-collapsed .lbl { display: none; }
@@ -1032,10 +1035,11 @@
   color: var(--text); font: inherit; text-align: left; cursor: pointer; white-space: nowrap;
   transition: background calc(.2s * var(--tk, 1)) var(--ease, ease), color calc(.2s * var(--tk, 1)) var(--ease, ease); }
 .set-tab:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
-.set-tab .ic { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px;
+.set-tab :is(.ic, .ico) { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px;
   background: color-mix(in srgb, var(--text) 7%, transparent); font-size: calc(13px * var(--fs, 14) / 14); flex: none; }
+.set-tab :is(.ic, .ico) > svg { width: 18px; height: 18px; }
 .set-tab[aria-current="page"] { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
-.set-tab[aria-current="page"] .ic { background: var(--accent); }
+.set-tab[aria-current="page"] :is(.ic, .ico) { background: var(--accent); }
 .set-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @container main (max-width: 760px) {
   .settings-shell { grid-template-columns: minmax(0, 1fr); }
@@ -1259,12 +1263,23 @@
 .top.scrolled h1 { font-size: calc(15px * var(--fs, 14) / 14); }
 .top.scrolled .sub { opacity: 0; transform: translateY(-4px); height: 0; overflow: hidden; }
 
-/* B10: "More" — hidden pages expand out of the sidebar */
+/* B10 (v0.37.1): "More" opens a floating vertical "studio bar" anchored to the More button — its position is set
+   by anchorMoreMenu() in main.js (right of the sidebar, under the top pill, or dropped from the top in dock mode).
+   It expands downwards, revealing the hidden pages top to bottom. It lives in .shell, not .nav, so the nav's
+   horizontal scroll can never clip it. */
 .nav-more-btn { color: var(--muted); }
 .nav-more-btn.active { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
-.nav-more { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 8px 12px; border-left: 2px solid var(--line); margin-left: 12px; }
-.shell.nav-collapsed .nav-more { display: none; }
-.nav-more .nav-item { padding: 7px 10px; font-size: .92em; }
+.nav-more {
+  position: absolute; z-index: 60; display: flex; flex-direction: column; gap: 4px;
+  min-width: 220px; max-width: min(320px, 80vw); max-height: min(62vh, 460px); overflow: auto;
+  padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.nav-more[hidden] { display: none; }
+.nav-more:not([hidden]) { animation: navmore-in calc(.2s * var(--tk, 1)) var(--ease, ease); transform-origin: top center; }
+@keyframes navmore-in { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+.nav-more .nav-item { padding: 8px 12px; border-radius: 12px; font-size: .95em; }
+:host([data-liquid]) .nav-more { background: var(--surf); backdrop-filter: blur(var(--lg-blur)) saturate(130%); border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow); }
 
 /* B11: per-widget style — font size, density, hidden header, background, variant */
 .widget { --w-fs: ; }
@@ -1284,16 +1299,21 @@
 .wstyle-form .range-wrap { display: flex; align-items: center; gap: 8px; }
 .wstyle-form .range-wrap input { flex: 1; }
 
-/* B12: Dock layout — the sidebar becomes a bar along the bottom (BetterSEQTA+ style) */
+/* B12: Dock layout — the sidebar becomes a bar along the bottom (BetterSEQTA+ style).
+   v0.37.1: with a single grid column, auto-placement would put the nav (first child) in row 1 — so the rows
+   are assigned explicitly: content on top, nav bar along the bottom. */
 :host([data-layout="dock"]) .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+:host([data-layout="dock"]) .content { grid-row: 1; }
 :host([data-layout="dock"]) .nav {
+  grid-row: 2; flex: none; width: 100%; margin: 0; border-radius: 0;
   flex-direction: row; align-items: center; gap: 4px; padding: 8px 12px;
-  border-right: 0; border-top: 1px solid var(--line); overflow-x: auto;
+  border-right: 0; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none;
 }
-:host([data-layout="dock"]) .brand { padding: 4px 10px 4px 4px; }
-:host([data-layout="dock"]) .nav-item { border-radius: 999px; padding: 8px 14px; white-space: nowrap; }
-:host([data-layout="dock"]) .nav-toggle { margin-top: 0; margin-left: auto; }
-:host([data-layout="dock"]) .nav-more { flex-direction: row; flex-wrap: wrap; border-left: 0; margin-left: 0; padding: 0 0 0 8px; align-items: center; }
+:host([data-layout="dock"]) .nav::-webkit-scrollbar { display: none; }
+:host([data-layout="dock"]) .brand { padding: 4px 10px 4px 4px; flex: none; }
+:host([data-layout="dock"]) .nav-item { border-radius: 999px; padding: 8px 14px; white-space: nowrap; flex: none; }
+:host([data-layout="dock"]) .nav-pill { border-radius: 999px; }
+:host([data-layout="dock"]) .nav-toggle { display: none; }    /* collapsing a bottom bar makes no sense */
 :host([data-layout="dock"]) .shell.nav-collapsed { grid-template-columns: minmax(0, 1fr); }
 :host([data-layout="dock"]) .shell.nav-collapsed .lbl { display: inline; }
 :host([data-layout="dock"]) .top { padding-right: 24px; }
