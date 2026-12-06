@@ -31,6 +31,10 @@ function normaliseEvents(list) {
       cost: evNum(e.cost), paid: evNum(e.amountPaid), payDue: e.consentPaymentDue ? new Date(e.consentPaymentDue) : null,
       requiresConsent: !!e.requiresConsent, canConsent: e.canProvideEventConsent !== false, consentAt: e.consentDt ? new Date(e.consentDt) : null,
       requiresPayment: !!e.requiresPayment, going: e.confirmedAttendeesCount ?? null, optIn: !!e.isOptIn,
+      // Medical notes held for the event. Kept off screen until the two-click gate in the event window is passed. Emergency contacts are never read.
+      medical: (Array.isArray(e.studentMedicalInfo) ? e.studentMedicalInfo : []).map(m => ({ title: String(m?.title ?? ''), description: String(m?.description ?? '') })).filter(m => m.title || m.description),
+      medDetails: Object.entries(e.medicalDetails && typeof e.medicalDetails === 'object' ? e.medicalDetails : {})
+        .filter(([, v]) => typeof v === 'string' && v.trim() && !/^no$/i.test(v.trim())).map(([k, v]) => [k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()), v]),
     });
   }
   return out.sort((a, b) => a.start - b.start);
@@ -77,6 +81,52 @@ function buildEventRow(e) {
 }
 
 // the window: what, when and where, and what to do about it
+// Medical information is hidden until you ask twice: the first click starts a short wait, the second (within a few seconds of
+// the button coming back) shows it, and it hides itself again after half a minute.
+function buildMedicalGate(e, { wait = 3, window: armedFor = 6, autohide = 30 } = {}) {
+  const box = el('div', 'gate');
+  const note = el('p', 'status', 'Hidden so nobody sees it over your shoulder. It takes two clicks, a few seconds apart.');
+  const btn = el('button', 'btn', 'Show medical information');
+  const out = el('div', 'gate-body');
+  out.hidden = true;
+  box.append(note, btn, out);
+  let stage = 0, timer = 0;
+  const stop = () => { clearInterval(timer); clearTimeout(timer); };
+  const reset = () => {
+    stop(); stage = 0; out.replaceChildren(); out.hidden = true;
+    btn.disabled = false; btn.textContent = 'Show medical information'; btn.classList.remove('primary');
+    note.textContent = 'Hidden so nobody sees it over your shoulder. It takes two clicks, a few seconds apart.';
+  };
+  const reveal = () => {
+    stage = 3; stop();
+    for (const m of e.medical) { const r = el('div', 'task-result'); r.append(el('span', 'muted', m.title || 'Note'), el('strong', '', m.description)); out.append(r); }
+    for (const [k, v] of e.medDetails) { const r = el('div', 'task-result'); r.append(el('span', 'muted', k), el('strong', '', v)); out.append(r); }
+    if (!out.childNodes.length) out.append(el('p', 'status', 'Nothing is recorded.'));
+    out.hidden = false;
+    btn.textContent = 'Hide now'; btn.classList.remove('primary');
+    let left = autohide;
+    note.textContent = `Hiding again in ${left} s.`;
+    timer = setInterval(() => { if (!box.isConnected) { stop(); return; } note.textContent = `Hiding again in ${--left} s.`; if (left <= 0) reset(); }, 1000);
+  };
+  btn.onclick = () => {
+    if (stage === 0) {
+      stage = 1; btn.disabled = true;
+      let left = wait;
+      btn.textContent = `Wait ${left}…`;
+      note.textContent = 'Checking you meant it.';
+      timer = setInterval(() => {
+        if (!box.isConnected) { stop(); return; }
+        if (--left > 0) { btn.textContent = `Wait ${left}…`; return; }
+        stop(); stage = 2; btn.disabled = false; btn.textContent = 'Click again to show'; btn.classList.add('primary');
+        note.textContent = `Ready. This choice expires in ${armedFor} s.`;
+        timer = setTimeout(reset, armedFor * 1000);
+      }, 1000);
+    } else if (stage === 2) reveal();
+    else if (stage === 3) reset();
+  };
+  return box;
+}
+
 function openEventWindow(e, fromEl) {
   const w = makeWindow(fromEl.getRootNode(), { name: 'event', width: 640 });
   w.setTitle(e.name, isNaN(e.start) ? '' : evDate(e.start));
@@ -115,6 +165,8 @@ function openEventWindow(e, fromEl) {
     if (e.going != null) add('Students going', String(e.going));
     body.append(lwCard('✅', 'Consent and payment', lines));
   }
+
+  if (!e.club && (e.medical.length || e.medDetails.length)) body.append(lwCard('🩺', 'Medical information', buildMedicalGate(e)));
 
   if (e.club && e.raw) {                                     // clubs: list whatever else came back (plain values only)
     const lines = el('div', 'ev-status');
