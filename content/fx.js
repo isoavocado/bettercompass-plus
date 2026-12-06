@@ -192,7 +192,11 @@ function initFx(root, scroller) {
       const px = (x - r.left) / r.width - 0.5, py = (y - r.top) / r.height - 0.5;
       tilt.classList.remove('untilt');
       // no scale(): fractional scaling is what made text soft; the perspective grows with the card so big cards stay calm
-      tilt.style.transform = `perspective(${Math.round(Math.max(900, size * 1.6))}px) rotateX(${(-py * 2 * amount).toFixed(2)}deg) rotateY(${(px * 2 * amount).toFixed(2)}deg)`;
+      // When the WebGL glass layer is live it draws at the flat rect, so 3D rotation would separate the glass from the card.
+      // Keep perspective for slight depth but skip rotation while refraction is on.
+      const refracting = root.host.hasAttribute('data-refract-live');
+      const rot = refracting ? '' : ` rotateX(${(-py * 2 * amount).toFixed(2)}deg) rotateY(${(px * 2 * amount).toFixed(2)}deg)`;
+      tilt.style.transform = `perspective(${Math.round(Math.max(900, size * 1.6))}px)${rot}`;
     });
   };
   const onOut = e => { if (!e.relatedTarget) { clearGlow(); dropTilt(); } };

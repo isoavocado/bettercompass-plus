@@ -147,6 +147,44 @@
       const sub = el('span', 'sub');
       const top = el('header', 'top');
       top.append(title, sub);
+
+      // Notifications bell button (top-right corner) with dropdown
+      const bellBtn = el('button', 'btn small bell-btn');
+      bellBtn.type = 'button';
+      bellBtn.title = 'Notifications';
+      bellBtn.append(iconNode('bell'));
+      const badge = el('span', 'bell-badge');
+      badge.hidden = true;
+      bellBtn.append(badge);
+      top.append(bellBtn);
+
+      let notifyDropdown = null;
+      bellBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (notifyDropdown) { notifyDropdown.remove(); notifyDropdown = null; return; }
+        notifyDropdown = el('div', 'notify-dropdown');
+        notifyDropdown.append(el('div', 'notify-header', ''), el('h4', '', 'Notifications'));
+        const list = el('div', 'notify-list');
+        notifyDropdown.append(list);
+        (async () => {
+          try {
+            const saved = await browser.storage.local.get('notifications');
+            const items = saved.notifications?.items?.slice(0, 10) || [];
+            list.replaceChildren(...(items.length
+              ? items.map(i => el('div', 'notify-item', el('div', 'notify-title', i.title), el('div', 'notify-meta', i.body || '')))
+              : [el('div', 'notify-empty', 'No notifications.')]));
+          } catch { list.replaceChildren(el('div', 'notify-empty', 'No notifications.')); }
+        })();
+        const closeOnOutside = (ev) => {
+          if (!notifyDropdown.contains(ev.target) && ev.target !== bellBtn) {
+            notifyDropdown.remove(); notifyDropdown = null;
+            document.removeEventListener('click', closeOnOutside);
+          }
+        };
+        setTimeout(() => document.addEventListener('click', closeOnOutside), 10);
+        top.append(notifyDropdown);
+      };
+
       const main = el('main', 'main');
       const content = el('div', 'content');
       content.append(top, main);
