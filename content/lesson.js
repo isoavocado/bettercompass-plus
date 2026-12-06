@@ -21,6 +21,8 @@ function normaliseLessonRaw(raw) {
   if (!d || typeof d !== 'object') return null;
   const mgr = (d.managers ?? [])[0] ?? {};
   const loc = d.LocationDetails ?? {};
+  const covered = d.managers?.length ? d.managers[0] : {};
+  const isCovered = covered.CoveringName || d.CoveringName;
   return {
     instanceId: d.id,
     code: d.ActivityImportIdentifier || d.ActivityDisplayName || '',
@@ -32,15 +34,11 @@ function normaliseLessonRaw(raw) {
     cancelled: d.RunningStatus === false,
     state: d.RunningStatus === false ? 'Cancelled' : d.CurrentInstance ? 'Now' : d.PastInstance ? 'Past' : (d.FutureInstance || d.UpcomingInstance) ? 'Upcoming' : '',
     teacher: {
-      const covered = d.managers?.length ? d.managers[0] : {};
-      const isCovered = covered.CoveringName || d.CoveringName;
-      return {
-        id: isCovered ? (covered.CoveringUserId ?? covered.ManagerUserId ?? d.mi ?? d.ActivityManagerId ?? null) : (covered.ManagerUserId ?? d.mi ?? d.ActivityManagerId ?? null),
-        code: isCovered ? (covered.CoveringImportIdentifier ?? covered.ManagerImportIdentifier || d.m || '') : (covered.ManagerImportIdentifier || d.m || ''),
-        name: isCovered ? (covered.CoveringName || d.CoveringName || '') : (d.ManagerTextReadable || covered.ManagerName || ''),
-        photo: isCovered ? (covered.CoveringPhotoPath || covered.ManagerPhotoPath || d.ManagerPhotoPath || '') : (covered.ManagerPhotoPath || d.ManagerPhotoPath || ''),
-        covering: isCovered ? (covered.CoveringName || d.CoveringName || '') : '',
-      };
+      id: isCovered ? ((covered.CoveringUserId ?? covered.ManagerUserId) ?? d.mi ?? d.ActivityManagerId ?? null) : ((covered.ManagerUserId ?? d.mi) ?? d.ActivityManagerId ?? null),
+      code: isCovered ? ((covered.CoveringImportIdentifier ?? covered.ManagerImportIdentifier) || d.m || '') : ((covered.ManagerImportIdentifier || d.m) || ''),
+      name: isCovered ? (covered.CoveringName || d.CoveringName || '') : (d.ManagerTextReadable || covered.ManagerName || ''),
+      photo: isCovered ? ((covered.CoveringPhotoPath ?? covered.ManagerPhotoPath) || d.ManagerPhotoPath || '') : (covered.ManagerPhotoPath || d.ManagerPhotoPath || ''),
+      covering: isCovered ? (covered.CoveringName || d.CoveringName || '') : '',
     },
     room: {
       name: loc.longName || d.l || '',

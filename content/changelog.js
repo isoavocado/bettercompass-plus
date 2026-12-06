@@ -8,19 +8,19 @@
 const CHANGELOG = [
   { v: '0.36.0', groups: [
     { h: 'Fixed', items: [
-      \"**Page-title icons** now show a real icon instead of reading the icon name as text.\",
-      \"**Covering teacher** now shows the covering teacher's photo and code instead of the original teacher's.\",
-      \"**Classes** now show student attendee counts pulled from each lesson's detail.\",
-      \"**Tasks page** margins reduced and glass layers no longer separate on task and grade cards.\",
-      \"**3D tilt** works again even when refraction is on (glass layer follows the card).\",
-      \"**Dropdowns** get custom styling with animation instead of plain browser selects.\",
+      "**Page-title icons** now show a real icon instead of reading the icon name as text.",
+      "**Covering teacher** now shows the covering teacher's photo and code instead of the original teacher's.",
+      "**Classes** now show student attendee counts pulled from each lesson's detail.",
+      "**Tasks page** margins reduced and glass layers no longer separate on task and grade cards.",
+      "**3D tilt** works again even when refraction is on (glass layer follows the card).",
+      "**Dropdowns** get custom styling with animation instead of plain browser selects.",
     ] },
     { h: 'Added', items: [
-      \"**Adjustable page margins and gap** (Settings > Pages) so you can control whitespace around content.\",
-      \"**Notifications bell** in the top corner opens a dropdown of recent notifications; toasts still appear.\",
-      \"**Timetable page renamed to Calendar** in the sidebar.\",
-      \"**Staff list** can now be sorted by last or first name, and grouped alphabetically by name headings.\",
-      \"**Highlight days with a chosen subject** (Settings > Appearance > Highlight subject) on the Calendar, month and term views.\",
+      "**Adjustable page margins and gap** (Settings > Pages) so you can control whitespace around content.",
+      "**Notifications bell** in the top corner opens a dropdown of recent notifications; toasts still appear.",
+      "**Timetable page renamed to Calendar** in the sidebar.",
+      "**Staff list** can now be sorted by last or first name, and grouped alphabetically by name headings.",
+      "**Highlight days with a chosen subject** (Settings > Appearance > Highlight subject) on the Calendar, month and term views.",
     ] },
   ] },
   { v: '0.35.0', groups: [
