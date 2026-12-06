@@ -46,6 +46,8 @@
         "content/changelog.js",
         "content/timetable-page.js",
         "content/events.js",
+        "content/reports.js",
+        "content/notify.js",
         "content/home.js",
         "content/palette-ui.js",
         "content/backup.js",

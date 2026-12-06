@@ -11,6 +11,8 @@ const SETTINGS_DEFAULT = {
     pageMargin: 16,            // px, page margins on left/right
     pageGap: 16,               // px, gap between page sections
     newsLayout: 'list',        // list | grid
+    iconStyle: 'regular',      // regular | bold | fill | duotone | emoji  (see icons.js)
+    font: { family: 'system', custom: '' },   // system | rounded | humanist | serif | friendly | mono | custom (names you type) | file (one you uploaded)
     listColumns: 'auto',       // auto | 1 | 2 | 3  (tasks, staff, locations)
     rawMarkup: false,          // show the raw HTML of news posts, task descriptions and lesson plans instead of formatting it
     highlightSubject: '',      // subject to highlight on timetable pages (name match)
@@ -110,6 +112,7 @@ const PALETTE_SCHEMA = {
 const BORDER_SCHEMA = {
   width: ['num', 0, 6], style: ['enum', ['solid', 'dashed', 'dotted', 'double']], color: ['color'], strength: ['num', 0, 100],
 };
+const FONT_SCHEMA = { family: ['enum', ['system', 'rounded', 'humanist', 'serif', 'friendly', 'mono', 'custom', 'file']], custom: ['str', 80] };
 const FX_SCHEMA = {
   speed: ['num', 25, 250], feel: ['enum', ['ios', 'spring', 'smooth', 'bouncy', 'snappy', 'linear']], stagger: ['num', 0, 200],
   pageEnter: ['enum', ['none', 'fade', 'rise', 'scale', 'blur', 'slide']],
@@ -159,8 +162,10 @@ function sanitiseSettings(raw) {
   A.flair = oneOf(a.flair, ['off', 'subtle', 'bold'], A.flair);
   A.softEdges = bool(a.softEdges, A.softEdges);
   A.newsLayout = oneOf(a.newsLayout, ['list', 'grid'], A.newsLayout);
+  A.iconStyle = oneOf(String(a.iconStyle), (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : [['regular','Line'],['bold','Bold'],['fill','Solid'],['duotone','Two-tone'],['emoji','Emoji']]).map(x => x[0]), A.iconStyle);
   A.listColumns = oneOf(String(a.listColumns), ['auto', '1', '2', '3'], A.listColumns);
   A.rawMarkup = bool(a.rawMarkup, A.rawMarkup);
+  sanitiseObj(a.font, A.font, FONT_SCHEMA);
   sanitiseObj(a.border, A.border, BORDER_SCHEMA);
   sanitiseObj(a.palette, A.palette, PALETTE_SCHEMA);
   A.customCss = typeof a.customCss === 'string' ? a.customCss.slice(0, 20000) : '';
@@ -216,6 +221,7 @@ function replaceSettings(next) {
 
 async function loadSettings() {
   replaceSettings((await browser.storage.local.get('settings')).settings);
+  loadFontFile();
 }
 
 // Our own writes come back through storage.onChanged; the rev lets us ignore them (they may be stale by then).
@@ -296,6 +302,7 @@ function applySettingsToHost(host) {
   vars['--bs'] = B.style;
   vars['--bc'] = B.strength >= 100 ? bBase : `color-mix(in srgb, ${bBase} ${B.strength}%, transparent)`;
   vars['--bc-glass'] = B.color === 'auto' && B.strength >= 100 ? null : vars['--bc'];
+  vars['--font'] = fontFamilyFor(a.font);
   vars['--tk'] = String(100 / F.speed);                       // duration multiplier
   vars['--ease'] = EASE[F.feel];
   vars['--stagger'] = F.stagger + 'ms';
@@ -347,6 +354,37 @@ const EASE = {
   snappy: 'cubic-bezier(.2, .9, .3, 1)',
   linear: 'linear',
 };
+// ---- font ----
+const FONT_PRESETS = {
+  system: ['System', 'system-ui, sans-serif'],
+  rounded: ['Rounded', 'ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif'],
+  humanist: ['Humanist', '"Segoe UI", "Helvetica Neue", Calibri, "Gill Sans", Optima, system-ui, sans-serif'],
+  serif: ['Serif', 'Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif'],
+  friendly: ['Comic Sans MS', '"Comic Sans MS", "Chalkboard SE", "Trebuchet MS", Verdana, sans-serif'],
+  mono: ['Monospace', 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'],
+};
+const FONT_FILE_FAMILY = 'CCT Custom';
+// "Inter, Fira Sans" -> '"Inter", "Fira Sans", system-ui, sans-serif'  (anything that isn't a plain font name is dropped)
+const fontStack = custom => {
+  const names = String(custom ?? '').split(',').map(n => n.replace(/[^\w\s\-]/g, '').trim()).filter(Boolean).slice(0, 6);
+  return names.length ? `${names.map(n => `"${n}"`).join(', ')}, system-ui, sans-serif` : FONT_PRESETS.system[1];
+};
+function fontFamilyFor(F) {
+  if (F.family === 'custom') return fontStack(F.custom);
+  if (F.family === 'file') return `"${FONT_FILE_FAMILY}", system-ui, sans-serif`;
+  return (FONT_PRESETS[F.family] ?? FONT_PRESETS.system)[1];
+}
+// An uploaded font file is kept in storage.local and registered with the page's font set when the extension starts.
+async function loadFontFile() {
+  try {
+    const { fontFile } = await browser.storage.local.get('fontFile');
+    if (!fontFile?.data) return;
+    const bytes = Uint8Array.from(atob(fontFile.data), c => c.charCodeAt(0));
+    const face = new FontFace(FONT_FILE_FAMILY, bytes.buffer);
+    await face.load();
+    document.fonts.add(face);
+  } catch (err) { console.warn('[Compass Timetable] could not load the font file:', err); }
+}
 const uiScale = () => settings.appearance.scale / 100;
 const refractState = { failed: false, active: false, error: '', status: '' };   // set by refract.js when WebGL isn't usable
 

@@ -26,6 +26,8 @@
     { id: 'news',    icon: '📰', label: 'News feed',      render: renderNews },
     { id: 'tasks',   icon: '✅', label: 'Learning tasks', render: renderTasks },
     { id: 'events',  icon: '🎟️', label: 'Events',         render: renderEvents },
+    { id: 'reports', icon: '📄', label: 'Reports',        render: renderReports },
+    { id: 'notifications', icon: '🔔', label: 'Notifications', render: renderNotifications },
     { id: 'staff',   icon: '👥', label: 'Staff',          render: renderStaff },
     { id: 'rooms',   icon: '📍', label: 'Locations',      render: renderRooms },
     { id: 'classes', icon: '📚', label: 'Classes',        render: renderClasses },

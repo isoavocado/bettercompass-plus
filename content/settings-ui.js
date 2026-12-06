@@ -119,6 +119,58 @@ function renderSettings(container, ctx) {
   // ---- appearance ----
   const ap = section('Appearance');
   select(ap, 'Theme', A(), 'theme', [['auto', 'Match system'], ['light', 'Light'], ['dark', 'Dark']]);
+  // icon style, with a preview of the real icons in each style
+  const iconPrev = el('div', 'icon-prev');
+  const drawIconPrev = () => {
+    iconPrev.replaceChildren(...['home', 'calendar', 'news', 'tasks', 'events', 'staff', 'bell', 'settings', 'palette', 'sound'].map(k => iconNode(k)));
+    refreshIcons(root);                                         // everything else on screen follows
+  };
+  select(ap, 'Icon style', A(), 'iconStyle', (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : [['regular','Line: thin outlines'],['bold','Bold line'],['fill','Solid'],['duotone','Two-tone'],['emoji','Emoji']]).map(([id, name]) => [id, name]), drawIconPrev);
+  ap.append(iconPrev);
+  drawIconPrev();
+  // font: a preset, fonts installed on this computer, or a font file you upload
+  const Fo = A().font;
+  const fontPrev = el('p', 'font-prev', 'The quick brown fox jumps over the lazy dog. 0123456789');
+  const fontCustom = el('input', 'font-custom');
+  fontCustom.type = 'text'; fontCustom.placeholder = 'Font names on this computer, e.g. Inter, Fira Sans'; fontCustom.value = Fo.custom; fontCustom.setAttribute('aria-label', 'Font names');
+  for (const k of ['keydown', 'keyup', 'keypress']) fontCustom.addEventListener(k, e => e.stopPropagation());
+  const fontFileInput = document.createElement('input');
+  fontFileInput.type = 'file'; fontFileInput.accept = '.woff2,.woff,.ttf,.otf'; fontFileInput.hidden = true;
+  const fontNote = el('p', 'status');
+  const fontFileBtn = button('Choose a font file…', () => fontFileInput.click());
+  const fontExtras = el('div', 'set-actions font-extras');
+  fontExtras.append(fontCustom, fontFileBtn, fontFileInput);
+  const syncFont = () => {
+    fontPrev.style.fontFamily = fontFamilyFor(Fo);
+    fontCustom.hidden = Fo.family !== 'custom';
+    fontFileBtn.hidden = Fo.family !== 'file';
+    fontExtras.hidden = fontCustom.hidden && fontFileBtn.hidden;
+    fontNote.textContent = Fo.family === 'custom' ? "Only fonts installed on this computer can be used. If a name isn't found, the system font is used."
+      : Fo.family === 'file' ? 'A .woff2, .woff, .ttf or .otf file up to 2 MB. It is kept in this browser.' : '';
+  };
+  select(ap, 'Font', Fo, 'family', [...Object.entries(FONT_PRESETS).map(([id, [name]]) => [id, name]), ['custom', 'Fonts on my computer…'], ['file', 'A font file I upload…']], syncFont);
+  fontCustom.addEventListener('input', () => { Fo.custom = fontCustom.value.slice(0, 80); fontPrev.style.fontFamily = fontFamilyFor(Fo); apply(); });
+  fontFileInput.onchange = async () => {
+    const f = fontFileInput.files?.[0];
+    fontFileInput.value = '';
+    if (!f) return;
+    try {
+      if (f.size > 2 * 1024 * 1024) throw new Error('that file is over 2 MB');
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const face = new FontFace(FONT_FILE_FAMILY, bytes.buffer.slice(0));
+      await face.load();
+      document.fonts.add(face);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      await browser.storage.local.set({ fontFile: { name: f.name, data: btoa(bin) } });
+      Fo.family = 'file';
+      fontNote.textContent = `Using ${f.name}.`;
+      fontPrev.style.fontFamily = fontFamilyFor(Fo);
+      apply();
+    } catch (err) { fontNote.textContent = `Couldn't use that file: ${err.message}.`; }
+  };
+  ap.append(fontPrev, fontExtras, fontNote);
+  syncFont();
   colour(ap, 'Accent colour', A(), 'accent');
   ap.append(el('p', 'set-desc', 'Used with the built-in colours. When you build a palette in the Colours tab, the accent comes from the palette.'));
   slider(ap, 'Font size', A(), 'fontSize', [11, 22], v => `${v}px`);
