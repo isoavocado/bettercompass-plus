@@ -36,7 +36,9 @@ function initRefraction(root, scroller) {
   let sceneDirty = true, needSync = true, params = null, img = { src: '', bmp: null };
   const els = new Map();                                       // panel -> { radius, w, h, clip }
   const wanted = () => host.hasAttribute('data-refract');
-  const dprNow = () => Math.min(window.devicePixelRatio || 1, 1.5);
+  // The canvas is a blurred backdrop, so 1x device pixels is plenty — on a retina screen this alone is 2.25x
+  // fewer pixels to blur and shade per frame, which is what makes refraction feel laggy at dpr 2.
+  const dprNow = () => Math.min(window.devicePixelRatio || 1, 1);
 
   // Anything going wrong must end with the plain frosted glass, never with transparent panels.
   function fail(reason) {
@@ -163,6 +165,7 @@ function initRefraction(root, scroller) {
     const p = params ??= paramsFor();
     const Wc = Math.max(1, Math.round(innerWidth * p.dpr)), Hc = Math.max(1, Math.round(innerHeight * p.dpr));
     if (canvas.width !== Wc || canvas.height !== Hc) { canvas.width = Wc; canvas.height = Hc; sceneDirty = true; }
+    let moved = sceneDirty;
     if (sceneDirty) {
       const s = makeScene();
       glass.setScene(s.source, s.w, s.h);
@@ -170,8 +173,9 @@ function initRefraction(root, scroller) {
       sceneDirty = false;
     }
     const lim = gl.getParameter?.(gl.MAX_VIEWPORT_DIMS), maxDim = lim && Number.isFinite(lim[0]) && lim[0] > 512 ? lim[0] : 8192;
-    glass.begin();
-    let drawn = 0;
+    // Hover pokes and the orb ticker schedule frames even when nothing on screen moved; measuring the panels
+    // and skipping the whole redraw in that case is what keeps idle/hover glass at zero GPU cost.
+    const jobs = [];
     for (const [el, rec] of els) {
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
@@ -182,30 +186,40 @@ function initRefraction(root, scroller) {
       const c = rec.clip ? rec.clip.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
       const left = Math.max(r.left, c.left, 0), top = Math.max(r.top, c.top, 0), right = Math.min(r.right, c.right, innerWidth), bottom = Math.min(r.bottom, c.bottom, innerHeight);
       if (right <= left || bottom <= top) continue;
-      if (!rec.radius || rec.w !== w || rec.h !== h) { rec.radius = (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) * p.z * p.dpr; rec.w = w; rec.h = h; }
       const x = r.left * p.dpr, y = r.top * p.dpr;                                 // top-left in page pixels
-      // where the page scrolls under the header the glass fades out with the content (see updateEdgeFade in fx.js)
-      const soft = rec.clip && host.hasAttribute('data-softedges');
-      const fT = soft && scroller.classList.contains('fade-top') ? EDGE_FADE * p.z * p.dpr : 0;
-      const fB = soft && scroller.classList.contains('fade-bottom') ? EDGE_FADE * p.z * p.dpr : 0;
-      const fade = [Hc - Math.min(c.bottom, innerHeight) * p.dpr, Hc - Math.max(c.top, 0) * p.dpr, fB, fT];
-      glass.draw({
-        x, y, w, h, scale: 1, radius: rec.radius, bevel: p.bevel, distance: p.distance, clarity: p.clarity, fade,
-        vx: Math.round(x), vy: Math.round(Hc - (y + h)),                           // GL's origin is the bottom-left
-        clip: { x: Math.floor(left * p.dpr), y: Math.floor(Hc - bottom * p.dpr), w: Math.ceil((right - left) * p.dpr), h: Math.ceil((bottom - top) * p.dpr) },
-        refract: p.refract, aberration: p.aberration, edge: p.edge, specular: p.specular, fresnel: p.fresnel, light: p.light, tint: p.tint,
-      });
-      if (!verified) {                                                             // prove once that the shader really draws
-        const px = new Uint8Array(4);
-        gl.readPixels(Math.round(x) + (w >> 1), Math.round(Hc - (y + h)) + (h >> 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        const err = gl.getError?.();
-        if (px[3] < 200) throw new Error(`the glass shader drew nothing (alpha ${px[3]}${err ? ', GL error ' + err : ''})`);
-        verified = true;
-      }
-      drawn++;
+      const key = `${Math.round(x)}|${Math.round(y)}|${w}|${h}`;                    // the card may be 3D-tilted: its box then changes too
+      if (rec.last !== key) { rec.last = key; moved = true; }
+      jobs.push({ el, rec, w, h, x, y, c, left, top, right, bottom });
     }
-    // only now do the panels give up their CSS glass: until the layer has really drawn, the frosted glass stays visible
-    if (verified && !host.hasAttribute('data-refract-live')) host.setAttribute('data-refract-live', '');
+    let drawn = 0;
+    if (moved) {
+      glass.begin();
+      for (const j of jobs) {
+        const { rec, w, h, x, y, c, left, top, right, bottom } = j;
+        if (!rec.radius || rec.w !== w || rec.h !== h) { rec.radius = (parseFloat(getComputedStyle(j.el).borderTopLeftRadius) || 0) * p.z * p.dpr; rec.w = w; rec.h = h; }
+        // where the page scrolls under the header the glass fades out with the content (see updateEdgeFade in fx.js)
+        const soft = rec.clip && host.hasAttribute('data-softedges');
+        const fT = soft && scroller.classList.contains('fade-top') ? EDGE_FADE * p.z * p.dpr : 0;
+        const fB = soft && scroller.classList.contains('fade-bottom') ? EDGE_FADE * p.z * p.dpr : 0;
+        const fade = [Hc - Math.min(c.bottom, innerHeight) * p.dpr, Hc - Math.max(c.top, 0) * p.dpr, fB, fT];
+        glass.draw({
+          x, y, w, h, scale: 1, radius: rec.radius, bevel: p.bevel, distance: p.distance, clarity: p.clarity, fade,
+          vx: Math.round(x), vy: Math.round(Hc - (y + h)),                           // GL's origin is the bottom-left
+          clip: { x: Math.floor(left * p.dpr), y: Math.floor(Hc - bottom * p.dpr), w: Math.ceil((right - left) * p.dpr), h: Math.ceil((bottom - top) * p.dpr) },
+          refract: p.refract, aberration: p.aberration, edge: p.edge, specular: p.specular, fresnel: p.fresnel, light: p.light, tint: p.tint,
+        });
+        if (!verified) {                                                             // prove once that the shader really draws
+          const px = new Uint8Array(4);
+          gl.readPixels(Math.round(x) + (w >> 1), Math.round(Hc - (y + h)) + (h >> 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          const err = gl.getError?.();
+          if (px[3] < 200) throw new Error(`the glass shader drew nothing (alpha ${px[3]}${err ? ', GL error ' + err : ''})`);
+          verified = true;
+        }
+        drawn++;
+      }
+      // only now do the panels give up their CSS glass: until the layer has really drawn, the frosted glass stays visible
+      if (verified && !host.hasAttribute('data-refract-live')) host.setAttribute('data-refract-live', '');
+    }
     refractState.status = `${drawn} glass panels`;
     // panels move while pages animate in or items are dragged or hovered; otherwise stay idle until something changes
     if (root.querySelector('.dragging, .resizing, .squishing') || scroller.classList.contains('fx-enter') || performance.now() < liveUntil) schedule();

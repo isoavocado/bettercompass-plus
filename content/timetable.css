@@ -83,6 +83,7 @@
   border-bottom: 1px solid var(--line);
 }
 .top h1 { margin: 0; font-size: calc(20px * var(--fs, 14) / 14); }
+.top h1 .ico { vertical-align: -.2em; }
 .top .sub { color: var(--muted); }
 .main {
   flex: 1; min-height: 0; overflow: auto; padding: calc(clamp(12px, 2.2vw, 30px) * var(--pad));
@@ -825,9 +826,13 @@
   display: flex; align-items: center; gap: .5em; letter-spacing: -.01em;
   background: linear-gradient(90deg, var(--text) 35%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-:host(:not([data-flair="off"])) .top h1::before {
-  content: attr(data-icon); display: grid; place-items: center; flex: none; width: 1.55em; height: 1.55em; font-size: .78em; line-height: 1;
-  border-radius: .55em; background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent);
+/* the h1 is gradient-clipped text (color: transparent), which also made the iconNode's SVG (fill: currentColor)
+   invisible — so the icon gets its own colour and the old empty ::before attr() badge is dropped */
+:host(:not([data-flair="off"])) .top h1 .ico {
+  color: var(--text); flex: none; width: 1.55em; height: 1.55em; font-size: .78em; line-height: 1; vertical-align: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: .55em; background: color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 :host(:not([data-flair="off"])) :is(.wtitle, .card-title) { display: flex; align-items: center; gap: .55em; }
 :host(:not([data-flair="off"])) :is(.wtitle, .card-title)::before {
@@ -1263,23 +1268,32 @@
 .top.scrolled h1 { font-size: calc(15px * var(--fs, 14) / 14); }
 .top.scrolled .sub { opacity: 0; transform: translateY(-4px); height: 0; overflow: hidden; }
 
-/* B10 (v0.37.1): "More" opens a floating vertical "studio bar" anchored to the More button — its position is set
-   by anchorMoreMenu() in main.js (right of the sidebar, under the top pill, or dropped from the top in dock mode).
-   It expands downwards, revealing the hidden pages top to bottom. It lives in .shell, not .nav, so the nav's
-   horizontal scroll can never clip it. */
+/* B10: "More" expands INLINE with the button, straight like the macOS Dock — the hidden pages become ordinary
+   nav items inside the bar/sidebar itself, right next to the More button, and the container grows with a
+   grid 0fr -> 1fr transition. No floating panel: nothing is clipped by the nav's scroll and there is no
+   anchor that can land in the wrong corner. In the vertical sidebar it unfolds upwards from the More button;
+   in the horizontal bars (studio pill, dock bottom bar, narrow window) it unfolds sideways along the bar. */
 .nav-more-btn { color: var(--muted); }
 .nav-more-btn.active { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
-.nav-more {
-  position: absolute; z-index: 60; display: flex; flex-direction: column; gap: 4px;
-  min-width: 220px; max-width: min(320px, 80vw); max-height: min(62vh, 460px); overflow: auto;
-  padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 20px;
-  box-shadow: 0 14px 44px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
+.nav-more { display: grid; grid-template-rows: 0fr; min-width: 0; min-height: 0; flex: none;
+  transition: grid-template-rows calc(.24s * var(--tk, 1)) var(--ease, ease); }
+.nav-more.open { grid-template-rows: 1fr; }
+.nav-more-in { overflow: hidden; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.nav-more .nav-item { flex: none; }
+.nav-more.open .nav-item { animation: navmore-pop calc(.22s * var(--tk, 1)) var(--ease, ease) backwards;
+  animation-delay: calc(var(--i, 0) * 28ms); transform-origin: bottom center; }   /* straight pop, no fan/rotation */
+@keyframes navmore-pop { from { transform: scale(.45); opacity: 0; } }
+/* horizontal bars: unfold sideways along the bar instead of vertically */
+:host([data-layout="studio"]) .nav-more, :host([data-layout="dock"]) .nav-more { grid-template-rows: none; grid-template-columns: 0fr; transition-property: grid-template-columns; }
+:host([data-layout="studio"]) .nav-more.open, :host([data-layout="dock"]) .nav-more.open { grid-template-columns: 1fr; }
+:host([data-layout="studio"]) .nav-more-in, :host([data-layout="dock"]) .nav-more-in { flex-direction: row; align-items: center; }
+:host([data-layout="studio"]) .nav-more.open .nav-item, :host([data-layout="dock"]) .nav-more.open .nav-item { transform-origin: right center; }
+@media (max-width: 900px) {
+  .nav-more { grid-template-rows: none; grid-template-columns: 0fr; transition-property: grid-template-columns; }
+  .nav-more.open { grid-template-columns: 1fr; }
+  .nav-more-in { flex-direction: row; align-items: center; }
+  .nav-more.open .nav-item { transform-origin: right center; }
 }
-.nav-more[hidden] { display: none; }
-.nav-more:not([hidden]) { animation: navmore-in calc(.2s * var(--tk, 1)) var(--ease, ease); transform-origin: top center; }
-@keyframes navmore-in { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
-.nav-more .nav-item { padding: 8px 12px; border-radius: 12px; font-size: .95em; }
-:host([data-liquid]) .nav-more { background: var(--surf); backdrop-filter: blur(var(--lg-blur)) saturate(130%); border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow); }
 
 /* B11: per-widget style — font size, density, hidden header, background, variant */
 .widget { --w-fs: ; }

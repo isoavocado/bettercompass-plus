@@ -6,7 +6,7 @@
   const state = { enabled: false, view: 'home' };
   let host, ui, fab, refractCtl = null;
   let moreMenuClose = () => {};
-  let dispose = null, mounting = false, applied = false, prevOverflow = '', resizeHooked = false;
+  let dispose = null, mounting = false, applied = false, prevOverflow = '';
 
   const comingSoon = name => container => {
     const card = el('section', 'card');
@@ -56,6 +56,7 @@
     dispose = null;
 
     for (const b of ui.navButtons) b.classList.toggle('active', b.dataset.id === view.id);
+    moreMenuClose();                            // opening any page collapses the More expansion
     ui.title.textContent = '';
     ui.title.append(iconNode(view.icon), document.createTextNode(' ' + view.label));
     ui.sub.textContent = new Date().toLocaleDateString(undefined,
@@ -102,21 +103,23 @@
     updateEdgeFade(ui.main);
     const hiddenIds = settings.nav.hidden;
     for (const b of ui.navButtons) b.hidden = hiddenIds.includes(b.dataset.id);
-    // rebuild the More menu from the hidden views
+    // rebuild the More expansion from the hidden views
     if (ui.moreMenu) {
-      ui.moreMenu.replaceChildren();
+      ui.moreMenuIn.replaceChildren();
+      let i = 0;
       for (const v of VIEWS) {
         if (!hiddenIds.includes(v.id)) continue;
         const b = el('button', 'nav-item nav-more-item');
         b.append(iconNode(v.icon), el('span', 'lbl', v.label));
         b.dataset.id = v.id;
+        b.classList.toggle('active', state.view === v.id);
+        b.style.setProperty('--i', i++);                                     // stagger for the dock-style pop
         b.onclick = () => { sfx('nav'); moreMenuClose(); show(v.id, true); };   // B10: More can open hidden pages
-        ui.moreMenu.append(b);
+        ui.moreMenuIn.append(b);
       }
       const showMore = hiddenIds.length > 0;
       ui.moreBtn.hidden = !showMore;
       if (!showMore) moreMenuClose();
-      anchorMoreMenu();
     }
     refreshIcons(host.shadowRoot);          // nav, brand, More items and page icons follow the icon style
     const c = settings.nav.collapsed;
@@ -128,28 +131,6 @@
     refractCtl?.update();
   }
   settings.onChange = applyAll;
-
-  // B10 (v0.37.1): the More panel is a floating vertical "studio bar" anchored to the More button. Where it
-  // sits depends on the layout: right of the sidebar (classic), under the top pill (studio), or dropped down
-  // from the top of the screen (dock — the bar is at the bottom, so the panel expands downwards from the top).
-  // It is a child of .shell (not .nav) so the nav's horizontal scroll can never clip it.
-  function anchorMoreMenu() {
-    const { nav, moreBtn, moreMenu } = ui ?? {};
-    if (!nav || !moreBtn || !moreMenu) return;
-    const layout = settings.appearance.layout;
-    moreMenu.style.transform = '';
-    if (layout === 'dock') {
-      moreMenu.style.left = (nav.offsetLeft + moreBtn.offsetLeft + moreBtn.offsetWidth / 2) + 'px';
-      moreMenu.style.top = '12px';
-      moreMenu.style.transform = 'translateX(-50%)';          // centre the bar on the More button
-    } else if (layout === 'studio') {
-      moreMenu.style.left = (nav.offsetLeft + moreBtn.offsetLeft) + 'px';
-      moreMenu.style.top = (nav.offsetTop + nav.offsetHeight + 12) + 'px';
-    } else {
-      moreMenu.style.left = (nav.offsetLeft + nav.offsetWidth + 12) + 'px';
-      moreMenu.style.top = (nav.offsetTop + moreBtn.offsetTop) + 'px';
-    }
-  }
 
   // ---- mounting ----
   async function mount() {
@@ -183,18 +164,22 @@
         nav.append(b);
         return b;
       });
-      // B10: hidden pages live behind a "More" item; the panel itself floats in the shell (see anchorMoreMenu)
+      // B10: hidden pages live behind a "More" item. Clicking More expands them INLINE, straight out of the
+      // button like the macOS Dock — they are ordinary nav items inside the bar/sidebar itself (grid 0fr -> 1fr),
+      // so nothing floats, nothing is clipped by the nav's scroll, and there is no anchor to land in the wrong corner.
       const moreMenu = el('div', 'nav-more');
-      moreMenu.hidden = true;
+      const moreMenuIn = el('div', 'nav-more-in');
+      moreMenu.append(moreMenuIn);
       const moreBtn = el('button', 'nav-item nav-more-btn');
       moreBtn.append(iconNode('more'), el('span', 'lbl', 'More'));
       moreBtn.title = 'Pages hidden from the sidebar';
       moreBtn.onclick = () => {
-        moreMenu.hidden = !moreMenu.hidden;
-        moreBtn.classList.toggle('active', !moreMenu.hidden);
+        const open = moreMenu.classList.toggle('open');
+        moreBtn.classList.toggle('active', open);
+        if (open) requestAnimationFrame(() => placeNavPill(nav));
         sfx('expand');
       };
-      nav.append(moreBtn);
+      nav.append(moreMenu, moreBtn);
       const moreButtons = [];
       const navToggle = el('button', 'nav-item nav-toggle');
       navToggle.append(el('span', 'ico'), el('span', 'lbl'));
@@ -254,19 +239,18 @@
       bgEl.hidden = true;
 
       const shellEl = el('div', 'shell');
-      shellEl.append(nav, content, moreMenu);      // moreMenu is position:absolute, so it leaves the grid flow
+      shellEl.append(nav, content);               // the More expansion lives inside the nav (inline)
       shellEl.hidden = true;
 
       fab = el('button', 'fab', 'Custom view');
       fab.onclick = () => setActive(!state.enabled);
 
-      moreMenuClose = () => { if (ui?.moreMenu) { ui.moreMenu.hidden = true; ui.moreBtn?.classList.remove('active'); } };
-      document.addEventListener('pointerdown', e => { if (ui?.moreMenu && !ui.moreMenu.hidden && !e.target.closest?.('.nav-more, .nav-more-btn')) moreMenuClose(); });
-      ui = { shell: shellEl, bg: bgEl, nav, title, sub, main, navButtons, navToggle, moreBtn, moreMenu };
+      moreMenuClose = () => { ui?.moreMenu?.classList.remove('open'); ui?.moreBtn?.classList.remove('active'); };
+      document.addEventListener('pointerdown', e => { if (ui?.moreMenu?.classList.contains('open') && !e.target.closest?.('.nav-more, .nav-more-btn')) moreMenuClose(); });
+      ui = { shell: shellEl, bg: bgEl, nav, title, sub, main, navButtons, navToggle, moreBtn, moreMenu, moreMenuIn };
       root.append(style, bgEl, shellEl, fab);
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();
-      if (!resizeHooked) { resizeHooked = true; addEventListener('resize', () => anchorMoreMenu()); }
       initFx(root, main);
       refractCtl = initRefraction(root, main);
       refractPoke = ms => refractCtl?.live?.(ms);
