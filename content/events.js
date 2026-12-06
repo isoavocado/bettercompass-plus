@@ -128,33 +128,20 @@ function buildMedicalGate(e, { wait = 3, window: armedFor = 6, autohide = 30 } =
 }
 
 function openEventWindow(e, fromEl) {
-  const w = makeWindow(fromEl.getRootNode(), { name: 'event', width: 640 });
+  const w = makeWindow(fromEl.getRootNode(), { name: 'event', width: 720 });
   w.setTitle(e.name, isNaN(e.start) ? '' : evDate(e.start));
-  const detail = el('div', 'lw-detail');
-  const body = el('div', 'lw-body');
-  const hero = el('section', 'lw-hero');
-  hero.append(el('div', 'lw-title', e.name));
-  if (!isNaN(e.start)) hero.append(el('div', 'lw-when', ''));
-  if (!isNaN(e.start)) hero.lastChild.append(el('span', 'lw-date', evRange(e)));
-  if (e.place) hero.append(el('div', 'feed-meta', e.place));
-  const chips = evChips(e);
-  if (chips.childNodes.length) hero.append(chips);
-  body.append(hero);
+  sfx('window');
 
-  if (e.sessions.length > 1) {
-    const list = el('div', 'task-subs');
-    for (const s of e.sessions) {
-      const r = el('div', 'sub-row');
-      r.append(el('strong', '', `${s.start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${hm(s.start)}${isNaN(s.finish) ? '' : ` to ${hm(s.finish)}`}`));
-      if (s.place) r.append(el('span', 'feed-meta', s.place));
-      list.append(r);
-    }
-    body.append(lwCard('🕘', 'Sessions', list));
-  }
-  if (htmlToText(e.about)) body.append(lwCard('📝', 'About this event', richText(e.about)));
-  if (e.dress) body.append(lwCard('👕', 'Dress code', el('p', 'ev-text', e.dress)));
-  if (htmlToText(e.bring)) body.append(lwCard('🎒', 'What to bring', richText(e.bring)));
+  // B2: two panes with a draggable divider (B3) — the short stuff (sessions, dress, what to bring) up top of the
+  // main pane, the About text in the main pane, and consent / payment / medical over in the left pane.
+  const cols = el('div', 'lw-cols');
+  const side = el('div', 'lw-side');
+  const main = el('div', 'lw-main');
+  cols.append(side, main);
+  w.body.append(cols);
+  makeSplit(cols, side, main, 'event', { min: 200, max: 420, def: 250 });
 
+  // ---- left pane: the administrative bits ----
   if (!e.club && (e.requiresConsent || e.requiresPayment || e.cost > 0 || e.going != null)) {
     const lines = el('div', 'ev-status');
     const add = (k, v) => { const r = el('div', 'task-result'); r.append(el('span', 'muted', k), el('strong', '', v)); lines.append(r); };
@@ -163,11 +150,9 @@ function openEventWindow(e, fromEl) {
     if (e.requiresPayment) add('Paid', evMoney(e.paid));
     if (e.requiresPayment && e.payDue && e.cost > e.paid) add('Pay by', evDate(e.payDue));
     if (e.going != null) add('Students going', String(e.going));
-    body.append(lwCard('✅', 'Consent and payment', lines));
+    side.append(lwCard('✅', 'Consent and payment', lines));
   }
-
-  if (!e.club && (e.medical.length || e.medDetails.length)) body.append(lwCard('🩺', 'Medical information', buildMedicalGate(e)));
-
+  if (!e.club && (e.medical.length || e.medDetails.length)) side.append(lwCard('🩺', 'Medical information', buildMedicalGate(e)));
   if (e.club && e.raw) {                                     // clubs: list whatever else came back (plain values only)
     const lines = el('div', 'ev-status');
     for (const [k, v] of Object.entries(e.raw)) {
@@ -177,10 +162,36 @@ function openEventWindow(e, fromEl) {
       lines.append(r);
       if (lines.childNodes.length >= 12) break;
     }
-    if (lines.childNodes.length) body.append(lwCard('📋', 'Details', lines));
+    if (lines.childNodes.length) side.append(lwCard('📋', 'Details', lines));
   }
-  detail.append(body);
-  w.body.append(detail);
+  if (!side.childNodes.length) side.append(el('p', 'status', 'Nothing extra to show for this one.'));
+
+  // ---- main pane: hero, then the at-a-glance cards, then the About text ----
+  const hero = el('section', 'lw-hero');
+  hero.append(el('div', 'lw-title', e.name));
+  if (!isNaN(e.start)) hero.append(el('div', 'lw-when', ''));
+  if (!isNaN(e.start)) hero.lastChild.append(el('span', 'lw-date', evRange(e)));
+  if (e.place) hero.append(el('div', 'feed-meta', e.place));
+  const chips = evChips(e);
+  if (chips.childNodes.length) hero.append(chips);
+  main.append(hero);
+
+  const top = el('div', 'lw-top');
+  if (e.sessions.length > 1) {
+    const list = el('div', 'task-subs');
+    for (const s of e.sessions) {
+      const r = el('div', 'sub-row');
+      r.append(el('strong', '', `${s.start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${hm(s.start)}${isNaN(s.finish) ? '' : ` to ${hm(s.finish)}`}`));
+      if (s.place) r.append(el('span', 'feed-meta', s.place));
+      list.append(r);
+    }
+    top.append(lwCard('🕘', 'Sessions', list));
+  }
+  if (e.dress) top.append(lwCard('👕', 'Dress code', el('p', 'ev-text', e.dress)));
+  if (htmlToText(e.bring)) top.append(lwCard('🎒', 'What to bring', richText(e.bring)));
+  if (top.childNodes.length) main.append(top);
+
+  if (htmlToText(e.about)) main.append(lwCard('📝', 'About this event', richText(e.about)));
   return w;
 }
 

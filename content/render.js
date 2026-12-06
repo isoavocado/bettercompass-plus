@@ -340,6 +340,7 @@ async function annotateChanges(root, isDead = () => false) {
 }
 // `done` runs once it has finished. Respects the animation speed setting and "reduce motion".
 function slideToggle(node, show, done) {
+  if (typeof sfx === 'function') sfx('expand');
   const F = settings.appearance.fx;
   node._slide?.cancel();
   if (!node.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { node.hidden = !show; done?.(); return; }

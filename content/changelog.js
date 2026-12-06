@@ -6,6 +6,20 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.37.0', groups: [
+    { h: 'Fixed', items: [
+      "**The extension failing to load at all** on some installs — two pages (Reports, Notifications) had a missing closing brace that hid their render functions, which stopped the whole app from mounting.",
+    ] },
+    { h: 'Added', items: [
+      "**Event window rearranged** (B2): sessions, dress code and what to bring sit as cards at the top, the About text in the main pane, and consent / payment / medical information in a left side pane.",
+      "**Resizable divider** (B3): drag the bar between the two panes in the lesson and event windows (double-click resets); the width is remembered.",
+      "**Title shrinks on scroll** (B9): the page title gets smaller and the date tucks away once you scroll down a page.",
+      "**Hidden pages behind a \"More\" item** (B10): pages you hide in Settings no longer vanish — they expand out of a More button in the sidebar.",
+      "**Per-widget styling** (B11): each home widget's gear now also sets its font size, density, header on/off, background (glass / tint / accent / plain) and layout.",
+      "**Dock layout** (B12): Settings > Pages > Interface layout > Dock puts the navigation in a bar along the bottom.",
+      "**Sounds** (B13): Settings > Motion > Sounds — synthesized clicks, navigation, window, toggle, expand, success, error and notification sounds, with master switch, volume, a soft/retro pack, per-effect switches and your own sound file.",
+    ] },
+  ] },
   { v: '0.36.0', groups: [
     { h: 'Fixed', items: [
       "**Page-title icons** now show a real icon instead of reading the icon name as text.",

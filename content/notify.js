@@ -69,6 +69,7 @@ async function checkNotifications() {
   notifyState.primed = true;
   saveNotify();
   return fresh;
+}
 
 // ---- the bell and the toasts ----
 function initNotifications({ top, root, show }) {
@@ -89,6 +90,7 @@ function initNotifications({ top, root, show }) {
   notifyBus.add(paint);
 
   const toast = items => {
+    if (items?.length) sfx('notify');
     const t = el('div', 'toast');
     t.setAttribute('role', 'status');
     const ic = el('span', 'toast-ic');
@@ -167,5 +169,4 @@ function renderNotifications(container) {
   loadNotify().then(draw);
   const timer = setTimeout(markRead, 2000);
   return () => { clearTimeout(timer); notifyBus.delete(draw); markRead(); };
-}
 }

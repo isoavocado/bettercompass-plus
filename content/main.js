@@ -5,6 +5,7 @@
   const HOST_ID = 'cct-tt-host';
   const state = { enabled: false, view: 'home' };
   let host, ui, fab, refractCtl = null;
+  let moreMenuClose = () => {};
   let dispose = null, mounting = false, applied = false, prevOverflow = '';
 
   const comingSoon = name => container => {
@@ -45,9 +46,9 @@
     browser.storage.local.set({ prefs: { enabled: state.enabled, view: state.view } });
 
   // ---- routing ----
-  function show(id) {
+  function show(id, allowHidden = false) {
     let view = VIEWS.find(v => v.id === id) ?? VIEWS[0];
-    if (settings.nav.hidden.includes(view.id)) view = VIEWS[0];       // hidden pages fall back to Home
+    if (!allowHidden && settings.nav.hidden.includes(view.id)) view = VIEWS[0];   // hidden pages fall back to Home (unless opened via More)
     state.view = view.id;
     saveState();
     dispose?.();
@@ -65,6 +66,7 @@
       placeNavPill(ui.nav);
     } catch (err) {
       console.error('[Compass Timetable]', err);
+      sfx('error');
       ui.main.replaceChildren(el('p', 'status', `This page failed to render (${err.message}).`));
     }
   }
@@ -97,7 +99,23 @@
     applySettingsToHost(host);
     applyBackground(host.shadowRoot);
     updateEdgeFade(ui.main);
-    for (const b of ui.navButtons) b.hidden = settings.nav.hidden.includes(b.dataset.id);
+    const hiddenIds = settings.nav.hidden;
+    for (const b of ui.navButtons) b.hidden = hiddenIds.includes(b.dataset.id);
+    // rebuild the More menu from the hidden views
+    if (ui.moreMenu) {
+      ui.moreMenu.replaceChildren();
+      for (const v of VIEWS) {
+        if (!hiddenIds.includes(v.id)) continue;
+        const b = el('button', 'nav-item nav-more-item');
+        b.append(el('span', 'ico', v.icon), el('span', 'lbl', v.label));
+        b.dataset.id = v.id;
+        b.onclick = () => { sfx('nav'); moreMenuClose(); show(v.id, true); };   // B10: More can open hidden pages
+        ui.moreMenu.append(b);
+      }
+      const showMore = hiddenIds.length > 0;
+      ui.moreBtn.hidden = !showMore;
+      if (!showMore) moreMenuClose();
+    }
     const c = settings.nav.collapsed;
     ui.shell.classList.toggle('nav-collapsed', c);
     ui.navToggle.querySelector('.ico').textContent = c ? '»' : '«';
@@ -136,10 +154,23 @@
         b.append(el('span', 'ico', v.icon), el('span', 'lbl', v.label));
         b.title = v.label;                                  // shown when the sidebar is collapsed to icons
         b.dataset.id = v.id;
-        b.onclick = () => show(v.id);
+        b.onclick = () => { sfx('nav'); show(v.id); };
         nav.append(b);
         return b;
       });
+      // B10: hidden pages live behind a "More" item that expands in place
+      const moreMenu = el('div', 'nav-more');
+      moreMenu.hidden = true;
+      const moreBtn = el('button', 'nav-item nav-more-btn');
+      moreBtn.append(el('span', 'ico', '⋯'), el('span', 'lbl', 'More'));
+      moreBtn.title = 'Pages hidden from the sidebar';
+      moreBtn.onclick = () => {
+        moreMenu.hidden = !moreMenu.hidden;
+        moreBtn.classList.toggle('active', !moreMenu.hidden);
+        sfx('expand');
+      };
+      nav.append(moreBtn, moreMenu);
+      const moreButtons = [];
       const navToggle = el('button', 'nav-item nav-toggle');
       navToggle.append(el('span', 'ico'), el('span', 'lbl'));
       navToggle.onclick = () => { settings.nav.collapsed = !settings.nav.collapsed; settings.onChange?.(); saveSettings(); };
@@ -204,13 +235,22 @@
       fab = el('button', 'fab', 'Custom view');
       fab.onclick = () => setActive(!state.enabled);
 
-      ui = { shell: shellEl, bg: bgEl, nav, title, sub, main, navButtons, navToggle };
+      moreMenuClose = () => { if (ui?.moreMenu) { ui.moreMenu.hidden = true; ui.moreBtn?.classList.remove('active'); } };
+      document.addEventListener('pointerdown', e => { if (ui?.moreMenu && !ui.moreMenu.hidden && !e.target.closest?.('.nav-more, .nav-more-btn')) moreMenuClose(); });
+      ui = { shell: shellEl, bg: bgEl, nav, title, sub, main, navButtons, navToggle, moreBtn, moreMenu };
       root.append(style, bgEl, shellEl, fab);
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();
       initFx(root, main);
       refractCtl = initRefraction(root, main);
       refractPoke = ms => refractCtl?.live?.(ms);
+
+      // B9: shrink the title / hide the date once the page is scrolled (the toolbar row stays put)
+      let scrolled = false;
+      main.addEventListener('scroll', () => {
+        const s = main.scrollTop > 36;
+        if (s !== scrolled) { scrolled = s; top.classList.toggle('scrolled', s); }
+      }, { passive: true });
 
       applied = false;
       setActive(state.enabled);

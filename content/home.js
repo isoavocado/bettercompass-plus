@@ -8,6 +8,19 @@ const GRID_COLS = 12, GRID_MAX_ROWS = 120, GRID_STACK_BELOW = 720;   // below th
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const cloneJson = v => JSON.parse(JSON.stringify(v));
+// B11: per-widget style (font size, density, header, background, variant), sanitised against a whitelist
+const WIDGET_STYLE_DEFAULT = { fs: 0, density: 'inherit', header: true, bg: 'inherit', variant: 'default' };
+function widgetStyleOf(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return {
+    fs: Number.isFinite(+s.fs) ? Math.min(22, Math.max(11, Math.round(+s.fs))) : 0,   // 0 = inherit the app font
+    density: ['inherit', 'compact', 'normal', 'relaxed'].includes(s.density) ? s.density : 'inherit',
+    header: s.header !== false,
+    bg: ['inherit', 'glass', 'tint', 'accent', 'plain'].includes(s.bg) ? s.bg : 'inherit',
+    variant: ['default', 'compact', 'wide'].includes(s.variant) ? s.variant : 'default',
+  };
+}
+
 const widgetConfig = (def, saved) => ({ ...cloneJson(def.defaults ?? {}), ...(saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}) });
 
 function newWidget(type, x = 0, y = 0, w, h) {
@@ -72,6 +85,7 @@ function sanitiseLayout(raw) {
       id: String(w.id || uid()), type: w.type, x, y, w: ww, h: hh,
       title: typeof w.title === 'string' ? w.title : '',
       config: widgetConfig(def, w.config),
+      style: widgetStyleOf(w.style),                    // B11: per-widget font/density/header/background/variant
     };
   });
   return gridCompact(out).sort(gridByPosition);
@@ -323,10 +337,64 @@ function renderHome(container, ctx) {
   }
 
   // ---------- widget frame ----------
+  function applyWidgetStyle(frame, w) {
+    const s = w.style ?? WIDGET_STYLE_DEFAULT;
+    frame.classList.toggle('w-nohead', s.header === false);
+    frame.classList.toggle('w-bg-glass', s.bg === 'glass');
+    frame.classList.toggle('w-bg-tint', s.bg === 'tint');
+    frame.classList.toggle('w-bg-accent', s.bg === 'accent');
+    frame.classList.toggle('w-bg-plain', s.bg === 'plain');
+    frame.classList.toggle('w-variant-compact', s.variant === 'compact');
+    frame.classList.toggle('w-variant-wide', s.variant === 'wide');
+    frame.style.setProperty('--w-fs', s.fs > 0 ? s.fs + 'px' : '');
+    frame.dataset.wdensity = s.density;
+  }
+
+  function buildStyleForm(w, onChange) {
+    const s = w.style ?? WIDGET_STYLE_DEFAULT;
+    const box = el('div', 'wstyle-form');
+    const row = (label, input) => { const l = el('label', 'row'); l.append(el('span', '', label), input); return l; };
+
+    const fs = el('input');
+    fs.type = 'range'; fs.min = '11'; fs.max = '22'; fs.step = '1'; fs.value = String(s.fs || 14);
+    const fsVal = el('b', '', s.fs ? String(s.fs) : 'app');
+    fs.oninput = () => { s.fs = +fs.value; fsVal.textContent = String(s.fs); onChange(); };
+    box.append(row('Font size', el('span', 'range-wrap', fs, fsVal)));
+
+    const dens = el('select');
+    for (const [v, label] of [['inherit', 'Match the app'], ['compact', 'Compact'], ['normal', 'Normal'], ['relaxed', 'Relaxed']]) {
+      const o = el('option', '', label); o.value = v; if (s.density === v) o.selected = true; dens.append(o);
+    }
+    dens.onchange = () => { s.density = dens.value; onChange(); };
+    box.append(row('Density', dens));
+
+    const head = el('input');
+    head.type = 'checkbox'; head.checked = s.header !== false;
+    head.onchange = () => { s.header = head.checked; onChange(); };
+    const hl = el('label', 'row check'); hl.append(head, el('span', '', 'Show header')); box.append(hl);
+
+    const bg = el('select');
+    for (const [v, label] of [['inherit', 'Match the app'], ['glass', 'Glass'], ['tint', 'Tinted'], ['accent', 'Accent fill'], ['plain', 'Plain']]) {
+      const o = el('option', '', label); o.value = v; if (s.bg === v) o.selected = true; bg.append(o);
+    }
+    bg.onchange = () => { s.bg = bg.value; onChange(); };
+    box.append(row('Background', bg));
+
+    const variant = el('select');
+    for (const [v, label] of [['default', 'Default'], ['compact', 'Compact'], ['wide', 'Wide (fills the card)']]) {
+      const o = el('option', '', label); o.value = v; if (s.variant === v) o.selected = true; variant.append(o);
+    }
+    variant.onchange = () => { s.variant = variant.value; onChange(); };
+    box.append(row('Layout', variant));
+    return box;
+  }
+
   function buildFrame(w) {
     const def = WIDGETS[w.type];
+    w.style = widgetStyleOf(w.style);
     const frame = el('section', 'card widget');
     frame.dataset.id = w.id;
+    applyWidgetStyle(frame, w);
     placeNode(frame, w);
 
     const handle = el('span', 'whandle', '⠿');
@@ -373,6 +441,9 @@ function renderHome(container, ctx) {
           onTitle: () => { title.textContent = w.title || def.label; saveLayout(); },
           onConfig: () => { saveLayout(); mountBody(); },
         }));
+        // B11: generic per-widget style controls under the widget's own settings
+        settingsBox.append(el('div', 'wstyle-sep', 'Widget style'));
+        settingsBox.append(buildStyleForm(w, () => { applyWidgetStyle(frame, w); saveLayout(); mountBody(); }));
         formBuilt = true;
       }
     };

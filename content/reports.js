@@ -52,6 +52,7 @@ function normaliseGraphs(d) {
     }
   }
   return out;
+}
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}, text) => {
@@ -151,5 +152,4 @@ function renderReports(container) {
     }
   }).catch(err => { if (!dead) status.textContent = `Could not load your reports (${err.message}).`; });
   return () => { dead = true; };
-}
 }

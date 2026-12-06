@@ -198,7 +198,7 @@ function renderSettings(container, ctx) {
   const pg = section('Pages');
   select(pg, 'Visual flair', A(), 'flair', [['off', 'Off: plain'], ['subtle', 'Subtle: gradient titles, accent bars, soft glows'], ['bold', 'Bold: all of that, brighter, plus an animated accent line']]);
   toggle(pg, 'Soft scroll edges (content fades out instead of being cut off)', A(), 'softEdges', () => updateEdgeFade(root.querySelector('.main')));
-  select(pg, 'Interface layout', A(), 'layout', [['classic', 'Classic: sidebar on the left'], ['studio', 'Studio: floating top bar, roomier and fluid']]);
+  select(pg, 'Interface layout', A(), 'layout', [['classic', 'Classic: sidebar on the left'], ['studio', 'Studio: floating top bar, roomier and fluid'], ['dock', 'Dock: navigation bar along the bottom']]);
   select(pg, 'News feed layout', A(), 'newsLayout', [['list', 'Single column (list)'], ['grid', 'Grid of cards']]);
   toggle(pg, 'Show the raw HTML of news posts, task descriptions and lesson plans (each news post also has its own button)', A(), 'rawMarkup');
   select(pg, 'Columns in task, staff and location lists', A(), 'listColumns', [['auto', 'Automatic (fit the screen)'], ['1', '1 column'], ['2', '2 columns'], ['3', '3 columns']]);
@@ -340,6 +340,41 @@ function renderSettings(container, ctx) {
   slider(bg, 'Image blur', A(), 'bgBlur', [0, 40], v => `${v}px`);
   slider(bg, 'Image darkening', A(), 'bgDim', [0, 80], v => `${v}%`);
   syncAll();
+
+  // ---- sounds (B13) ----
+  const S = () => settings.sound;
+  const so = section('Sounds', 'Short synthesized sounds for clicks, navigation, windows and notifications — no audio files needed. Browsers only allow sound after you have clicked something, so the first click is always silent.');
+  toggle(so, 'Play sounds', S(), 'on', () => sfx('toggle'));
+  slider(so, 'Volume', S(), 'volume', [0, 100], v => `${v}%`, () => sfx('click'));
+  select(so, 'Sound pack', S(), 'pack', [['soft', 'Soft: gentle sine blips'], ['retro', 'Retro: square-wave bleeps']], () => sfx('click'));
+  const fxChecks = el('div', 'set-checks');
+  const FX_LABELS = { click: 'Button clicks', nav: 'Switching pages', window: 'Windows opening / closing', toggle: 'Switches and sliders', expand: 'Sections expanding', success: 'Things saved', error: 'Errors', notify: 'New notifications' };
+  for (const k of SOUND_EFFECTS) toggle(fxChecks, FX_LABELS[k] ?? k, S().effects, k, () => sfx('toggle'));
+  so.append(fxChecks);
+  toggle(so, 'Use my own sound file for every effect instead', S(), 'custom', () => sfxLoadCustom());
+  const sndRow = el('div', 'set-actions');
+  const sndPicker = document.createElement('input');
+  sndPicker.type = 'file'; sndPicker.accept = 'audio/*'; sndPicker.hidden = true;
+  const sndMsg = el('p', 'status', '');
+  const sndName = el('span', 'status', '');
+  sndPicker.onchange = () => {
+    const f = sndPicker.files?.[0];
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { sndMsg.textContent = 'That file is over 2 MB — pick a smaller one.'; return; }
+    const r = new FileReader();
+    r.onload = async () => {
+      await browser.storage.local.set({ soundFile: String(r.result) });
+      sfxCustomReady = false; sfxCustomBuf = null; await sfxLoadCustom();
+      sndName.textContent = f.name;
+      sndMsg.textContent = 'Saved. Every effect now plays this file.';
+      sfx('success');
+    };
+    r.onerror = () => { sndMsg.textContent = 'Could not read that file.'; sfx('error'); };
+    r.readAsDataURL(f);
+  };
+  sndRow.append(button('Choose a sound file…', () => sndPicker.click()), sndName);
+  so.append(sndRow, sndMsg, sndPicker);
+  browser.storage.local.get('soundFile').then(r => { if (r.soundFile) sndName.textContent = 'a custom file is set'; });
 
   // ---- timetable + lessons ----
   buildTab = 'timetable';

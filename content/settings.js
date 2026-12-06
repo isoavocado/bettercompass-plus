@@ -5,7 +5,7 @@ const SETTINGS_DEFAULT = {
     theme: 'auto', accent: '#2951a5', fontSize: 14, scale: 100, radius: 12, density: 'normal',
     bgBlur: 0,                 // px, blur of the background image
     bgDim: 0,                  // %, darkening over the background image
-    layout: 'classic',         // classic (sidebar) | studio (top bar, fluid)
+    layout: 'classic',         // classic (sidebar) | studio (top bar, fluid) | dock (nav along the bottom)
     flair: 'subtle',           // off | subtle | bold: decorative touches (gradient titles, accent bars, glows)
     softEdges: true,           // content fades out where it scrolls under the header instead of being cut off
     pageMargin: 16,            // px, page margins on left/right
@@ -84,6 +84,11 @@ const SETTINGS_DEFAULT = {
     tint: 35,                  // card colour strength, %
   },
   nav: { hidden: [], collapsed: false },   // page ids hidden from the sidebar; collapsed = icons only
+  sound: {
+    on: false, volume: 40, pack: 'soft',          // soft | retro | none; per-effect switches below
+    effects: { click: true, nav: true, window: true, toggle: true, expand: true, success: true, error: true, notify: true },
+    custom: false,                                 // play the uploaded file instead of the synth for every effect
+  },
 };
 
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -113,6 +118,10 @@ const BORDER_SCHEMA = {
   width: ['num', 0, 6], style: ['enum', ['solid', 'dashed', 'dotted', 'double']], color: ['color'], strength: ['num', 0, 100],
 };
 const FONT_SCHEMA = { family: ['enum', ['system', 'rounded', 'humanist', 'serif', 'friendly', 'mono', 'custom', 'file']], custom: ['str', 80] };
+const SOUND_SCHEMA = {
+  on: ['bool'], volume: ['num', 0, 100], pack: ['enum', ['soft', 'retro']], custom: ['bool'],
+  effects: { click: ['bool'], nav: ['bool'], window: ['bool'], toggle: ['bool'], expand: ['bool'], success: ['bool'], error: ['bool'], notify: ['bool'] },
+};
 const FX_SCHEMA = {
   speed: ['num', 25, 250], feel: ['enum', ['ios', 'spring', 'smooth', 'bouncy', 'snappy', 'linear']], stagger: ['num', 0, 200],
   pageEnter: ['enum', ['none', 'fade', 'rise', 'scale', 'blur', 'slide']],
@@ -158,7 +167,7 @@ function sanitiseSettings(raw) {
   A.radius = num(a.radius, 'radius', A.radius);
   A.density = oneOf(a.density, ['compact', 'normal', 'relaxed'], A.density);
   for (const k of ['bgBlur', 'bgDim']) A[k] = num(a[k], k, A[k]);
-  A.layout = oneOf(a.layout, ['classic', 'studio'], A.layout);
+  A.layout = oneOf(a.layout, ['classic', 'studio', 'dock'], A.layout);
   A.flair = oneOf(a.flair, ['off', 'subtle', 'bold'], A.flair);
   A.softEdges = bool(a.softEdges, A.softEdges);
   A.newsLayout = oneOf(a.newsLayout, ['list', 'grid'], A.newsLayout);
@@ -168,6 +177,7 @@ function sanitiseSettings(raw) {
   sanitiseObj(a.font, A.font, FONT_SCHEMA);
   sanitiseObj(a.border, A.border, BORDER_SCHEMA);
   sanitiseObj(a.palette, A.palette, PALETTE_SCHEMA);
+  sanitiseObj(raw.sound ?? {}, out.sound, SOUND_SCHEMA);
   A.customCss = typeof a.customCss === 'string' ? a.customCss.slice(0, 20000) : '';
   let lq = a.liquid ?? {};
   if (!('overlayOpacity' in lq) && ('level' in lq || a.panelOpacity != null || a.panelBlur != null)) {   // from v0.20 / v0.21
@@ -217,6 +227,7 @@ function replaceSettings(next) {
   settings.appearance = s.appearance;
   settings.timetable = s.timetable;
   settings.nav = s.nav;
+  settings.sound = s.sound;
 }
 
 async function loadSettings() {
@@ -236,7 +247,7 @@ function saveSettings({ now = false } = {}) {
     const rev = Math.random().toString(36).slice(2);
     myRevs.add(rev);
     Promise.resolve(browser.storage.local.set({
-      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, rev },
+      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, sound: settings.sound, rev },
     })).catch(() => {});
   };
   if (now) write(); else settingsTimer = setTimeout(write, 300);

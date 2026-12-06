@@ -1230,3 +1230,70 @@
   overflow-x: hidden;
   max-height: 100%;
 }
+
+/* ================= v0.37.0: B2/B3/B9/B10/B11/B12 ================= */
+
+/* B3: resizable divider inside floating windows (lesson list | detail, event side | main) */
+.win-split-wrap { display: flex !important; flex-direction: row; }
+.win-split-wrap > .win-pane { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; }
+.win-split { flex: none; width: 7px; cursor: col-resize; background: var(--line); transition: background .12s; }
+.win-split:hover, .win-split:active { background: var(--accent); }
+@media (max-width: 900px) {
+  .win-split-wrap { flex-direction: column !important; }
+  .win-split { width: auto; height: 7px; cursor: row-resize; }
+}
+
+/* B2: event window — left side pane + main pane */
+.lw-cols { display: flex; min-height: 0; height: 100%; }
+.lw-side { padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 12px; background: color-mix(in srgb, var(--surf2) 60%, transparent); }
+.lw-main { padding: 4px 16px 24px; overflow: auto; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lw-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.lw-top .lw-card { margin: 0; }
+.lw-hero { margin-top: 8px; }
+
+/* B9: the page title shrinks and the date tucks away once the page scrolls */
+.top { transition: padding .18s ease; }
+.top h1 { transition: font-size .18s ease; }
+.top .sub { transition: opacity .18s ease, transform .18s ease; }
+.top.scrolled { padding-top: 8px; padding-bottom: 8px; }
+.top.scrolled h1 { font-size: calc(15px * var(--fs, 14) / 14); }
+.top.scrolled .sub { opacity: 0; transform: translateY(-4px); height: 0; overflow: hidden; }
+
+/* B10: "More" — hidden pages expand out of the sidebar */
+.nav-more-btn { color: var(--muted); }
+.nav-more-btn.active { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.nav-more { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 8px 12px; border-left: 2px solid var(--line); margin-left: 12px; }
+.shell.nav-collapsed .nav-more { display: none; }
+.nav-more .nav-item { padding: 7px 10px; font-size: .92em; }
+
+/* B11: per-widget style — font size, density, hidden header, background, variant */
+.widget { --w-fs: ; }
+.widget .wbody, .widget .whead { font-size: var(--w-fs, inherit); }
+.widget[data-wdensity="compact"] { --pad: .7; }
+.widget[data-wdensity="relaxed"] { --pad: 1.35; }
+.widget.w-nohead .whead { display: none; }
+.widget.w-bg-glass { background: color-mix(in srgb, var(--card) 55%, transparent); backdrop-filter: blur(var(--lg-blur, 12px)); }
+.widget.w-bg-tint { background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+.widget.w-bg-accent { background: var(--accent); color: var(--on-accent, #fff); }
+.widget.w-bg-accent .muted, .widget.w-bg-accent .feed-meta { color: color-mix(in srgb, var(--on-accent, #fff) 75%, transparent); }
+.widget.w-bg-plain { background: var(--card); }
+.widget.w-variant-compact .wbody { font-size: calc(var(--w-fs, 14px) * .92); }
+.widget.w-variant-wide .wbody > * { width: 100%; }
+.wstyle-sep { margin: 10px 0 6px; font-size: .8em; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.wstyle-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 14px; }
+.wstyle-form .range-wrap { display: flex; align-items: center; gap: 8px; }
+.wstyle-form .range-wrap input { flex: 1; }
+
+/* B12: Dock layout — the sidebar becomes a bar along the bottom (BetterSEQTA+ style) */
+:host([data-layout="dock"]) .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+:host([data-layout="dock"]) .nav {
+  flex-direction: row; align-items: center; gap: 4px; padding: 8px 12px;
+  border-right: 0; border-top: 1px solid var(--line); overflow-x: auto;
+}
+:host([data-layout="dock"]) .brand { padding: 4px 10px 4px 4px; }
+:host([data-layout="dock"]) .nav-item { border-radius: 999px; padding: 8px 14px; white-space: nowrap; }
+:host([data-layout="dock"]) .nav-toggle { margin-top: 0; margin-left: auto; }
+:host([data-layout="dock"]) .nav-more { flex-direction: row; flex-wrap: wrap; border-left: 0; margin-left: 0; padding: 0 0 0 8px; align-items: center; }
+:host([data-layout="dock"]) .shell.nav-collapsed { grid-template-columns: minmax(0, 1fr); }
+:host([data-layout="dock"]) .shell.nav-collapsed .lbl { display: inline; }
+:host([data-layout="dock"]) .top { padding-right: 24px; }

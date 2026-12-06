@@ -94,10 +94,12 @@ function makeWindow(root, { name = 'win', onClose, width = 560 } = {}) {
     removeEventListener('resize', onResize);
     document.removeEventListener('keydown', esc, true);
     onClose?.();
+    sfx('window');
     if (settings.appearance.fx.windowAnim === 'none') win.remove();
     else { win.classList.add('closing'); setTimeout(() => win.remove(), 220 * (100 / settings.appearance.fx.speed)); }
   }
-  closeBtn.onclick = close;
+  sfx('window');
+  closeBtn.onclick = () => { sfx('click'); close(); };
   addEventListener('resize', onResize);
   document.addEventListener('keydown', esc, true);
 
@@ -108,4 +110,52 @@ function makeWindow(root, { name = 'win', onClose, width = 560 } = {}) {
     setTitle(title, subtitle = '') { heading.textContent = title; sub.textContent = subtitle; },
     get geo() { return { ...geo }; },
   };
+}
+
+// B3: a draggable divider between two panes (e.g. lesson list | detail). The left pane's width is remembered per window name.
+const splitGeo = {};
+browser.storage.local.get('splitGeo').then(r => Object.assign(splitGeo, r?.splitGeo ?? {})).catch(() => {});
+
+function makeSplit(container, leftEl, rightEl, name, { min = 180, max = 480, def = 240 } = {}) {
+  container.classList.add('win-split-wrap');
+  const handle = el('div', 'win-split');
+  handle.title = 'Drag to resize · double-click to reset';
+  handle.setAttribute('role', 'separator');
+  handle.setAttribute('aria-orientation', 'vertical');
+  container.insertBefore(handle, rightEl);
+  leftEl.classList.add('win-pane');
+  rightEl.classList.add('win-pane');
+
+  const z = () => settings.appearance.scale / 100;
+  const vertical = () => container.clientWidth < 560;          // narrow window: panes stack, divider goes horizontal
+  const apply = w => {
+    const px = (w / z()) + 'px';
+    if (vertical()) { leftEl.style.height = px; leftEl.style.width = ''; }
+    else { leftEl.style.width = px; leftEl.style.height = ''; }
+    leftEl.style.flex = 'none';
+    handle.setAttribute('aria-valuenow', String(Math.round(w)));
+  };
+  apply(Math.min(max, Math.max(min, splitGeo[name] ?? def)));
+
+  const save = w => {
+    splitGeo[name] = w;
+    Promise.resolve(browser.storage.local.set({ splitGeo: { ...splitGeo } })).catch(() => {});
+  };
+  let drag = null;
+  handle.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    drag = { v: vertical(), px: e.clientX, py: e.clientY, w: leftEl.getBoundingClientRect()[vertical() ? 'height' : 'width'] * z() };
+    try { handle.setPointerCapture(e.pointerId); } catch { /* fine */ }
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const d = drag.v ? (e.clientY - drag.py) : (e.clientX - drag.px);
+    apply(Math.min(max, Math.max(min, drag.w + d * z())));
+  });
+  const end = () => { if (drag) { drag = null; save(leftEl.getBoundingClientRect()[vertical() ? 'height' : 'width'] * z()); sfx('toggle'); } };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+  handle.addEventListener('dblclick', () => { apply(def); save(def); });
+  return handle;
 }

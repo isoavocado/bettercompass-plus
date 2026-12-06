@@ -240,6 +240,7 @@ function openLesson(item, fromEl) {
   const detail = el('div', 'lw-detail');
   detail.append(el('p', 'status', 'Loading…'));
   w.body.append(listPane, detail);
+  makeSplit(w.body, listPane, detail, 'lesson', { min: 170, max: 420, def: 230 });   // B3: draggable divider
 
   const showDetail = L => {
     w.setTitle(L.subject || item.subject || item.code || 'Lesson',
