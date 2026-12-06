@@ -53,6 +53,8 @@
         "content/refract-gl.js",
         "content/refract.js",
         "content/fx.js",
+        "content/icons-data.js",
+        "content/icons.js",
         "content/main.js"
       ],
       "run_at": "document_idle"
