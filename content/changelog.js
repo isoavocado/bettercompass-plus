@@ -6,6 +6,12 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.37.3', groups: [
+    { h: 'Fixed', items: [
+      "**The \"More\" menu is a dropdown again**: clicking More drops a straight vertical line of the same pill-shaped nav buttons underneath the button, like another navbar turned vertical. The panel lives outside the scaled page frame, so the nav can never clip it and it cannot land in a random corner.",
+      "**The hidden pages can be clicked again**: the click-away handler looked for the button with `closest()`, but inside the shadow DOM the event target is the host element, so every click collapsed the menu instead of opening the page. It now follows the real event path, and closes on click rather than on pointer down.",
+    ] },
+  ] },
   { v: '0.37.2', groups: [
     { h: 'Fixed', items: [
       "**Page-title icon is visible again**: with Visual flair on, the gradient-clipped title made the icon's `currentColor` transparent (and an empty `::before` badge sat next to it). The icon now renders in its own tinted badge with a real colour.",

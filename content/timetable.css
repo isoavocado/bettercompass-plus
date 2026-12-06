@@ -1268,32 +1268,32 @@
 .top.scrolled h1 { font-size: calc(15px * var(--fs, 14) / 14); }
 .top.scrolled .sub { opacity: 0; transform: translateY(-4px); height: 0; overflow: hidden; }
 
-/* B10: "More" expands INLINE with the button, straight like the macOS Dock — the hidden pages become ordinary
-   nav items inside the bar/sidebar itself, right next to the More button, and the container grows with a
-   grid 0fr -> 1fr transition. No floating panel: nothing is clipped by the nav's scroll and there is no
-   anchor that can land in the wrong corner. In the vertical sidebar it unfolds upwards from the More button;
-   in the horizontal bars (studio pill, dock bottom bar, narrow window) it unfolds sideways along the bar. */
+/* B10: "More" drops a vertical dropdown below its button: the same pill-shaped nav buttons stacked in a
+   straight column, like another navbar turned vertical. The panel is a sibling of the scaled .shell and is
+   positioned in viewport pixels, so the nav's scroll can never clip it and it cannot land in a random corner.
+   It drops downwards; if there is no room below (the dock bar sits at the very bottom), it drops upwards. */
 .nav-more-btn { color: var(--muted); }
 .nav-more-btn.active { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
-.nav-more { display: grid; grid-template-rows: 0fr; min-width: 0; min-height: 0; flex: none;
-  transition: grid-template-rows calc(.24s * var(--tk, 1)) var(--ease, ease); }
-.nav-more.open { grid-template-rows: 1fr; }
-.nav-more-in { overflow: hidden; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.nav-more .nav-item { flex: none; }
-.nav-more.open .nav-item { animation: navmore-pop calc(.22s * var(--tk, 1)) var(--ease, ease) backwards;
-  animation-delay: calc(var(--i, 0) * 28ms); transform-origin: bottom center; }   /* straight pop, no fan/rotation */
-@keyframes navmore-pop { from { transform: scale(.45); opacity: 0; } }
-/* horizontal bars: unfold sideways along the bar instead of vertically */
-:host([data-layout="studio"]) .nav-more, :host([data-layout="dock"]) .nav-more { grid-template-rows: none; grid-template-columns: 0fr; transition-property: grid-template-columns; }
-:host([data-layout="studio"]) .nav-more.open, :host([data-layout="dock"]) .nav-more.open { grid-template-columns: 1fr; }
-:host([data-layout="studio"]) .nav-more-in, :host([data-layout="dock"]) .nav-more-in { flex-direction: row; align-items: center; }
-:host([data-layout="studio"]) .nav-more.open .nav-item, :host([data-layout="dock"]) .nav-more.open .nav-item { transform-origin: right center; }
-@media (max-width: 900px) {
-  .nav-more { grid-template-rows: none; grid-template-columns: 0fr; transition-property: grid-template-columns; }
-  .nav-more.open { grid-template-columns: 1fr; }
-  .nav-more-in { flex-direction: row; align-items: center; }
-  .nav-more.open .nav-item { transform-origin: right center; }
+.nav-more {
+  position: fixed; z-index: 100; top: 0; left: 0;
+  display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  border: 1px solid var(--line); border-radius: 18px;
+  background: var(--surf2); backdrop-filter: blur(var(--panel-blur));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+  opacity: 0; visibility: hidden; transform: translateY(-8px) scale(.96); transform-origin: top left;
+  transition: opacity calc(.18s * var(--tk, 1)) var(--ease, ease), transform calc(.18s * var(--tk, 1)) var(--ease, ease), visibility 0s calc(.18s * var(--tk, 1));
 }
+.nav-more.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.nav-more.up { transform: translateY(8px) scale(.96); transform-origin: bottom left; }   /* dropped upwards */
+.nav-more.up.open { transform: none; }
+.nav-more-in { display: flex; flex-direction: column; gap: 4px; }
+.nav-more .nav-item { width: 100%; border-radius: 999px; justify-content: flex-start; white-space: nowrap; }
+.nav-more.open .nav-item { animation: navmore-pop calc(.22s * var(--tk, 1)) var(--ease, ease) backwards;
+  animation-delay: calc(var(--i, 0) * 28ms); transform-origin: top left; }   /* straight pop, no fan/rotation */
+@keyframes navmore-pop { from { transform: scale(.5); opacity: 0; } }
+.nav-more.up.open .nav-item { transform-origin: bottom left; }   /* dropped upwards: the items pop from the bottom */
+/* the sliding nav pill only lives in the sidebar, so the dropdown's active item keeps its own accent */
+:host([data-navpill]) .nav-more .nav-item.active { background: var(--accent); color: var(--on-accent, #fff); }
 
 /* B11: per-widget style — font size, density, hidden header, background, variant */
 .widget { --w-fs: ; }

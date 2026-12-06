@@ -95,6 +95,35 @@
     else { dispose?.(); dispose = null; closeLessonWindow?.(); }
   }
 
+  // ---- More dropdown: hang it under its button, in viewport coordinates ----
+  // The panel is a sibling of the scaled .shell, so these are plain viewport pixels: it cannot be clipped by
+  // the nav's scroll and it cannot end up in a random corner. It drops downwards; if there is no room below
+  // (the dock bar sits at the very bottom), it drops upwards instead so it stays on screen.
+  function moreMenuPlace() {
+    const panel = ui?.moreMenu, btn = ui?.moreBtn;
+    if (!panel || !btn) return;
+    const b = btn.getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight, m = 10, gap = 8;
+    panel.style.width = 'max-content';
+    panel.style.maxHeight = 'none';
+    panel.style.overflowY = 'visible';
+    const natW = panel.offsetWidth, natH = panel.offsetHeight;
+    const w = Math.min(Math.max(b.width, 168, natW), vw - 2 * m);
+    panel.style.width = w + 'px';
+    const left = Math.min(Math.max(m, b.left), Math.max(m, vw - m - w));
+    let top = b.bottom + gap, flip = false;
+    if (natH > vh - m - top) {
+      const room = b.top - gap - m;
+      if (room >= Math.min(natH, 140)) { flip = true; top = Math.max(m, b.top - gap - Math.min(natH, room)); }
+      else top = Math.max(m, vh - m - Math.min(natH, 180));
+    }
+    panel.classList.toggle('up', flip);
+    panel.style.left = Math.round(left) + 'px';
+    panel.style.top = Math.round(top) + 'px';
+    panel.style.maxHeight = Math.max(120, vh - top - m) + 'px';
+    panel.style.overflowY = 'auto';
+  }
+
   // ---- settings -> theme variables, background layer, sidebar ----
   function applyAll() {
     if (!host || !ui) return;
@@ -120,6 +149,7 @@
       const showMore = hiddenIds.length > 0;
       ui.moreBtn.hidden = !showMore;
       if (!showMore) moreMenuClose();
+      else if (ui.moreMenu.classList.contains('open')) moreMenuPlace();
     }
     refreshIcons(host.shadowRoot);          // nav, brand, More items and page icons follow the icon style
     const c = settings.nav.collapsed;
@@ -164,23 +194,26 @@
         nav.append(b);
         return b;
       });
-      // B10: hidden pages live behind a "More" item. Clicking More expands them INLINE, straight out of the
-      // button like the macOS Dock — they are ordinary nav items inside the bar/sidebar itself (grid 0fr -> 1fr),
-      // so nothing floats, nothing is clipped by the nav's scroll, and there is no anchor to land in the wrong corner.
+      // B10: hidden pages live behind a "More" item. Clicking More drops a vertical dropdown below the button:
+      // the same pill-shaped nav buttons stacked in a straight column, like another navbar turned vertical.
+      // The panel is a sibling of the scaled .shell (not inside the nav), so the nav's scroll can never clip it
+      // and its position is plain viewport pixels — it can never land in the wrong corner.
       const moreMenu = el('div', 'nav-more');
       const moreMenuIn = el('div', 'nav-more-in');
       moreMenu.append(moreMenuIn);
       const moreBtn = el('button', 'nav-item nav-more-btn');
       moreBtn.append(iconNode('more'), el('span', 'lbl', 'More'));
       moreBtn.title = 'Pages hidden from the sidebar';
+      moreBtn.setAttribute('aria-expanded', 'false');
       moreBtn.onclick = () => {
-        const open = moreMenu.classList.toggle('open');
+        const open = !moreMenu.classList.contains('open');
+        if (open) moreMenuPlace();                     // measure and position it before it appears
+        moreMenu.classList.toggle('open', open);
         moreBtn.classList.toggle('active', open);
-        if (open) requestAnimationFrame(() => placeNavPill(nav));
+        moreBtn.setAttribute('aria-expanded', String(open));
         sfx('expand');
       };
-      nav.append(moreMenu, moreBtn);
-      const moreButtons = [];
+      nav.append(moreBtn);
       const navToggle = el('button', 'nav-item nav-toggle');
       navToggle.append(el('span', 'ico'), el('span', 'lbl'));
       navToggle.onclick = () => { settings.nav.collapsed = !settings.nav.collapsed; settings.onChange?.(); saveSettings(); };
@@ -219,7 +252,8 @@
           } catch { list.replaceChildren(el('div', 'notify-empty', 'No notifications.')); }
         })();
         const closeOnOutside = (ev) => {
-          if (!notifyDropdown.contains(ev.target) && ev.target !== bellBtn) {
+          const path = ev.composedPath?.() ?? [];        // shadow DOM: ev.target is the host, not the dropdown
+          if (!path.includes(notifyDropdown) && !path.includes(bellBtn)) {
             notifyDropdown.remove(); notifyDropdown = null;
             document.removeEventListener('click', closeOnOutside);
           }
@@ -239,16 +273,29 @@
       bgEl.hidden = true;
 
       const shellEl = el('div', 'shell');
-      shellEl.append(nav, content);               // the More expansion lives inside the nav (inline)
+      shellEl.append(nav, content);
       shellEl.hidden = true;
 
       fab = el('button', 'fab', 'Custom view');
       fab.onclick = () => setActive(!state.enabled);
 
-      moreMenuClose = () => { ui?.moreMenu?.classList.remove('open'); ui?.moreBtn?.classList.remove('active'); };
-      document.addEventListener('pointerdown', e => { if (ui?.moreMenu?.classList.contains('open') && !e.target.closest?.('.nav-more, .nav-more-btn')) moreMenuClose(); });
+      moreMenuClose = () => {
+        ui?.moreMenu?.classList.remove('open', 'up');
+        ui?.moreBtn?.classList.remove('active');
+        ui?.moreBtn?.setAttribute('aria-expanded', 'false');
+      };
+      // Shadow DOM: the event target is retargeted to the host element, so closest() never finds the button.
+      // Use the composed path instead. This also closes on "click", not "pointerdown": a pointerdown close
+      // collapses the panel before the item's click lands, which made the hidden pages unclickable.
+      document.addEventListener('click', e => {
+        if (!ui?.moreMenu?.classList.contains('open')) return;
+        const path = e.composedPath?.() ?? [];
+        if (path.includes(ui.moreMenu) || path.includes(ui.moreBtn)) return;
+        moreMenuClose();
+      });
+      window.addEventListener('resize', () => { if (ui?.moreMenu?.classList.contains('open')) moreMenuPlace(); });
       ui = { shell: shellEl, bg: bgEl, nav, title, sub, main, navButtons, navToggle, moreBtn, moreMenu, moreMenuIn };
-      root.append(style, bgEl, shellEl, fab);
+      root.append(style, bgEl, shellEl, fab, moreMenu);   // the dropdown lives outside the scaled .shell, so nothing clips it
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();
       initFx(root, main);
