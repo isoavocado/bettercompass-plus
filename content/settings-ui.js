@@ -316,7 +316,27 @@ function renderSettings(container, ctx) {
   };
   const bgActions = el('div', 'set-actions');
   bgActions.append(pick, clear, file);
-  bg.append(bgActions, bgNote);
+  // ... or from a web address (the site has to allow other sites to use its pictures)
+  const urlBox = el('input', 'bg-url');
+  urlBox.type = 'text'; urlBox.placeholder = 'Or paste a picture address: https://…'; urlBox.setAttribute('aria-label', 'Background image address');
+  for (const k of ['keydown', 'keyup', 'keypress']) urlBox.addEventListener(k, e => e.stopPropagation());
+  const useUrl = button('Use this picture', async () => {
+    const address = urlBox.value.trim();
+    if (!address) { bgNote.textContent = 'Paste the address of a picture first.'; return; }
+    bgNote.textContent = 'Downloading…';
+    try {
+      const r = await browser.runtime.sendMessage({ type: 'fetchImage', url: address });
+      if (!r?.ok) throw new Error(r?.error || 'no answer from the extension');
+      const bytes = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+      await setBgImage(await imageFileToDataUrl(new File([bytes], 'wallpaper', { type: r.type })));
+      applyBackground(root); refractCtlHook(); colours.redraw();
+      urlBox.value = ''; bgNote.textContent = '';
+    } catch (err) { bgNote.textContent = `Couldn't use that address. ${err.message}`; }
+  });
+  urlBox.addEventListener('keydown', e => { if (e.key === 'Enter') useUrl.click(); });
+  const urlRow = el('div', 'set-actions url-row');
+  urlRow.append(urlBox, useUrl);
+  bg.append(bgActions, urlRow, bgNote);
   slider(bg, 'Image blur', A(), 'bgBlur', [0, 40], v => `${v}px`);
   slider(bg, 'Image darkening', A(), 'bgDim', [0, 80], v => `${v}%`);
   syncAll();

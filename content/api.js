@@ -446,6 +446,45 @@ function getClassLessons(instanceId) {
   return promise;
 }
 
+// GetLessonsByInstanceId returns the whole class (an "activity") with every one of its lessons under `Instances`.
+const classInstances = d => (Array.isArray(d?.Instances) ? d.Instances : asList(d).filter(x => x && typeof x === 'object' && x.id != null && !Array.isArray(x)));
+
+// What changed for one lesson (a covering teacher, a different room, cancelled), read from the class's lesson list. The timetable
+// itself only carries the original teacher and room, so this is what makes changes show up there. Shares the class cache.
+async function getInstanceChanges(instanceId) {
+  const inst = classInstances(await getClassLessons(instanceId)).find(x => String(x.id) === String(instanceId));
+  if (!inst) return null;
+  const mgr = (inst.managers ?? [])[0] ?? {}, loc = (inst.locations ?? [])[0] ?? {};
+  const roomName = d => d?.longName || d?.shortName || '';
+  return {
+    teacher: mgr.CoveringName || '', teacherWas: mgr.ManagerName || inst.ManagerTextReadable || '',
+    room: roomName(loc.CoveringLocationDetails), roomWas: roomName(loc.LocationDetails) || roomName(inst.LocationDetails) || inst.l || '',
+    cancelled: inst.RunningStatus === false,
+  };
+}
+
+// ---- a class's resources (Wiki.svc): folders and files the teacher shared ----
+const classResourceCache = new Map();
+function getClassResources(activityId) {
+  const key = String(activityId);
+  const hit = classResourceCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.promise;
+  const promise = (async () => {
+    const res = await fetch('/Services/Wiki.svc/GetActivityAndSubjectResourcesNode?sessionstate=readonly', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ activityId: key }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    return json.d ?? json;
+  })();
+  classResourceCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => classResourceCache.delete(key));
+  return promise;
+}
+const resourceFileUrl = (fileAssetId, nodeId) => `/Services/FileAssets.svc/DownloadFile?id=${encodeURIComponent(fileAssetId)}&nodeId=${encodeURIComponent(nodeId)}`;
+
 // ---- lesson plan content (Services/FileAssets.svc) ----
 // id = lp.fileAssetId, nodeId = lp.wnid. The response is an HTML (or XML-ish) document.
 async function fetchPlanHtml(fileAssetId, nodeId, signal) {

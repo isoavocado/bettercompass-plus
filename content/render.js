@@ -294,8 +294,50 @@ function buildView(events, start, end, { skipWeekends = true } = {}) {
   return root;
 }
 
+// ---- covering teachers and room changes on the timetable ----
+// The calendar only has the original teacher and room. For lessons that haven't finished, ask for the class's lesson list (one request
+// per class, shared with the lesson window) and write any change onto the card in red.
+function applyChange(card, ch) {
+  const teacherChanged = !!ch.teacher && ch.teacher !== ch.teacherWas;
+  const roomChanged = !!ch.room && ch.room !== ch.roomWas;
+  const notes = [];
+  if (teacherChanged) {
+    const t = card.querySelector('.meta .teacher');
+    if (t) { t.textContent = ch.teacher; t.classList.add('changed'); }
+    notes.push(`${ch.teacher} is covering${ch.teacherWas ? ` for ${ch.teacherWas}` : ''}`);
+  }
+  if (roomChanged) {
+    const r = card.querySelector('.title .room');
+    if (r) { r.textContent = ch.room; r.classList.add('changed'); }
+    notes.push(`Room changed${ch.roomWas ? ` from ${ch.roomWas}` : ''} to ${ch.room}`);
+  }
+  if (ch.cancelled) card.classList.add('cancelled');
+  card.classList.toggle('has-change', teacherChanged || roomChanged);
+  if (notes.length) card.title = `${card.title}\n${notes.join('\n')}`;
+  return { teacherChanged, roomChanged };
+}
 
-// Opens or closes a block with a height animation (the block keeps its own padding and border; they animate too).
+async function annotateChanges(root, isDead = () => false) {
+  const cutoff = Date.now() - 60 * 60 * 1000;                // an hour of grace; finished lessons don't change
+  const byClass = new Map();
+  for (const card of root.querySelectorAll('.period[data-iid]')) {
+    if (Number(card.dataset.finish || 0) < cutoff) continue;
+    const k = activityIdOf(card.dataset.iid);
+    if (!byClass.has(k)) byClass.set(k, []);
+    byClass.get(k).push(card);
+  }
+  const queue = [...byClass.values()];
+  let next = 0;
+  const worker = async () => {
+    while (next < queue.length && !isDead()) {
+      const cards = queue[next++];
+      for (const card of cards) {
+        try { const ch = await getInstanceChanges(card.dataset.iid); if (ch && !isDead()) applyChange(card, ch); } catch { break; }
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+}
 // `done` runs once it has finished. Respects the animation speed setting and "reduce motion".
 function slideToggle(node, show, done) {
   const F = settings.appearance.fx;

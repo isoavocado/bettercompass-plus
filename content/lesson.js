@@ -165,7 +165,53 @@ function buildLessonBody(L) {
   const plan = lwCard('📄', 'Lesson plan', buildPlanBox(L));
   plan.classList.add('lw-plan');
   body.append(plan);
+  body.append(buildResourcesCard(L));
   return body;
+}
+
+// the folders and files the teacher has shared with the class
+function buildResourceNode(node, depth) {
+  const kids = (node.children ?? []).map(c => buildResourceNode(c, depth + 1)).filter(Boolean);
+  const content = node.content;
+  if (content?.fileAssetId || content?.url) {
+    const row = el('a', 'res-file');
+    const link = content.url && !content.fileAssetId;
+    row.href = link ? content.url : resourceFileUrl(content.fileAssetId, node.id);
+    row.target = '_blank'; row.rel = 'noopener noreferrer';
+    if (!link) row.setAttribute('download', content.filename || node.name || '');
+    row.title = link ? 'Open the link' : 'Download ' + (content.filename || '').trim();
+    row.append(iconNode(link ? 'link' : 'reports'), el('span', 'res-name', node.name || content.filename || 'File'));
+    const ext = (content.filename || '').split('.').pop();
+    if (!link && ext && ext.length <= 5) row.append(el('span', 'chip', ext.toUpperCase()));
+    return row;
+  }
+  if (!kids.length) return null;                             // empty folders are noise
+  const box = el('div', 'res-folder');
+  const head = el('button', 'res-head');
+  head.type = 'button';
+  const chev = el('span', 'tg-chev');
+  chev.append(iconNode('down'));
+  head.append(chev, el('span', 'res-name', (node.name || '').replace(/^Class:\s*/i, '') || 'Resources'), el('span', 'muted res-count', String(kids.length)));
+  const inner = el('div', 'res-body');
+  inner.append(...kids);
+  const open = depth <= 1;
+  inner.hidden = !open;
+  head.setAttribute('aria-expanded', String(open));
+  head.onclick = () => { const show = inner.hidden; head.setAttribute('aria-expanded', String(show)); slideToggle(inner, show); };
+  box.append(head, inner);
+  return box;
+}
+
+function buildResourcesCard(L) {
+  const holder = el('div', 'res-tree');
+  holder.append(el('p', 'status', 'Loading resources…'));
+  const card = lwCard('📁', 'Class resources', holder);
+  card.classList.add('lw-res');
+  getClassResources(activityIdOf(L.instanceId)).then(root => {
+    const nodes = (root?.children ?? []).map(c => buildResourceNode(c, 1)).filter(Boolean);
+    holder.replaceChildren(...(nodes.length ? nodes : [el('p', 'status', 'No resources have been shared for this class.')]));
+  }).catch(err => holder.replaceChildren(el('p', 'status', `Could not load the class resources (${err.message}).`)));
+  return card;
 }
 
 const lessonDate = L => !L.start ? '' :

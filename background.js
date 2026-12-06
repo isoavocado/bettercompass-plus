@@ -40,11 +40,36 @@ async function senderAllowed(sender) {
   return (await customOrigins()).some(o => url.startsWith(`${o}/`));
 }
 
+// ---- a picture from a web address (for the background image) ----
+// Only https, never local or private addresses, images only, 20 MB at most. The site has to allow other sites to read its images (CORS).
+const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[?::1?\]?$|\[?f[cd][0-9a-f]{2}:)/i;
+const IMAGE_MAX = 20 * 1024 * 1024;
+async function fetchImage(raw) {
+  let url;
+  try { url = new URL(String(raw).trim()); } catch { return { ok: false, error: 'That is not a web address.' }; }
+  if (url.protocol !== 'https:') return { ok: false, error: 'The address has to start with https://.' };
+  if (PRIVATE_HOST.test(url.hostname)) return { ok: false, error: 'That address is not reachable from here.' };
+  let res;
+  try { res = await fetch(url.href, { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' }); }
+  catch { return { ok: false, error: "That site doesn't allow other websites to use its images. Save the picture and choose the file instead." }; }
+  if (PRIVATE_HOST.test(new URL(res.url || url.href).hostname)) return { ok: false, error: 'That address is not reachable from here.' };
+  if (!res.ok) return { ok: false, error: `The site answered ${res.status}.` };
+  const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!/^image\/(png|jpe?g|webp|gif|avif)$/.test(type)) return { ok: false, error: 'That address is not a picture (png, jpg, webp, gif or avif).' };
+  if (Number(res.headers.get('content-length') || 0) > IMAGE_MAX) return { ok: false, error: 'That picture is over 20 MB.' };
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.length > IMAGE_MAX) return { ok: false, error: 'That picture is over 20 MB.' };
+  let bin = '';
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return { ok: true, type, data: btoa(bin) };
+}
+
 browser.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type === 'openOptions') { browser.runtime.openOptionsPage(); return Promise.resolve({ ok: true }); }
   // from the options page (an extension page, not a tab)
   if (msg?.type === 'registerOrigin' && !sender.tab) return registerOrigin(String(msg.origin)).then(() => ({ ok: true }), err => ({ ok: false, error: String(err?.message || err) }));
   if (msg?.type === 'unregisterOrigin' && !sender.tab) return unregisterOrigin(String(msg.origin)).then(() => ({ ok: true }));
+  if (msg?.type === 'fetchImage') return senderAllowed(sender).then(yes => (yes ? fetchImage(msg.url) : { ok: false, error: 'not allowed' }));
   if (msg?.type !== 'fetchJson') return undefined;
   return (async () => {
     if (!(await senderAllowed(sender))) return { ok: false, error: 'not allowed' };
