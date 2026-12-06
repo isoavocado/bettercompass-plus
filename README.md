@@ -7,7 +7,7 @@ A Firefox extension that replaces the [Compass](https://www.compass.education/) 
 
 ![Built with Claude](https://shields.io)
 
-AI Disclosure: This project was built using Cline, an AI-assisted development tool. All code has been reviewed, tested, and verified by a human developer.
+AI Disclosure: This project was built using Cline, an AI-assisted development tool. All code has been reviewed, tested (n't), and verified by a human developer.
 
 ## Install (from source)
 
