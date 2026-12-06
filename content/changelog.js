@@ -9,9 +9,9 @@ const CHANGELOG = [
   { v: '0.37.2', groups: [
     { h: 'Fixed', items: [
       "**Page-title icon is visible again**: with Visual flair on, the gradient-clipped title made the icon's `currentColor` transparent (and an empty `::before` badge sat next to it). The icon now renders in its own tinted badge with a real colour.",
-      "**\"More\" expands inline, straight out of the button like the macOS Dock**: the hidden pages are now ordinary nav items that unfold inside the bar/sidebar right next to the More button (sideways in the studio pill and dock bar, upwards in the classic sidebar), with a small staggered pop. The old floating panel — which could land in the top-left corner — is gone.",
+      "**\"More\" expands inline, straight out of the button**: the hidden pages are now ordinary nav items that unfold inside the bar/sidebar right next to the More button (sideways in the studio pill and dock bar, upwards in the classic sidebar), with a small staggered pop. The old floating panel, which could land in the top-left corner, is gone.",
       "**Liquid glass is no longer laggy**: the WebGL layer now renders at 1× device pixels (a blurred backdrop doesn't need retina) and skips the redraw entirely on frames where nothing moved, instead of repainting the whole window on every hover poke.",
-      "**3D tilt works again with liquid glass on**: rotation is no longer disabled under refraction — the glass layer redraws at the card's tilted box each frame (at half tilt strength, so the rim never separates from the card).",
+      "**3D tilt works again with liquid glass on**: rotation is no longer disabled under refraction: the glass layer redraws at the card's tilted box each frame (at half tilt strength, so the rim never separates from the card).",
     ] },
   ] },
   { v: '0.37.1', groups: [
