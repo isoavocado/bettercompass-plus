@@ -6,7 +6,7 @@
   const state = { enabled: false, view: 'home' };
   let host, ui, fab, refractCtl = null;
   let moreMenuClose = () => {};
-  let dispose = null, mounting = false, applied = false, prevOverflow = '';
+  let dispose = null, mounting = false, applied = false, prevOverflow = '', resizeHooked = false;
 
   const comingSoon = name => container => {
     const card = el('section', 'card');
@@ -21,20 +21,21 @@
   };
 
   // Add new pages here.
+  // icon is an ICON_EMOJI key (icons.js), so iconNode() can render it as SVG or emoji per the icon-style setting.
   const VIEWS = [
-    { id: 'home',    icon: '🏠', label: 'Home',           render: renderHome },
-    { id: 'timetable', icon: '🗓️', label: 'Calendar',   render: renderTimetablePage },
-    { id: 'news',    icon: '📰', label: 'News feed',      render: renderNews },
-    { id: 'tasks',   icon: '✅', label: 'Learning tasks', render: renderTasks },
-    { id: 'events',  icon: '🎟️', label: 'Events',         render: renderEvents },
-    { id: 'reports', icon: '📄', label: 'Reports',        render: renderReports },
-    { id: 'notifications', icon: '🔔', label: 'Notifications', render: renderNotifications },
-    { id: 'staff',   icon: '👥', label: 'Staff',          render: renderStaff },
-    { id: 'rooms',   icon: '📍', label: 'Locations',      render: renderRooms },
-    { id: 'classes', icon: '📚', label: 'Classes',        render: renderClasses },
-    { id: 'attendance', icon: '📊', label: 'Attendance',  render: renderAttendance },
-    { id: 'changelog', icon: '🆕', label: "What's new",  render: renderChangelog },
-    { id: 'settings', icon: '⚙️', label: 'Settings',      render: renderSettings },
+    { id: 'home',    icon: 'home',      label: 'Home',           render: renderHome },
+    { id: 'timetable', icon: 'calendar', label: 'Calendar',     render: renderTimetablePage },
+    { id: 'news',    icon: 'news',      label: 'News feed',      render: renderNews },
+    { id: 'tasks',   icon: 'tasks',     label: 'Learning tasks', render: renderTasks },
+    { id: 'events',  icon: 'events',    label: 'Events',         render: renderEvents },
+    { id: 'reports', icon: 'reports',   label: 'Reports',        render: renderReports },
+    { id: 'notifications', icon: 'bell', label: 'Notifications', render: renderNotifications },
+    { id: 'staff',   icon: 'staff',     label: 'Staff',          render: renderStaff },
+    { id: 'rooms',   icon: 'rooms',     label: 'Locations',      render: renderRooms },
+    { id: 'classes', icon: 'classes',   label: 'Classes',        render: renderClasses },
+    { id: 'attendance', icon: 'attendance', label: 'Attendance', render: renderAttendance },
+    { id: 'changelog', icon: 'whatsnew', label: "What's new",    render: renderChangelog },
+    { id: 'settings', icon: 'settings', label: 'Settings',       render: renderSettings },
   ];
 
   // ---- persisted UI state ----
@@ -107,7 +108,7 @@
       for (const v of VIEWS) {
         if (!hiddenIds.includes(v.id)) continue;
         const b = el('button', 'nav-item nav-more-item');
-        b.append(el('span', 'ico', v.icon), el('span', 'lbl', v.label));
+        b.append(iconNode(v.icon), el('span', 'lbl', v.label));
         b.dataset.id = v.id;
         b.onclick = () => { sfx('nav'); moreMenuClose(); show(v.id, true); };   // B10: More can open hidden pages
         ui.moreMenu.append(b);
@@ -115,7 +116,9 @@
       const showMore = hiddenIds.length > 0;
       ui.moreBtn.hidden = !showMore;
       if (!showMore) moreMenuClose();
+      anchorMoreMenu();
     }
+    refreshIcons(host.shadowRoot);          // nav, brand, More items and page icons follow the icon style
     const c = settings.nav.collapsed;
     ui.shell.classList.toggle('nav-collapsed', c);
     ui.navToggle.querySelector('.ico').textContent = c ? '»' : '«';
@@ -125,6 +128,28 @@
     refractCtl?.update();
   }
   settings.onChange = applyAll;
+
+  // B10 (v0.37.1): the More panel is a floating vertical "studio bar" anchored to the More button. Where it
+  // sits depends on the layout: right of the sidebar (classic), under the top pill (studio), or dropped down
+  // from the top of the screen (dock — the bar is at the bottom, so the panel expands downwards from the top).
+  // It is a child of .shell (not .nav) so the nav's horizontal scroll can never clip it.
+  function anchorMoreMenu() {
+    const { nav, moreBtn, moreMenu } = ui ?? {};
+    if (!nav || !moreBtn || !moreMenu) return;
+    const layout = settings.appearance.layout;
+    moreMenu.style.transform = '';
+    if (layout === 'dock') {
+      moreMenu.style.left = (nav.offsetLeft + moreBtn.offsetLeft + moreBtn.offsetWidth / 2) + 'px';
+      moreMenu.style.top = '12px';
+      moreMenu.style.transform = 'translateX(-50%)';          // centre the bar on the More button
+    } else if (layout === 'studio') {
+      moreMenu.style.left = (nav.offsetLeft + moreBtn.offsetLeft) + 'px';
+      moreMenu.style.top = (nav.offsetTop + nav.offsetHeight + 12) + 'px';
+    } else {
+      moreMenu.style.left = (nav.offsetLeft + nav.offsetWidth + 12) + 'px';
+      moreMenu.style.top = (nav.offsetTop + moreBtn.offsetTop) + 'px';
+    }
+  }
 
   // ---- mounting ----
   async function mount() {
@@ -147,29 +172,29 @@
       const nav = el('aside', 'nav');
       nav.append(el('div', 'nav-pill'));
       const brand = el('div', 'brand');
-      brand.append(el('span', 'ico', '🧭'), el('span', 'lbl', 'Compass'));
+      brand.append(iconNode('compass'), el('span', 'lbl', 'Compass'));
       nav.append(brand);
       const navButtons = VIEWS.map(v => {
         const b = el('button', 'nav-item');
-        b.append(el('span', 'ico', v.icon), el('span', 'lbl', v.label));
+        b.append(iconNode(v.icon), el('span', 'lbl', v.label));
         b.title = v.label;                                  // shown when the sidebar is collapsed to icons
         b.dataset.id = v.id;
         b.onclick = () => { sfx('nav'); show(v.id); };
         nav.append(b);
         return b;
       });
-      // B10: hidden pages live behind a "More" item that expands in place
+      // B10: hidden pages live behind a "More" item; the panel itself floats in the shell (see anchorMoreMenu)
       const moreMenu = el('div', 'nav-more');
       moreMenu.hidden = true;
       const moreBtn = el('button', 'nav-item nav-more-btn');
-      moreBtn.append(el('span', 'ico', '⋯'), el('span', 'lbl', 'More'));
+      moreBtn.append(iconNode('more'), el('span', 'lbl', 'More'));
       moreBtn.title = 'Pages hidden from the sidebar';
       moreBtn.onclick = () => {
         moreMenu.hidden = !moreMenu.hidden;
         moreBtn.classList.toggle('active', !moreMenu.hidden);
         sfx('expand');
       };
-      nav.append(moreBtn, moreMenu);
+      nav.append(moreBtn);
       const moreButtons = [];
       const navToggle = el('button', 'nav-item nav-toggle');
       navToggle.append(el('span', 'ico'), el('span', 'lbl'));
@@ -229,7 +254,7 @@
       bgEl.hidden = true;
 
       const shellEl = el('div', 'shell');
-      shellEl.append(nav, content);
+      shellEl.append(nav, content, moreMenu);      // moreMenu is position:absolute, so it leaves the grid flow
       shellEl.hidden = true;
 
       fab = el('button', 'fab', 'Custom view');
@@ -241,6 +266,7 @@
       root.append(style, bgEl, shellEl, fab);
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();
+      if (!resizeHooked) { resizeHooked = true; addEventListener('resize', () => anchorMoreMenu()); }
       initFx(root, main);
       refractCtl = initRefraction(root, main);
       refractPoke = ms => refractCtl?.live?.(ms);

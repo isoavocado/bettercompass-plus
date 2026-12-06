@@ -6,6 +6,13 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.37.1', groups: [
+    { h: 'Fixed', items: [
+      "**Dock layout** actually docks now: the grid rows are assigned explicitly, so the navigation bar sits along the bottom with the page above it (auto-placement had put the nav in the top row). The bar is full-width, hides its scrollbar, and the collapse button is hidden (it makes no sense on a bottom bar).",
+      "**The \"More\" menu** no longer gets clipped by the nav's horizontal scroll: it is now a floating vertical studio bar anchored to the More button — to the right of the sidebar (classic), under the top pill (studio), or dropped down from the top of the screen (dock) — and it expands downwards to reveal the hidden pages.",
+      "**Icon styles work everywhere**: the SVG icon set (Phosphor Icons, MIT) is now actually bundled in `icons-data.js` instead of a placeholder, the sidebar/brand/More icons are built with `iconNode()` so they follow the chosen style, and SVGs are sized correctly next to text.",
+    ] },
+  ] },
   { v: '0.37.0', groups: [
     { h: 'Fixed', items: [
       "**The extension failing to load at all** on some installs — two pages (Reports, Notifications) had a missing closing brace that hid their render functions, which stopped the whole app from mounting.",
