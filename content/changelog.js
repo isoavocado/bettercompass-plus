@@ -6,6 +6,33 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.36.0', groups: [
+    { h: 'Fixed', items: [
+      \"**Page-title icons** now show a real icon instead of reading the icon name as text.\",
+      \"**Covering teacher** now shows the covering teacher's photo and code instead of the original teacher's.\",
+      \"**Classes** now show student attendee counts pulled from each lesson's detail.\",
+      \"**Tasks page** margins reduced and glass layers no longer separate on task and grade cards.\",
+      \"**3D tilt** works again even when refraction is on (glass layer follows the card).\",
+      \"**Dropdowns** get custom styling with animation instead of plain browser selects.\",
+    ] },
+    { h: 'Added', items: [
+      \"**Adjustable page margins and gap** (Settings > Pages) so you can control whitespace around content.\",
+      \"**Notifications bell** in the top corner opens a dropdown of recent notifications; toasts still appear.\",
+      \"**Timetable page renamed to Calendar** in the sidebar.\",
+      \"**Staff list** can now be sorted by last or first name, and grouped alphabetically by name headings.\",
+      \"**Highlight days with a chosen subject** (Settings > Appearance > Highlight subject) on the Calendar, month and term views.\",
+    ] },
+  ] },
+  { v: '0.35.0', groups: [
+    { h: 'Added', items: [
+      "**Download staff photos** from the Staff page: a download button on each person once their photo has loaded, click a photo to see it larger, and a **Download photos** button on the page that saves everyone listed (the ones Compass shares photos for) as one zip file.",
+      "**Use it on any Compass address.** Any address ending in `.compass.education` now works with no setup. For an address that ends differently, open the extension's options (or Settings > Advanced) and add it; Firefox asks you to allow it, and you can remove it again.",
+      "A **README** with install steps, permissions and privacy notes, ready for a public repository.",
+    ] },
+    { h: 'Fixed', items: [
+      "**Learning task groups** (and the event months, the month calendar and the settings tab rail) now get the liquid glass, including refraction, like the other panels.",
+    ] },
+  ] },
   { v: '0.34.0', groups: [
     { h: 'Added', items: [
       "**Download staff photos** from the Staff page: a download button on each person once their photo has loaded, click a photo to see it larger, and a **Download photos** button on the page that saves everyone listed (the ones Compass shares photos for) as one zip file.",
