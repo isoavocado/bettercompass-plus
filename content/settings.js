@@ -10,7 +10,7 @@ const SETTINGS_DEFAULT = {
     softEdges: true,           // content fades out where it scrolls under the header instead of being cut off
     pageMargin: 16,            // px, page margins on left/right
     pageGap: 16,               // px, gap between page sections
-    newsLayout: 'list',        // list | grid
+    newsLayout: 'split',       // split | list (legacy grid values migrate to list once)
     iconStyle: 'regular',      // regular | bold | fill | duotone | emoji  (see icons.js)
     font: { family: 'system', custom: '' },   // system | rounded | humanist | serif | friendly | mono | custom (names you type) | file (one you uploaded)
     listColumns: 'auto',       // auto | 1 | 2 | 3  (tasks, staff, locations)
@@ -83,7 +83,7 @@ const SETTINGS_DEFAULT = {
     cancelled: 'grey',         // grey | hide | normal
     tint: 35,                  // card colour strength, %
   },
-  nav: { hidden: [], collapsed: false },   // page ids hidden from the sidebar; collapsed = icons only
+  nav: { hidden: [], collapsed: false, order: [] },   // visibility, icon-only rail, and optional pinned-page order
   sound: {
     on: false, volume: 40, pack: 'soft',          // soft | retro | none; per-effect switches below
     effects: { click: true, nav: true, window: true, toggle: true, expand: true, success: true, error: true, notify: true },
@@ -94,6 +94,8 @@ const SETTINGS_DEFAULT = {
 const clone = o => JSON.parse(JSON.stringify(o));
 const settings = clone(SETTINGS_DEFAULT);
 settings.onChange = null;      // set by main.js
+const NAV_VIEW_ORDER = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'changelog', 'settings'];
+const NAV_VIEW_IDS = new Set(NAV_VIEW_ORDER);
 
 const SETTING_LIMITS = {
   fontSize: [11, 22], scale: [70, 150], radius: [0, 24],
@@ -170,7 +172,8 @@ function sanitiseSettings(raw) {
   A.layout = oneOf(a.layout, ['classic', 'studio', 'dock'], A.layout);
   A.flair = oneOf(a.flair, ['off', 'subtle', 'bold'], A.flair);
   A.softEdges = bool(a.softEdges, A.softEdges);
-  A.newsLayout = oneOf(a.newsLayout, ['list', 'grid'], A.newsLayout);
+  // v0.38 replaced the card grid with a reading pane; existing grid users keep a familiar list instead.
+  A.newsLayout = a.newsLayout === 'grid' ? 'list' : oneOf(a.newsLayout, ['split', 'list'], A.newsLayout);
   A.iconStyle = oneOf(String(a.iconStyle), (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : [['regular','Line'],['bold','Bold'],['fill','Solid'],['duotone','Two-tone'],['emoji','Emoji']]).map(x => x[0]), A.iconStyle);
   A.listColumns = oneOf(String(a.listColumns), ['auto', '1', '2', '3'], A.listColumns);
   A.rawMarkup = bool(a.rawMarkup, A.rawMarkup);
@@ -217,8 +220,12 @@ function sanitiseSettings(raw) {
   T.tint = num(t.tint, 'tint', T.tint);
 
   out.nav.hidden = Array.isArray(raw.nav?.hidden)
-    ? raw.nav.hidden.filter(x => typeof x === 'string' && x !== 'home' && x !== 'settings') : [];
+    ? [...new Set(raw.nav.hidden.filter(x => NAV_VIEW_IDS.has(x) && x !== 'home' && x !== 'settings'))] : [];
   out.nav.collapsed = !!raw.nav?.collapsed;
+  // Preserve the user's saved prefix, then append pages omitted by an older or partial order.
+  const savedOrder = Array.isArray(raw.nav?.order)
+    ? raw.nav.order.filter(x => NAV_VIEW_IDS.has(x)) : [];
+  out.nav.order = [...new Set([...savedOrder, ...NAV_VIEW_ORDER])];
   return out;
 }
 
@@ -230,8 +237,30 @@ function replaceSettings(next) {
   settings.sound = s.sound;
 }
 
+// Migration flags share one storage object. Serialise read/merge/write cycles so independent
+// migrations cannot overwrite each other's markers when pages load at the same time.
+let migrationWrites = Promise.resolve();
+function markMigration(key) {
+  const write = async () => {
+    const { migrations } = await browser.storage.local.get('migrations');
+    await browser.storage.local.set({ migrations: { ...(migrations ?? {}), [key]: true } });
+  };
+  migrationWrites = migrationWrites.catch(() => {}).then(write);
+  return migrationWrites;
+}
+
 async function loadSettings() {
-  replaceSettings((await browser.storage.local.get('settings')).settings);
+  const [settingsStore, migrationStore] = await Promise.all([
+    browser.storage.local.get('settings'), browser.storage.local.get('migrations'),
+  ]);
+  replaceSettings(settingsStore.settings);
+  // v0.38: the old card grid becomes a readable single column. Keep this separate from Home's
+  // layout migrations so loading appearance settings can never rewrite widget positions.
+  const legacyNewsGrid = settingsStore.settings?.appearance?.newsLayout === 'grid';
+  if (legacyNewsGrid && !migrationStore.migrations?.newsLayoutList) {
+    await saveSettings({ now: true });
+    await markMigration('newsLayoutList').catch(() => {});
+  }
   loadFontFile();
 }
 
@@ -246,11 +275,12 @@ function saveSettings({ now = false } = {}) {
     settingsDirty = false;
     const rev = Math.random().toString(36).slice(2);
     myRevs.add(rev);
-    Promise.resolve(browser.storage.local.set({
+    return Promise.resolve(browser.storage.local.set({
       settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, sound: settings.sound, rev },
     })).catch(() => {});
   };
-  if (now) write(); else settingsTimer = setTimeout(write, 300);
+  if (now) return write();
+  settingsTimer = setTimeout(write, 300);
 }
 // leaving the page or switching tab: write anything still waiting for its delay
 addEventListener('visibilitychange', () => { if (document.hidden && settingsDirty) saveSettings({ now: true }); });

@@ -6,7 +6,9 @@
   const state = { enabled: false, view: 'home' };
   let host, ui, fab, refractCtl = null;
   let moreMenuClose = () => {};
+  let closePalette = null, closeProfile = null;
   let dispose = null, mounting = false, applied = false, prevOverflow = '';
+  let shellCleanup = () => {};
 
   const comingSoon = name => container => {
     const card = el('section', 'card');
@@ -38,6 +40,11 @@
     { id: 'settings', icon: 'settings', label: 'Settings',       render: renderSettings },
   ];
 
+  const orderedViews = () => [...VIEWS].sort((a, b) => {
+    const ai = settings.nav.order.indexOf(a.id), bi = settings.nav.order.indexOf(b.id);
+    return (ai < 0 ? VIEWS.length : ai) - (bi < 0 ? VIEWS.length : bi);
+  });
+
   // ---- persisted UI state ----
   async function loadState() {
     const { prefs } = await browser.storage.local.get('prefs');
@@ -61,15 +68,18 @@
     ui.title.append(iconNode(view.icon), document.createTextNode(' ' + view.label));
     ui.sub.textContent = new Date().toLocaleDateString(undefined,
       { weekday: 'long', day: 'numeric', month: 'long' });
-    ui.main.replaceChildren();
+    ui.main.scrollTop = 0;
+    ui.pageHead.classList.remove('scrolled');
+    ui.pageActions.replaceChildren();
+    ui.pageBody.replaceChildren();
     try {
-      dispose = view.render(ui.main, { show, views: VIEWS }) ?? null;
+      dispose = view.render(ui.pageBody, { show, views: VIEWS, pageActions: ui.pageActions }) ?? null;
       fxEnter(ui.main);
       placeNavPill(ui.nav);
     } catch (err) {
       console.error('[Compass Timetable]', err);
       sfx('error');
-      ui.main.replaceChildren(el('p', 'status', `This page failed to render (${err.message}).`));
+      ui.pageBody.replaceChildren(el('p', 'status', `This page failed to render (${err.message}).`));
     }
   }
 
@@ -84,7 +94,9 @@
     applyAll();                                   // cssText above wipes the theme variables set on the host
     ui.shell.hidden = !on;
     ui.bg.hidden = !on;
-    fab.textContent = on ? 'Show original' : 'Custom view';
+    fab.hidden = on;                            // the app-bar button takes over while BetterCompass is visible
+    fab.textContent = 'Custom view';
+    ui.appToggle.textContent = 'Show original';
 
     if (on && !applied) prevOverflow = document.documentElement.style.overflow;
     document.body.inert = on;
@@ -92,7 +104,7 @@
     applied = on;
 
     if (on) show(state.view);
-    else { dispose?.(); dispose = null; closeLessonWindow?.(); }
+    else { dispose?.(); dispose = null; closeLessonWindow?.(); closePalette?.(); closeProfile?.(); }
   }
 
   // ---- More dropdown: hang it under its button, in viewport coordinates ----
@@ -131,12 +143,16 @@
     applyBackground(host.shadowRoot);
     updateEdgeFade(ui.main);
     const hiddenIds = settings.nav.hidden;
+    const rank = id => { const i = settings.nav.order.indexOf(id); return i < 0 ? VIEWS.length : i; };
+    for (const { ids, group } of ui.navGroups ?? []) group.append(...[...ids].sort((a, b) => rank(a) - rank(b)).map(id => ui.navButtons.find(b => b.dataset.id === id)));
     for (const b of ui.navButtons) b.hidden = hiddenIds.includes(b.dataset.id);
+    if (closeProfile) closeProfile();
+    if (closePalette) closePalette();
     // rebuild the More expansion from the hidden views
     if (ui.moreMenu) {
       ui.moreMenuIn.replaceChildren();
       let i = 0;
-      for (const v of VIEWS) {
+      for (const v of orderedViews()) {
         if (!hiddenIds.includes(v.id)) continue;
         const b = el('button', 'nav-item nav-more-item');
         b.append(iconNode(v.icon), el('span', 'lbl', v.label));
@@ -169,6 +185,8 @@
     try {
       dispose?.();
       dispose = null;
+      shellCleanup();
+      shellCleanup = () => {};
       await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos()]);
 
       host = document.createElement('div');
@@ -181,19 +199,32 @@
       } catch (e) { console.warn('[Compass Timetable] CSS failed to load', e); }
 
       const nav = el('aside', 'nav');
+      nav.setAttribute('aria-label', 'Pages');
       nav.append(el('div', 'nav-pill'));
-      const brand = el('div', 'brand');
-      brand.append(iconNode('compass'), el('span', 'lbl', 'Compass'));
-      nav.append(brand);
-      const navButtons = VIEWS.map(v => {
+      const buttonById = new Map(VIEWS.map(v => {
         const b = el('button', 'nav-item');
         b.append(iconNode(v.icon), el('span', 'lbl', v.label));
         b.title = v.label;                                  // shown when the sidebar is collapsed to icons
         b.dataset.id = v.id;
         b.onclick = () => { sfx('nav'); show(v.id); };
-        nav.append(b);
-        return b;
-      });
+        return [v.id, b];
+      }));
+      // Static wrappers group related destinations without changing .nav as the pill's offset parent.
+      const groups = [
+        ['Workspace', ['home', 'timetable', 'news', 'tasks', 'events']],
+        ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance']],
+        ['BetterCompass', ['changelog', 'settings']],
+      ];
+      const navGroups = [];
+      for (const [label, ids] of groups) {
+        const group = el('div', 'nav-group');
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', label);
+        group.append(el('div', 'nav-group-label', label), ...ids.map(id => buttonById.get(id)));
+        nav.append(group);
+        navGroups.push({ ids, group });
+      }
+      const navButtons = [...buttonById.values()];
       // B10: hidden pages live behind a "More" item. Clicking More drops a vertical dropdown below the button:
       // the same pill-shaped nav buttons stacked in a straight column, like another navbar turned vertical.
       // The panel is a sibling of the scaled .shell (not inside the nav), so the nav's scroll can never clip it
@@ -219,27 +250,91 @@
       navToggle.onclick = () => { settings.nav.collapsed = !settings.nav.collapsed; settings.onChange?.(); saveSettings(); };
       nav.append(navToggle);
 
-      const title = el('h1');
-      const sub = el('span', 'sub');
-      const top = el('header', 'top');
-      top.append(title, sub);
+      const appbar = el('header', 'appbar glass');
+      const brand = el('div', 'brand appbar-brand');
+      brand.setAttribute('aria-label', 'BetterCompass+');
+      brand.append(iconNode('compass'), el('span', 'brand-name', 'BetterCompass'), el('span', 'brand-plus', '+'));
 
-      // Notifications bell button (top-right corner) with dropdown
-      const bellBtn = el('button', 'btn small bell-btn');
+      const searchWrap = el('label', 'app-search');
+      const search = el('input', 'app-search-input');
+      search.type = 'search';
+      search.placeholder = 'Search pages…';
+      search.autocomplete = 'off';
+      search.setAttribute('aria-label', 'Search pages');
+      const searchResults = el('div', 'search-results');
+      searchResults.hidden = true;
+      searchWrap.append(iconNode('search'), search, searchResults);
+      let searchMatches = [];
+      const closeSearch = () => { searchResults.hidden = true; };
+      const chooseSearch = view => {
+        if (!view) return;
+        search.value = '';
+        closeSearch();
+        sfx('nav');
+        show(view.id, true);
+      };
+      const updateSearch = () => {
+        const q = search.value.trim().toLowerCase();
+        searchMatches = q ? orderedViews().filter(v => `${v.label} ${v.id}`.toLowerCase().includes(q)).slice(0, 7) : [];
+        searchResults.replaceChildren();
+        if (!q) { closeSearch(); return; }
+        if (!searchMatches.length) searchResults.append(el('div', 'search-empty', 'No matching pages.'));
+        for (const view of searchMatches) {
+          const b = el('button', 'search-result');
+          b.type = 'button';
+          b.append(iconNode(view.icon), el('span', '', view.label));
+          b.onclick = () => chooseSearch(view);
+          searchResults.append(b);
+        }
+        searchResults.hidden = false;
+      };
+      search.addEventListener('input', updateSearch);
+      search.addEventListener('focus', updateSearch);
+      searchWrap.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        search.value = '';
+        searchMatches = [];
+        closeSearch();
+        search.focus();
+      });
+      search.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && searchMatches.length) { e.preventDefault(); chooseSearch(searchMatches[0]); }
+      });
+
+      const appActions = el('div', 'app-actions');
+      const notifyWrap = el('div', 'notify-wrap');
+      const bellBtn = el('button', 'btn small app-icon-btn bell-btn');
       bellBtn.type = 'button';
       bellBtn.title = 'Notifications';
+      bellBtn.setAttribute('aria-label', 'Notifications');
+      bellBtn.setAttribute('aria-expanded', 'false');
       bellBtn.append(iconNode('bell'));
       const badge = el('span', 'bell-badge');
       badge.hidden = true;
       bellBtn.append(badge);
-      top.append(bellBtn);
+      notifyWrap.append(bellBtn);
 
-      let notifyDropdown = null;
+      let notifyDropdown = null, notifyOutside = null, notifyOutsideTimer = 0;
+      const closeNotifications = () => {
+        clearTimeout(notifyOutsideTimer);
+        notifyOutsideTimer = 0;
+        if (notifyOutside) document.removeEventListener('click', notifyOutside);
+        notifyOutside = null;
+        notifyDropdown?.remove();
+        notifyDropdown = null;
+        bellBtn.setAttribute('aria-expanded', 'false');
+      };
       bellBtn.onclick = (e) => {
         e.stopPropagation();
-        if (notifyDropdown) { notifyDropdown.remove(); notifyDropdown = null; return; }
-        notifyDropdown = el('div', 'notify-dropdown');
-        notifyDropdown.append(el('div', 'notify-header', ''), el('h4', '', 'Notifications'));
+        if (notifyDropdown) { closeNotifications(); return; }
+        closePalette?.(); closeProfile?.(); moreMenuClose();
+        bellBtn.setAttribute('aria-expanded', 'true');
+        notifyDropdown = el('div', 'notify-dropdown guard');
+        const notifyHeader = el('div', 'notify-header');
+        notifyHeader.append(el('h4', '', 'Notifications'));
+        notifyDropdown.append(notifyHeader);
         const list = el('div', 'notify-list');
         notifyDropdown.append(list);
         (async () => {
@@ -247,24 +342,160 @@
             const saved = await browser.storage.local.get('notifications');
             const items = saved.notifications?.items?.slice(0, 10) || [];
             list.replaceChildren(...(items.length
-              ? items.map(i => el('div', 'notify-item', el('div', 'notify-title', i.title), el('div', 'notify-meta', i.body || '')))
+              ? items.map(i => {
+                const row = el('button', `notify-item${i.read ? '' : ' unread'}`);
+                row.type = 'button';
+                row.append(el('div', 'notify-title', i.title), el('div', 'notify-meta', i.body || ''));
+                row.onclick = () => {
+                  const item = notifyState.items.find(n => n.id === i.id);
+                  if (item) { item.read = true; saveNotify(); }
+                  closeNotifications(); show('notifications');
+                };
+                return row;
+              })
               : [el('div', 'notify-empty', 'No notifications.')]));
           } catch { list.replaceChildren(el('div', 'notify-empty', 'No notifications.')); }
         })();
-        const closeOnOutside = (ev) => {
+        notifyOutside = ev => {
           const path = ev.composedPath?.() ?? [];        // shadow DOM: ev.target is the host, not the dropdown
-          if (!path.includes(notifyDropdown) && !path.includes(bellBtn)) {
-            notifyDropdown.remove(); notifyDropdown = null;
-            document.removeEventListener('click', closeOnOutside);
-          }
+          if (!path.includes(notifyWrap)) closeNotifications();
         };
-        setTimeout(() => document.addEventListener('click', closeOnOutside), 10);
-        top.append(notifyDropdown);
+        notifyOutsideTimer = setTimeout(() => {
+          notifyOutsideTimer = 0;
+          if (notifyOutside) document.addEventListener('click', notifyOutside);
+        }, 10);
+        notifyWrap.append(notifyDropdown);
       };
 
+      const appToggle = el('button', 'btn small app-toggle', 'Show original');
+      appToggle.type = 'button';
+      appToggle.onclick = () => setActive(false);
+      const profileWrap = el('div', 'profile-wrap');
+      const profileBtn = el('button', 'app-icon-btn profile-btn');
+      profileBtn.type = 'button';
+      profileBtn.title = 'Profile and view options';
+      profileBtn.setAttribute('aria-label', 'Profile and view options');
+      profileBtn.setAttribute('aria-haspopup', 'menu');
+      profileBtn.setAttribute('aria-expanded', 'false');
+      profileBtn.append(iconNode('user'));
+      profileWrap.append(profileBtn);
+
+      const customiseBtn = el('button', 'app-icon-btn customise-btn');
+      customiseBtn.type = 'button';
+      customiseBtn.title = 'Customise BetterCompass';
+      customiseBtn.setAttribute('aria-label', 'Customise BetterCompass');
+      customiseBtn.append(iconNode('settings'));
+
+      appActions.append(notifyWrap, customiseBtn, profileWrap, appToggle);
+
+      const updateNotifications = async () => {
+        await loadNotify();
+        if (!host?.isConnected) return;
+        const n = unreadCount();
+        badge.textContent = n > 99 ? '99+' : String(n);
+        badge.hidden = n === 0;
+        bellBtn.classList.toggle('has-new', n > 0);
+      };
+      notifyBus.add(updateNotifications);
+      updateNotifications();
+
+      const openCustomise = () => {
+        closePalette?.(); closeProfile?.(); closeNotifications();
+        openBcCustomise(root, { onHomeLayout: () => { homeUi.editing = true; show('home'); }, onSettings: () => show('settings') });
+      };
+      const openPalette = () => {
+        if (closePalette) { closePalette(); return; }
+        closeNotifications(); closeProfile?.(); moreMenuClose();
+        const ctl = openBcPalette(root, { views: VIEWS, show, setActive, customise: openCustomise, apply: () => { applyAll(); saveSettings(); } });
+        closePalette = () => { ctl.close(); closePalette = null; };
+        const observer = new MutationObserver(() => {
+          if (!ctl.overlay.isConnected) { observer.disconnect(); closePalette = null; }
+        });
+        observer.observe(root, { childList: true, subtree: true });
+      };
+      const openProfile = () => {
+        if (closeProfile) { closeProfile(); profileBtn.focus(); return; }
+        closeNotifications(); moreMenuClose(); closePalette?.();
+        const menu = el('div', 'profile-popover guard');
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', 'Profile and view options');
+        const identity = el('div', 'profile-identity');
+        const avatar = el('span', 'profile-avatar'); avatar.append(iconNode('user'));
+        const names = el('span', 'profile-names');
+        names.append(el('strong', '', 'Your Compass'), el('span', '', location.hostname));
+        identity.append(avatar, names);
+        const action = (label, icon, fn) => {
+          const b = el('button', 'profile-menu-item');
+          b.type = 'button'; b.setAttribute('role', 'menuitem');
+          b.append(iconNode(icon), el('span', '', label));
+          b.onclick = () => { closeProfile?.(); fn(); };
+          return b;
+        };
+        menu.append(identity,
+          action('Customise BetterCompass', 'settings', openCustomise),
+          action('Show original Compass', 'compass', () => setActive(false)),
+          action("What's new", 'whatsnew', () => show('changelog')));
+        profileWrap.append(menu);
+        profileBtn.setAttribute('aria-expanded', 'true');
+        const onDoc = e => { if (!e.composedPath().includes(profileWrap)) closeProfile?.(); };
+        const onKey = e => {
+          if (e.key === 'Escape') { e.preventDefault(); closeProfile?.(); profileBtn.focus(); }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            const items = [...menu.querySelectorAll('button')], at = items.indexOf(root.activeElement);
+            const next = items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+            if (next) { e.preventDefault(); next.focus(); }
+          }
+        };
+        document.addEventListener('click', onDoc, true);
+        menu.addEventListener('keydown', onKey);
+        closeProfile = () => {
+          menu.remove(); document.removeEventListener('click', onDoc, true);
+          profileBtn.setAttribute('aria-expanded', 'false'); closeProfile = null;
+        };
+        menu.querySelector('button')?.focus();
+      };
+      profileBtn.onclick = openProfile;
+      customiseBtn.onclick = openCustomise;
+      const onGlobalKey = e => {
+        if (!state.enabled || e.altKey) return;
+        const key = e.key.toLowerCase();
+        if (key === 'k' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openPalette(); return; }
+        if (e.key === 'Escape') { closeNotifications(); closeProfile?.(); moreMenuClose(); return; }
+        const target = e.composedPath?.()[0] ?? e.target;
+        const editing = /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName || '') || target?.isContentEditable;
+        if (key === '/' && !editing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openPalette(); }
+      };
+      document.addEventListener('keydown', onGlobalKey);
+      const notifyTimer = setInterval(() => { if (state.enabled && !document.hidden) checkNotifications().catch(() => {}); }, 20 * 60 * 1000);
+      shellCleanup = () => {
+        notifyBus.delete(updateNotifications);
+        document.removeEventListener('keydown', onGlobalKey);
+        clearInterval(notifyTimer);
+        closePalette?.(); closeProfile?.(); closeNotifications();
+        closeSearch(); moreMenuClose();
+        document.removeEventListener('click', onMoreOutside);
+        document.removeEventListener('click', onSearchOutside);
+        window.removeEventListener('resize', onWindowResize);
+      };
+
+      appbar.append(brand, searchWrap, appActions);
+
+      const title = el('h1');
+      const sub = el('span', 'sub');
+      const pageHeading = el('div', 'page-heading');
+      pageHeading.append(title, sub);
+      const pageActions = el('div', 'page-actions');
+      // Keep "top" as a compatibility alias for existing user CSS; page-head is the frame-level name.
+      const pageHead = el('header', 'top page-head');
+      pageHead.append(pageHeading, pageActions);
+
+      const pageBody = el('div', 'page-body');
+      const page = el('div', 'page');
+      page.append(pageHead, pageBody);
       const main = el('main', 'main');
-      const content = el('div', 'content');
-      content.append(top, main);
+      main.append(page);
+      const body = el('div', 'body');
+      body.append(main);
 
       const bgEl = el('div', 'bg');
       const orbs = el('div', 'bg-orbs');
@@ -273,7 +504,7 @@
       bgEl.hidden = true;
 
       const shellEl = el('div', 'shell');
-      shellEl.append(nav, content);
+      shellEl.append(appbar, nav, body);
       shellEl.hidden = true;
 
       fab = el('button', 'fab', 'Custom view');
@@ -287,14 +518,23 @@
       // Shadow DOM: the event target is retargeted to the host element, so closest() never finds the button.
       // Use the composed path instead. This also closes on "click", not "pointerdown": a pointerdown close
       // collapses the panel before the item's click lands, which made the hidden pages unclickable.
-      document.addEventListener('click', e => {
+      function onMoreOutside(e) {
         if (!ui?.moreMenu?.classList.contains('open')) return;
         const path = e.composedPath?.() ?? [];
         if (path.includes(ui.moreMenu) || path.includes(ui.moreBtn)) return;
         moreMenuClose();
-      });
-      window.addEventListener('resize', () => { if (ui?.moreMenu?.classList.contains('open')) moreMenuPlace(); });
-      ui = { shell: shellEl, bg: bgEl, nav, title, sub, main, navButtons, navToggle, moreBtn, moreMenu, moreMenuIn };
+      }
+      document.addEventListener('click', onMoreOutside);
+      function onSearchOutside(e) {
+        if (!searchResults.hidden && !(e.composedPath?.() ?? []).includes(searchWrap)) closeSearch();
+      }
+      document.addEventListener('click', onSearchOutside);
+      function onWindowResize() { if (ui?.moreMenu?.classList.contains('open')) moreMenuPlace(); }
+      window.addEventListener('resize', onWindowResize);
+      ui = {
+        shell: shellEl, bg: bgEl, appbar, nav, title, sub, main, pageHead, pageBody, pageActions,
+        appToggle, search, navButtons, navToggle, navGroups, moreBtn, moreMenu, moreMenuIn,
+      };
       root.append(style, bgEl, shellEl, fab, moreMenu);   // the dropdown lives outside the scaled .shell, so nothing clips it
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();
@@ -302,11 +542,11 @@
       refractCtl = initRefraction(root, main);
       refractPoke = ms => refractCtl?.live?.(ms);
 
-      // B9: shrink the title / hide the date once the page is scrolled (the toolbar row stays put)
+      // B9: shrink the title / hide the date once the page is scrolled (the app bar stays put)
       let scrolled = false;
       main.addEventListener('scroll', () => {
         const s = main.scrollTop > 36;
-        if (s !== scrolled) { scrolled = s; top.classList.toggle('scrolled', s); }
+        if (s !== scrolled) { scrolled = s; pageHead.classList.toggle('scrolled', s); }
       }, { passive: true });
 
       applied = false;

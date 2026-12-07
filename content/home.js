@@ -98,7 +98,8 @@ async function loadLayout() {
   // 0.31.0: week numbers now follow the real school terms. Switch widgets that were still on the old default, once.
   if (!migrations?.termWeeks) {
     for (const w of layoutCache) if ((w.type === 'timetable' || w.type === 'clock') && w.config.weekNumber === 'year') w.config.weekNumber = 'term';
-    browser.storage.local.set({ layout: layoutCache, migrations: { ...(migrations ?? {}), termWeeks: true } });
+    browser.storage.local.set({ layout: layoutCache });
+    markMigration('termWeeks').catch(() => {});
   }
   return layoutCache;
 }

@@ -199,7 +199,7 @@ function renderSettings(container, ctx) {
   select(pg, 'Visual flair', A(), 'flair', [['off', 'Off: plain'], ['subtle', 'Subtle: gradient titles, accent bars, soft glows'], ['bold', 'Bold: all of that, brighter, plus an animated accent line']]);
   toggle(pg, 'Soft scroll edges (content fades out instead of being cut off)', A(), 'softEdges', () => updateEdgeFade(root.querySelector('.main')));
   select(pg, 'Interface layout', A(), 'layout', [['classic', 'Classic: sidebar on the left'], ['studio', 'Studio: floating top bar, roomier and fluid'], ['dock', 'Dock: navigation bar along the bottom']]);
-  select(pg, 'News feed layout', A(), 'newsLayout', [['list', 'Single column (list)'], ['grid', 'Grid of cards']]);
+  select(pg, 'News feed layout', A(), 'newsLayout', [['split', 'Reading pane (split)'], ['list', 'Single column (list)']]);
   toggle(pg, 'Show the raw HTML of news posts, task descriptions and lesson plans (each news post also has its own button)', A(), 'rawMarkup');
   select(pg, 'Columns in task, staff and location lists', A(), 'listColumns', [['auto', 'Automatic (fit the screen)'], ['1', '1 column'], ['2', '2 columns'], ['3', '3 columns']]);
   pg.append(el('p', 'set-desc', 'On pages with panels (Attendance, Classes, task groups), use “Arrange” at the top of the page to drag them into the order you like.'));
@@ -294,6 +294,7 @@ function renderSettings(container, ctx) {
   // ---- background ----
   buildTab = 'appearance';
   const bg = section('Background', 'Pick an image, then use blur and darkening to keep text readable. The image is shrunk and stored in this browser only.');
+  bg.dataset.settingsSection = 'wallpaper';
   const file = el('input');
   file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
   const bgNote = el('p', 'status');
@@ -423,6 +424,32 @@ function renderSettings(container, ctx) {
     navChecks.append(l);
   }
   sb.append(navChecks);
+  sb.dataset.settingsSection = 'nav';
+  sb.append(el('h4', 'group-label', 'Navigation order'), el('p', 'set-desc', 'Reorder pages within the sidebar. Hidden pages remain available from More, search and the command palette.'));
+  const navOrderRows = el('div', 'nav-order-list');
+  const drawNavOrder = () => {
+    const labels = Object.fromEntries((ctx?.views ?? []).map(v => [v.id, v.label]));
+    navOrderRows.replaceChildren(...settings.nav.order.map((id, index) => {
+      const label = labels[id] ?? id;
+      const item = el('div', 'nav-order-row');
+      const up = el('button', 'btn small', '↑'); up.type = 'button'; up.title = `Move ${label} up`; up.disabled = index === 0;
+      const down = el('button', 'btn small', '↓'); down.type = 'button'; down.title = `Move ${label} down`; down.disabled = index === settings.nav.order.length - 1;
+      const move = delta => {
+        const to = index + delta;
+        if (to < 0 || to >= settings.nav.order.length) return;
+        [settings.nav.order[index], settings.nav.order[to]] = [settings.nav.order[to], settings.nav.order[index]];
+        apply(); drawNavOrder();
+      };
+      up.onclick = () => move(-1); down.onclick = () => move(1);
+      item.append(el('span', '', label), up, down);
+      return item;
+    }));
+  };
+  drawNavOrder();
+  const resetOrder = button('Reset navigation order', () => {
+    settings.nav.order = (ctx?.views ?? []).map(v => v.id); apply(); drawNavOrder();
+  });
+  sb.append(navOrderRows, resetOrder);
 
   // ---- subjects ----
   buildTab = 'subjects';

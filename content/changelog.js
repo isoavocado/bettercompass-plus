@@ -6,6 +6,27 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.38.0', groups: [
+    { h: 'Added', items: [
+      '**A shared BetterCompass+ app frame** across Classic, Studio and Dock: a glass app bar with the brand, page search, notifications and the original/custom-view switch; grouped navigation; and a centred page with a persistent header, actions area and view body.',
+      '**Page search** finds every page, including pages hidden behind More. Choose a result with the mouse or press Enter for the first match; Escape or clicking elsewhere closes the results.',
+      '**A command palette** (Ctrl+K, or `/` outside a text field) jumps to any page, opens Customise, and cycles the colour theme, icon style and interface layout without leaving the page you are on.',
+      '**A Customise drawer** in the app bar switches theme, icon style and layout, tunes the glass blur, and jumps to the Home layout editor, the wallpaper settings or the navigation order.',
+      "**A profile menu** beside the app bar holds Customise, \"Show original Compass\" and \"What's new\", with arrow-key navigation and Escape to close.",
+      '**Reorderable navigation**: Settings → Pages can now move pages up and down. Hidden pages stay reachable from More, page search and the command palette.',
+    ] },
+    { h: 'Changed', items: [
+      '**One page structure everywhere**: `.page` owns the width, padding and container context, `.page-head` keeps the existing `.top` hook and compacts while scrolling, and each view renders into `.page-body`. Classic keeps its sidebar, Studio its top rail and Dock its bottom rail without separate page markup.',
+      '**Custom CSS breaking change:** the old `.content` wrapper has been removed. Target `.page-body` for view content, `.page` for the page container, and `.page-head` / `.page-actions` for the shared header. Rules such as `.main > .widgets` should now use `.page-body > .widgets`.',
+      '**News opens in a reading pane**: the default News view is now a compact index with the selected post open beside it. The old card grid is retired, and anyone who had it keeps the single-column list instead.',
+    ] },
+    { h: 'Fixed', items: [
+      '**Notification dropdown cleanup** now leaves exactly one outside-click listener after repeated open/close cycles, and its ARIA expanded state stays in sync.',
+      '**Sticky page headers** keep working with Visual flair enabled; horizontal and collapsed navigation no longer wastes space on section labels.',
+      '**Escape closes page search** from the search box or a focused result, clears the query and returns focus to the input.',
+      '**Icon buttons line up**: the app bar and the Customise drawer now share one 34×34px button size.',
+    ] },
+  ] },
   { v: '0.37.3', groups: [
     { h: 'Fixed', items: [
       "**The \"More\" menu is a dropdown again**: clicking More drops a straight vertical line of the same pill-shaped nav buttons underneath the button, like another navbar turned vertical. The panel lives outside the scaled page frame, so the nav can never clip it and it cannot land in a random corner.",

@@ -223,7 +223,7 @@ function buildAvatar(i) {
   return box;
 }
 
-function buildFeedCard(i) {
+function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
   const card = el('article', 'card feed-item');
 
   // header
@@ -241,12 +241,16 @@ function buildFeedCard(i) {
     body.classList.toggle('is-raw', raw);
     srcBtn.textContent = raw ? 'Show formatted' : 'Show source';
     body.classList.remove('clamped');
+    body.classList.toggle('expanded', expanded);
     requestAnimationFrame(() => {                           // only fade/clamp if it actually overflows
-      if (body.scrollHeight > body.clientHeight + 4) body.classList.add('clamped');
+      if (!expanded && body.scrollHeight > body.clientHeight + 4) body.classList.add('clamped');
     });
   };
   srcBtn.onclick = () => { raw = !raw; paintBody(); };
-  body.onclick = e => { if (e.target.closest('a')) return; animateHeight(body, () => body.classList.toggle('expanded')); };
+  body.onclick = e => {
+    if (expanded || e.target.closest('a')) return;
+    animateHeight(body, () => body.classList.toggle('expanded'));
+  };
   paintBody();
 
   // actions
@@ -272,6 +276,7 @@ function buildFeedCard(i) {
       b.replaceChildren(document.createTextNode(r.emoji), ...(n ? [el('span', 'count', String(n))] : []));
       b.classList.toggle('on', i.reaction === r.type);
     }
+    onChange?.(i);
   };
 
   // optimistic update, rolled back if the request fails
@@ -349,22 +354,72 @@ function dayHeading(d) {
 function renderNews(container) {
   const ac = new AbortController();
   const PAGE = 20;
-  let savedOnly = false, items = [], done = false, busy = false, gen = 0, lastDay = '';
+  const split = settings.appearance.newsLayout === 'split';
+  let savedOnly = false, items = [], done = false, busy = false, gen = 0, lastDay = '', selectedItem = null;
   const cursorOf = i => i.id;                                // cursor = last feedItemId
 
-  const page = el('div', 'feed-page');
+  const page = el('div', `feed-page${split ? ' feed-split-page' : ''}`);
   const allBtn = el('button', 'btn active', 'All');
   const savedBtn = el('button', 'btn', 'Saved');
   const tabs = el('div', 'tabs');
   tabs.append(allBtn, savedBtn);
-  const list = el('div', 'feed');
+  const list = el('div', split ? 'feed-index' : 'feed');
+  const reader = split ? el('section', 'feed-reader') : null;
+  if (reader) reader.setAttribute('aria-label', 'Selected news item');
   const status = el('p', 'status');
   const more = el('button', 'btn', 'Load more');
   more.hidden = true;
   const debug = el('details', 'debug');
-  page.append(tabs, list, status, more);
+  page.append(tabs);
+  if (split) {
+    const panes = el('div', 'feed-split');
+    list.setAttribute('aria-label', 'News items');
+    panes.append(list, reader);
+    page.append(panes);
+  } else page.append(list);
+  page.append(status, more);
   if (DEBUG_FEED) page.append(debug);
   container.append(page);
+
+  function drawReader() {
+    if (!split) return;
+    if (!selectedItem) {
+      reader.replaceChildren(el('p', 'status feed-reader-empty', 'Select a news item to read it here.'));
+      return;
+    }
+    const card = buildFeedCard(selectedItem, {
+      expanded: true,
+      onChange: item => {
+        for (const row of list.querySelectorAll('.feed-index-item')) {
+          if (row.feedItem === item) row.classList.toggle('unread', item.unread);
+        }
+      },
+    });
+    card.classList.add('feed-reader-item');
+    reader.replaceChildren(card);
+  }
+
+  function selectItem(item) {
+    selectedItem = item;
+    for (const row of list.querySelectorAll('.feed-index-item')) {
+      const active = row.feedItem === item;
+      row.classList.toggle('active', active);
+      row.setAttribute('aria-pressed', String(active));
+    }
+    drawReader();
+  }
+
+  function buildIndexItem(item) {
+    const row = el('button', `feed-index-item${item.unread ? ' unread' : ''}`);
+    row.type = 'button';
+    row.feedItem = item;                                   // object identity also handles items without an id
+    row.dataset.feedId = String(item.id ?? '');
+    row.setAttribute('aria-pressed', 'false');
+    row.setAttribute('aria-label', `Read ${item.title || item.text.slice(0, 80) || 'untitled news item'}`);
+    row.append(feedMini(item, { preview: true }));
+    row.onclick = () => selectItem(item);
+    return row;
+  }
 
   function setTab(saved) {
     savedOnly = saved;
@@ -377,8 +432,10 @@ function renderNews(container) {
   more.onclick = () => loadPage(false);
 
   async function loadPage(reset) {
-    if (reset) { gen++; items = []; done = false; lastDay = ''; list.replaceChildren(); }
-    else if (busy || done) return;
+    if (reset) {
+      gen++; items = []; done = false; lastDay = ''; selectedItem = null;
+      list.replaceChildren(); drawReader();
+    } else if (busy || done) return;
     const my = gen;
     busy = true;
     more.hidden = true;
@@ -394,8 +451,9 @@ function renderNews(container) {
       for (const item of got) {                              // a heading each time the day changes, so a long feed reads as days, not a stream
         const label = dayHeading(item.date);
         if (label !== lastDay) { list.append(el('h3', 'day-head', label)); lastDay = label; }
-        list.append(buildFeedCard(item));
+        list.append(split ? buildIndexItem(item) : buildFeedCard(item));
       }
+      if (split && !selectedItem && items.length) selectItem(items[0]);
       done = got.length < PAGE;
       status.textContent = items.length ? '' : (savedOnly ? 'No saved items.' : 'No news items.');
       more.hidden = done || !got.length;
