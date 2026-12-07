@@ -12,7 +12,7 @@ AI Disclosure: This project was built using Cline, an AI-assisted development to
 ## Install (from source)
 
 1. Download or clone this repository.
-2. In Firefox open `about:debugging`, click "This Firefox", choose **Load Temporary Add-on…** and pick `manifest.json`.
+2. In Firefox open `about:debugging`, click "This Firefox", choose **Load Temporary Add-on…** and pick the extension zip file.
    (Temporary add-ons last until Firefox restarts. For a permanent install, package the folder with [`web-ext build`](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/) and sign it, or use Firefox Developer Edition / Nightly with `xpinstall.signatures.required` turned off.)
 3. Open your school's Compass website and log in. Use the **Custom view** button (top right) to switch between this interface and the original.
 
