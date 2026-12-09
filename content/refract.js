@@ -255,9 +255,32 @@ function initRefraction(root, scroller) {
   mo2.observe(scroller, { attributes: true, attributeFilter: ['class'] });
   const onScroll = () => { if (wanted()) schedule(); };
   const onResize = () => { sceneDirty = true; params = null; schedule(); };
-  const onHover = () => { if (wanted()) live(500); };
+  // The things that can move a panel: the cards on the page. A pointer moving
+  // over them used to repaint the glass for half a second after every step,
+  // which kept the GPU busy while nothing had actually changed.
+  const GLASS_MOVES = '.card:not(.in-widget), .feed-item, .staff-row, .class-card';
+  let lastHovered = null;
+  const hoverModeMoves = () => {
+    const mode = settings.appearance?.fx?.cardHover;
+    return mode === 'lift' || mode === 'scale' || mode === 'tilt';
+  };
+  // Only when the pointer moves to a different card: entering one starts a
+  // hover transition, so the glass has to follow it for a moment.
+  const onPointer = e => {
+    if (!wanted() || !hoverModeMoves()) return;
+    const card = e.target?.closest?.(GLASS_MOVES) || null;
+    if (card === lastHovered) return;
+    lastHovered = card;
+    if (card) live(420);
+  };
+  // A finished transition means the panel has found its final size.
+  const onTransition = e => {
+    if (!wanted()) return;
+    if (e.target?.closest?.(GLASS_MOVES)) live(160);
+  };
   scroller.addEventListener('scroll', onScroll, { passive: true });
-  for (const t of ['pointerover', 'pointerout', 'transitionend']) root.addEventListener(t, onHover);
+  for (const t of ['pointerover', 'pointerout']) root.addEventListener(t, onPointer);
+  root.addEventListener('transitionend', onTransition);
   addEventListener('resize', onResize);
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : null;
   ro?.observe(scroller);
@@ -269,7 +292,8 @@ function initRefraction(root, scroller) {
     reset: () => { panelsChanged = true; needSync = true; schedule(); },
     count: () => els.size,
     dispose() {
-      for (const t of ['pointerover', 'pointerout', 'transitionend']) root.removeEventListener(t, onHover);
+      for (const t of ['pointerover', 'pointerout']) root.removeEventListener(t, onPointer);
+      root.removeEventListener('transitionend', onTransition);
       mo.disconnect(); ro?.disconnect(); scroller.removeEventListener('scroll', onScroll); removeEventListener('resize', onResize);
       clearInterval(orbTimer); cancelAnimationFrame(raf); detach();
     },

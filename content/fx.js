@@ -157,7 +157,7 @@ function initSquish(root) {
 function initFx(root, scroller) {
   let glowEl = null, tiltEl = null, tiltRect = null, raf = 0, last = null, praf = 0;
   const clearGlow = () => { glowEl?.classList.remove('glow'); glowEl = null; };
-  const untilt = el => { if (!el) return; el.classList.add('untilt'); el.style.transform = ''; };
+  const untilt = el => { if (!el) return; el.classList.add('untilt'); el.style.transform = ''; el.style.willChange = ''; };
   const dropTilt = () => { untilt(tiltEl); tiltEl = null; tiltRect = null; };
 
   // events are read immediately: once an event has finished dispatching, e.target inside a shadow root is cleared
@@ -198,6 +198,8 @@ function initFx(root, scroller) {
       const refracting = root.host.hasAttribute('data-refract-live');
       const amt = refracting ? amount * 0.5 : amount;
       const rot = ` rotateX(${(-py * 2 * amt).toFixed(2)}deg) rotateY(${(px * 2 * amt).toFixed(2)}deg)`;
+      // promoted just for as long as the card is tilted, then released again
+      if (!tilt.style.willChange) tilt.style.willChange = 'transform';
       tilt.style.transform = `perspective(${Math.round(Math.max(900, size * 1.6))}px)${rot}`;
       if (refracting) refractPoke?.(90);
     });

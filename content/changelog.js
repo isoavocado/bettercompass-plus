@@ -6,6 +6,17 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.39.0', groups: [
+    { h: 'Added', items: [
+      '**A signed-out notice**: when Compass ends your session, BetterCompass+ says so instead of showing empty pages. A warm banner appears at the top with a **Show the original Compass** button and a link to your school\'s sign-in page, so you can log back in and carry on.',
+    ] },
+    { h: 'Fixed', items: [
+      '**The session is noticed properly**: Compass signs you out by answering its services with the sign-in page (or a 401) rather than by saying so. Every request is now checked, so the notice appears as soon as the session is gone.',
+    ] },
+    { h: 'Changed', items: [
+      '**The glass follows the mouse less eagerly**: it used to repaint the whole layer after every mouse move, even when no card had changed size. It now repaints only when a card really moves, and a tilted card gets its own layer just for as long as it is tilted.',
+    ] },
+  ] },
   { v: '0.38.1', groups: [
     { h: 'Fixed', items: [
       '**Studio layout**: the navigation is now folded into the top app bar, with the pages grouped into dropdowns (Workspace, School, BetterCompass) that open like the More button.',

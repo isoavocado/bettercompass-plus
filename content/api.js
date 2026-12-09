@@ -39,6 +39,7 @@ async function resolveUserId() {
     await new Promise(r => setTimeout(r, 250));
   }
   const { userId } = await browser.storage.local.get('userId');   // last known good
+  if (!userId) markSignedOut("Compass didn't give this page a user, so it looks like you're signed out.");
   return (cachedUserId = userId ?? null);
 }
 
@@ -46,7 +47,7 @@ async function resolveUserId() {
 // start/end are local-midnight Dates, inclusive.
 async function fetchEvents(userId, start, end, signal) {
   const days = Math.round((end - start) / 864e5) + 1;
-  const res = await fetch(
+  const res = checkAuth(await fetch(
     `/Services/Calendar.svc/GetCalendarEventsByUser?sessionstate=readonly&ExcludeNonRelevantPd=true&_dc=${Date.now()}`,
     {
       method: 'POST',
@@ -71,7 +72,7 @@ async function fetchEvents(userId, start, end, signal) {
         limit: Math.max(200, days * 12),
       }),
     }
-  );
+  ));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   return json.d ?? json;
@@ -131,13 +132,13 @@ const getWeekEvents = monday => getEvents(monday, addDays(monday, 4));
 
 // ---- news feed (Services/Feed.svc) ----
 async function feedPost(method, body, signal) {
-  const res = await fetch(`/Services/Feed.svc/${method}`, {
+  const res = checkAuth(await fetch(`/Services/Feed.svc/${method}`, {
     method: 'POST',
     signal,
     credentials: 'same-origin',
     headers: { Accept: '*/*', 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
+  }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = await res.text();
   if (!text) return null;
@@ -176,13 +177,13 @@ const reactToFeedItem = (feedItemId, reactionType = 1) =>
 
 // ---- staff directory ----
 async function fetchStaff(signal) {
-  const res = await fetch('/Services/User.svc/GetAllStaffWithoutActiveAt', {
+  const res = checkAuth(await fetch('/Services/User.svc/GetAllStaffWithoutActiveAt', {
     method: 'POST',
     signal,
     credentials: 'same-origin',
     headers: { Accept: '*/*', 'Content-Type': 'application/json' },
     body: '{}',
-  });
+  }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   return json.d ?? json;
@@ -209,7 +210,7 @@ const TASK_SORT_DUE = [{ property: 'dueDateTimestamp', direction: 'DESC' }];
 async function fetchTasks({ page = 1, limit = 20, sort = TASK_SORT_DEFAULT, showHidden = false } = {}, signal) {
   const userId = await resolveUserId();
   if (!userId) throw new Error("Couldn't determine your Compass user ID");
-  const res = await fetch(
+  const res = checkAuth(await fetch(
     `/Services/LearningTasks.svc/GetAllLearningTasksByUserId?sessionstate=readonly&_dc=${Date.now()}`,
     {
       method: 'POST',
@@ -230,7 +231,7 @@ async function fetchTasks({ page = 1, limit = 20, sort = TASK_SORT_DEFAULT, show
         sort: JSON.stringify(sort),          // Compass sends the sort as a JSON *string*
       }),
     }
-  );
+  ));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   return json.d ?? json;
@@ -262,9 +263,9 @@ async function uploadTaskFile(file, signal) {
   const form = new FormData();
   form.append('FileUploadType', '7');                                   // 7 = learning task submission
   form.append('fileuploadfield-1269-inputEl', file, file.name);        // field name Compass's own form uses
-  const res = await fetch('/Services/FileUpload/FileUploadHandler', {
+  const res = checkAuth(await fetch('/Services/FileUpload/FileUploadHandler', {
     method: 'POST', signal, credentials: 'same-origin', body: form,      // no Content-Type: the browser adds the boundary
-  });
+  }));
   if (!res.ok) throw new Error(`upload failed (HTTP ${res.status})`);
   const text = await res.text();
   let id = null;
@@ -283,7 +284,7 @@ async function uploadTaskFile(file, signal) {
 
 // Step 1 for a link: Compass turns the address into a file id, the same kind of id an uploaded file gets.
 async function uploadTaskLink(address, signal) {
-  const res = await fetch('/Services/FileAssets.svc/UploadSubmissionUrlWithPost?sessionstate=readonly', {
+  const res = checkAuth(await fetch('/Services/FileAssets.svc/UploadSubmissionUrlWithPost?sessionstate=readonly', {
     method: 'POST', signal, credentials: 'same-origin',
     headers: {
       Accept: 'application/json, text/javascript, */*; q=0.01',
@@ -291,7 +292,7 @@ async function uploadTaskLink(address, signal) {
       'X-Requested-With': 'XMLHttpRequest',
     },
     body: JSON.stringify({ addressString: address }),
-  });
+  }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   const d = json?.d ?? json;
@@ -304,7 +305,7 @@ const TASK_FILE_TYPE = { file: 1, link: 4 };
 
 // Step 2: attach the uploaded file (or link) to the task as a submission.
 async function createTaskSubmission({ taskSubmissionItemId, taskStudentId, fileId, fileName, submissionFileType = TASK_FILE_TYPE.file }, signal) {
-  const res = await fetch('/Services/LearningTasks.svc/CreateTaskStudentSubmission', {
+  const res = checkAuth(await fetch('/Services/LearningTasks.svc/CreateTaskStudentSubmission', {
     method: 'POST', signal, credentials: 'same-origin',
     headers: {
       Accept: 'application/json, text/javascript, */*; q=0.01',
@@ -319,7 +320,7 @@ async function createTaskSubmission({ taskSubmissionItemId, taskStudentId, fileI
         submissionFileType,                                              // see TASK_FILE_TYPE
       },
     }),
-  });
+  }));
   if (!res.ok) throw new Error(`submit failed (HTTP ${res.status})`);
   const json = await res.json().catch(() => null);
   return json?.d ?? json;
@@ -335,11 +336,11 @@ function getActionCentre(method) {
   const hit = actionCache.get(method);
   if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.promise;
   const promise = (async () => {
-    const res = await fetch(`/Services/ActionCentre.svc/${method}`, {
+    const res = checkAuth(await fetch(`/Services/ActionCentre.svc/${method}`, {
       method: 'POST', credentials: 'same-origin',
       headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
       body: '{}',
-    });
+    }));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     const d = json?.d ?? json;
@@ -360,11 +361,11 @@ const asList = data => Array.isArray(data) ? data
 
 async function fetchLocations(signal) {
   // Compass's UI sends limit=25 and a cache-version "v"; we ask for everything and omit "v".
-  const res = await fetch('/Services/ReferenceDataCache.svc/GetAllLocations?sessionstate=readonly&page=1&start=0&limit=10000', {
+  const res = checkAuth(await fetch('/Services/ReferenceDataCache.svc/GetAllLocations?sessionstate=readonly&page=1&start=0&limit=10000', {
     signal,
     credentials: 'same-origin',
     headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' },
-  });
+  }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   return json.d ?? json;
@@ -383,7 +384,7 @@ function getLocations() {
 // ---- lesson detail (Services/Activity.svc) ----
 // instanceId is the calendar event's own instanceId (activityId + UTC ddMMyyyyHHmm).
 async function fetchLesson(instanceId, signal) {
-  const res = await fetch('/Services/Activity.svc/GetLessonsByInstanceIdQuick?sessionstate=readonly', {
+  const res = checkAuth(await fetch('/Services/Activity.svc/GetLessonsByInstanceIdQuick?sessionstate=readonly', {
     method: 'POST',
     signal,
     credentials: 'same-origin',
@@ -393,7 +394,7 @@ async function fetchLesson(instanceId, signal) {
       'X-Requested-With': 'XMLHttpRequest',
     },
     body: JSON.stringify({ instanceId: String(instanceId) }),
-  });
+  }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   return json.d ?? json;
@@ -419,7 +420,7 @@ const activityIdOf = instanceId => {
 };
 
 async function fetchClassLessons(instanceId, signal) {
-  const res = await fetch('/Services/Activity.svc/GetLessonsByInstanceId?sessionstate=readonly', {
+  const res = checkAuth(await fetch('/Services/Activity.svc/GetLessonsByInstanceId?sessionstate=readonly', {
     method: 'POST',
     signal,
     credentials: 'same-origin',
@@ -429,7 +430,7 @@ async function fetchClassLessons(instanceId, signal) {
       'X-Requested-With': 'XMLHttpRequest',
     },
     body: JSON.stringify({ instanceId: String(instanceId) }),
-  });
+  }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   return json.d ?? json;
@@ -470,11 +471,11 @@ function getClassResources(activityId) {
   const hit = classResourceCache.get(key);
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.promise;
   const promise = (async () => {
-    const res = await fetch('/Services/Wiki.svc/GetActivityAndSubjectResourcesNode?sessionstate=readonly', {
+    const res = checkAuth(await fetch('/Services/Wiki.svc/GetActivityAndSubjectResourcesNode?sessionstate=readonly', {
       method: 'POST', credentials: 'same-origin',
       headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
       body: JSON.stringify({ activityId: key }),
-    });
+    }));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     return json.d ?? json;
@@ -490,11 +491,11 @@ const resourceFileUrl = (fileAssetId, nodeId) => `/Services/FileAssets.svc/Downl
 async function fetchPlanHtml(fileAssetId, nodeId, signal) {
   const params = new URLSearchParams({ sessionstate: 'readonly', id: String(fileAssetId) });
   if (nodeId != null && nodeId !== '') params.set('nodeId', String(nodeId));
-  const res = await fetch(`/Services/FileAssets.svc/DownloadFile?${params}`, {
+  const res = checkAuth(await fetch(`/Services/FileAssets.svc/DownloadFile?${params}`, {
     signal,
     credentials: 'same-origin',
     headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' },
-  });
+  }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 }
@@ -514,11 +515,11 @@ function getPlanHtml(fileAssetId, nodeId) {
 // ---- attendance (AttendanceV2.svc, Attendance.svc, ReferenceData.svc) ----
 async function svcPost(path, body, { readonly = true, signal } = {}) {
   const url = `${path}?${readonly ? 'sessionstate=readonly&' : ''}_dc=${Date.now()}`;
-  const res = await fetch(url, {
+  const res = checkAuth(await fetch(url, {
     method: 'POST', signal, credentials: 'same-origin',
     headers: { Accept: '*/*', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify(body),
-  });
+  }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   return json.d ?? json;

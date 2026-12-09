@@ -977,6 +977,66 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
   }
 }
 
+/* ---------- signed-out notice ---------- */
+/* A warm strip at the top of the page: calm, but impossible to miss. The tone
+   sits opposite the usual accent so it reads as "look here" rather than as
+   another card. Only transform and opacity move, so it slides in on the
+   compositor without touching layout. */
+.session-slot:empty { display: none; }
+@keyframes session-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+.session-banner {
+  --sb-tone: #a75c00;
+  position: relative; display: flex; align-items: flex-start; gap: 14px;
+  margin: 0 0 var(--page-gap); padding: 14px 14px 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--sb-tone) 28%, var(--line));
+  border-radius: var(--radius);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--sb-tone) 9%, transparent), transparent 62%),
+    color-mix(in srgb, var(--sb-tone) 7%, var(--bc-surface-solid));
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 12px 30px color-mix(in srgb, var(--sb-tone) 11%, transparent);
+  overflow: hidden;
+  animation: session-in calc(.42s * var(--tk, 1)) var(--ease, cubic-bezier(.32, .72, 0, 1)) both;
+}
+/* the spine: a slim warm bar down the leading edge */
+.session-banner::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sb-tone) 72%, #fff), var(--sb-tone));
+}
+.session-banner .sb-icon {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
+  background: color-mix(in srgb, var(--sb-tone) 15%, transparent); color: var(--sb-tone);
+}
+.session-banner .sb-icon .ico { width: 1.25em; height: 1.25em; }
+.session-banner .sb-icon .ico svg { width: 100%; height: 100%; }
+.session-banner .sb-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.session-banner .sb-text b { font-size: calc(14px * var(--fs, 14) / 14); font-weight: 700; }
+.session-banner .sb-text span { color: var(--muted); font-size: calc(13px * var(--fs, 14) / 14); }
+.session-banner .sb-actions { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; }
+.session-banner .btn { white-space: nowrap; text-decoration: none; }
+.session-banner .sb-primary { background: var(--sb-tone); border-color: transparent; color: #fff; font-weight: 600; }
+.session-banner .sb-primary:hover { filter: brightness(1.07); }
+.session-banner .sb-quiet { background: transparent; border-color: color-mix(in srgb, var(--sb-tone) 32%, var(--line)); color: var(--text); }
+.session-banner .sb-quiet:hover { background: color-mix(in srgb, var(--sb-tone) 10%, transparent); }
+.session-banner .sb-close {
+  flex: none; width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted);
+  font: inherit; cursor: pointer; transition: background .15s, color .15s;
+}
+.session-banner .sb-close:hover { background: color-mix(in srgb, var(--sb-tone) 14%, transparent); color: var(--text); }
+.session-banner .sb-close .ico { width: 0.8em; height: 0.8em; }
+.session-banner .sb-close .ico svg { width: 100%; height: 100%; }
+:host([data-theme="dark"]) .session-banner { --sb-tone: #f0b558; }
+:host([data-theme="dark"]) .session-banner .sb-primary { color: #201607; }
+@media (prefers-color-scheme: dark) {
+  :host(:not([data-theme="light"])) .session-banner { --sb-tone: #f0b558; }
+  :host(:not([data-theme="light"])) .session-banner .sb-primary { color: #201607; }
+}
+@media (max-width: 640px) {
+  .session-banner { flex-wrap: wrap; }
+  .session-banner .sb-actions { width: 100%; }
+}
+
 /* ---------- arrange mode (any page) ---------- */
 .arrange-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .arranging > * { position: relative; outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }

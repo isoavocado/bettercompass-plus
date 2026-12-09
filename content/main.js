@@ -563,8 +563,9 @@
       pageHead.append(pageHeading, pageActions);
 
       const pageBody = el('div', 'page-body');
+      const sessionSlot = el('div', 'session-slot');           // the signed-out notice lives here
       const page = el('div', 'page');
-      page.append(pageHead, pageBody);
+      page.append(sessionSlot, pageHead, pageBody);
       const main = el('main', 'main');
       main.append(page);
       const body = el('div', 'body');
@@ -612,11 +613,17 @@
       ui = {
         shell: shellEl, bg: bgEl, appbar, nav, title, sub, main, pageHead, pageBody, pageActions,
         appToggle, search, navButtons, navToggle, navGroups, moreBtn, moreMenu, moreMenuIn, studioMenus,
+        sessionSlot,
       };
       root.append(style, bgEl, shellEl, fab, moreMenu);   // the dropdown lives outside the scaled .shell, so nothing clips it
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();
       initFx(root, main);
+      // Compass redirects a page with no session to its sign-in page: say so straight away.
+      if (/\/login(?:\.aspx)?(?:[/?#]|$)/i.test(location.pathname + location.search)) {
+        markSignedOut('Compass sent you to its sign-in page.');
+      }
+      mountSessionBanner(ui.sessionSlot, { onSwitch: () => setActive(false) });
       refractCtl = initRefraction(root, main);
       refractPoke = ms => refractCtl?.live?.(ms);
 

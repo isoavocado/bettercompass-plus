@@ -1,3 +1,9 @@
 # Editor / OS cruft: not part of the extension
 .vscode/
 .DS_Store
+
+# probe harness output (reports, screenshots, browser logs)
+tools/out/
+tools/out.log
+__pycache__/
+*.pyc
