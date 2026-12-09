@@ -175,6 +175,32 @@ const setFeedSaved = async (feedItemId, isSaved) =>
 const reactToFeedItem = (feedItemId, reactionType = 1) =>
   feedPost('ReactToItem', { feedItemId, reactionType });
 
+// ---- chronicle (the school's entries about you: commendations, detentions, ...) ----
+async function fetchChronicle({ start = 0, pageSize = 20, signal } = {}) {
+  const userId = await resolveUserId();
+  if (!userId) throw new Error("Couldn't determine your Compass user ID");
+  const year = new Date().getFullYear();
+  const res = checkAuth(await fetch('/Services/ChronicleV2.svc/GetUserChronicleFeedThin', {
+    method: 'POST',
+    signal,
+    credentials: 'same-origin',
+    headers: { Accept: '*/*', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    body: JSON.stringify({
+      targetUserId: userId,
+      startDate: `${year}-01-01T00:00:00.000Z`,
+      endDate: `${year}-12-31T12:59:59.000Z`,
+      filterCategoryIds: [-1],
+      asParent: false,
+      start,
+      pageSize,
+      sortOrder: 0,
+    }),
+  }));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
 // ---- staff directory ----
 async function fetchStaff(signal) {
   const res = checkAuth(await fetch('/Services/User.svc/GetAllStaffWithoutActiveAt', {

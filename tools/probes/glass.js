@@ -177,13 +177,27 @@ const settle = ms => sleep(ms);
     note('drawer', { opened });
     const turnedOn = setToggle('Turn on Liquid glass', true);
     await sleep(400);
+    // how long until the WebGL layer is really drawing? until then the cards carry a
+    // CSS blur as well, which is expensive
+    const t0 = performance.now();
+    let liveAfter = null;
+    for (let i = 0; i < 60; i++) {
+      if (root()?.host?.hasAttribute('data-refract-live')) { liveAfter = Math.round(performance.now() - t0); break; }
+      await sleep(50);
+    }
     await closeSettings();
     await settle();
     const onState = snapshot();
     const onPerf = await measureScroll();
-    report.liquidOn = { state: onState, performance: onPerf };
+    // measured again straight away: if the second run is much faster, the first one
+    // was the cost of building the scene (one-off), not the cost of every frame
+    const onPerf2 = await measureScroll();
+    report.liquidOn = { state: onState, performance: onPerf, performanceAgain: onPerf2,
+                        liveAfterMs: liveAfter };
     note('liquid-on', { turnedOn, backdropFilter: onState.card?.backdropFilter,
-                        glassCanvas: onState.glassCanvas });
+                        glassCanvas: onState.glassCanvas, liveAfterMs: liveAfter,
+                        panels: onState.card?.panelCount,
+                        p50: onPerf.frameP50, p50Again: onPerf2.frameP50 });
 
     /* 3. refraction at 0%: this should fall back to plain frosted CSS glass */
     await openSettingsTab('Liquid glass');

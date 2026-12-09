@@ -6,6 +6,18 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.40.0', groups: [
+    { h: 'Added', items: [
+      '**The Chronicle** now sits in a column of its own to the right of the news feed, the same design and the same animations, so the news page reads like the Learning tasks page: two panels side by side. Each entry is coloured by its rating: green for a commendation, amber in between, red for something unwelcome, grey for anything else. The points are shown next to the title.',
+      '**Your details in the profile menu**: your name, your code, your year level and your form group, and your photo, fetched from the same user details service the staff list already uses.',
+    ] },
+    { h: 'Fixed', items: [
+      '**The learning task cards are all the same width again**. They were sized to their own contents, so a group with one task came out narrower than a group with two.',
+      '**A lesson can be read on a dark background.** The text colour was worked out from the subject\'s own colour, but a lesson card is really the theme\'s card colour with a wash of the subject\'s over it: a bright subject over a dark card is still dark. The text and the accent now follow the colour that is actually on screen.',
+      '**Every window grows out of the thing you clicked.** The offset was pointing the wrong way and was counted twice, so the windows appeared to come from the top left corner. They now start exactly on the card, lesson or event you clicked.',
+      '**The studio navigation says where you are.** The group button was using one class for two things: "the menu is open" and "the page you are on is in here". The two fought each other, so the highlight flickered or vanished. They are separate now, and the highlight follows the page as you move.',
+    ] },
+  ] },
   { v: '0.39.0', groups: [
     { h: 'Added', items: [
       '**A signed-out notice**: when Compass ends your session, BetterCompass+ says so instead of showing empty pages. A warm banner appears at the top with a **Show the original Compass** button and a link to your school\'s sign-in page, so you can log back in and carry on.',

@@ -13,7 +13,8 @@ varying vec2 vUv;
 uniform sampler2D uScene;   // the background, blurred
 uniform sampler2D uSharp;   // the same background, sharp: the bent rim shows this so refraction stays visible under heavy blur
 uniform vec2 uSceneSize;   // background texture size (device px)
-uniform vec2 uOrigin;      // top-left of the element inside that texture (device px)
+uniform vec2 uOrigin;      // top-left of the element inside that texture (device px, document coords)
+uniform vec2 uScroll;      // how far the canvas is scrolled (device px): the scene lookup uses the on-screen position
 uniform vec2 uSize;        // panel size as rendered (device px x uScale)
 uniform float uScale;      // rendered pixels per full-size pixel (1 = full resolution)
 uniform float uRadius;     // corner radius (device px)
@@ -76,7 +77,7 @@ void main() {
   float bevel = max(min(uBevel, min(hs.x, hs.y)), 1.0);
   float tau = max(bevel * 0.2, 3.0);                    // width of the rounded-off crease
   float t = clamp(-sdSoft(p, hs, r, 2.0 * tau) / bevel, 0.0, 1.0);              // 0 at the edge, 1 once past the bevel
-  vec2 base = uOrigin + local / uScale;               // the same point in the background texture (full-size pixels)
+  vec2 base = uOrigin + local / uScale - uScroll;    // the same point in the background texture (on-screen device px)
 
   if (t >= 1.0) {                                      // the flat middle: one lookup, nothing to bend (most of a big panel)
     vec3 mid = mix(texture2D(uScene, base / uSceneSize).rgb, uTint.rgb, uTint.a);
@@ -170,7 +171,7 @@ class GlassGL {
     this.down = program(BLUR_VS, DOWN_FS);
     this.gauss = program(BLUR_VS, GAUSS_FS);
     this.u = {};
-    for (const n of ['uScene', 'uSharp', 'uScale', 'uDistance', 'uClarity', 'uFade', 'uSceneSize', 'uOrigin', 'uSize', 'uRadius', 'uBevel', 'uRefract', 'uAberr', 'uEdge', 'uSpec', 'uFresnel', 'uLight', 'uTint']) {
+    for (const n of ['uScene', 'uSharp', 'uScale', 'uDistance', 'uClarity', 'uFade', 'uSceneSize', 'uOrigin', 'uScroll', 'uSize', 'uRadius', 'uBevel', 'uRefract', 'uAberr', 'uEdge', 'uSpec', 'uFresnel', 'uLight', 'uTint']) {
       this.u[n] = gl.getUniformLocation(prog, n);
     }
     const buf = gl.createBuffer();
@@ -240,12 +241,28 @@ class GlassGL {
   }
 
   // Start a frame on the page-sized canvas: clear it, and let draw() clip each panel with a scissor.
-  begin() {
+  // `clearRects` are the areas that hold glass (where the panels were and where they are going).
+  // Clearing only those is much cheaper than wiping the whole page every frame, which was the
+  // single most expensive thing in the loop.
+  begin(clearRects = null) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!clearRects || !clearRects.length) {
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    } else {
+      gl.enable(gl.SCISSOR_TEST);
+      for (const r of clearRects) {
+        const x = Math.max(0, Math.floor(r.x));
+        const y = Math.max(0, Math.floor(r.y));
+        const w = Math.max(0, Math.ceil(r.w));
+        const h = Math.max(0, Math.ceil(r.h));
+        if (!w || !h) continue;
+        gl.scissor(x, y, w, h);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+    }
     gl.enable(gl.SCISSOR_TEST);
     this.paged = true;
   }
@@ -274,6 +291,7 @@ class GlassGL {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(u.uSceneSize, this.sceneSize[0], this.sceneSize[1]);
     gl.uniform2f(u.uOrigin, o.x, o.y);
+    gl.uniform2f(u.uScroll, o.scroll?.[0] ?? 0, o.scroll?.[1] ?? 0);
     gl.uniform2f(u.uSize, o.w, o.h);
     gl.uniform1f(u.uScale, o.scale ?? 1);
     gl.uniform1f(u.uDistance, o.distance ?? 1);

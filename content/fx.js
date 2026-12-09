@@ -294,7 +294,8 @@ function fxEnter(main) {
 function placeNavPill(nav) {
   const pill = nav?.querySelector('.nav-pill'), item = nav?.querySelector('.nav-item.active');
   if (!pill) return;
-  if (!item || item.hidden) { pill.style.opacity = '0'; return; }
+  // the studio layout hides the sidebar, so there is nothing to slide the pill to
+  if (!item || item.hidden || !nav.getClientRects().length) { pill.style.opacity = '0'; return; }
   pill.style.opacity = '1';
   Object.assign(pill.style, { width: item.offsetWidth + 'px', height: item.offsetHeight + 'px', transform: `translate(${item.offsetLeft}px, ${item.offsetTop}px)` });
 }

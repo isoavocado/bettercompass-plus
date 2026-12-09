@@ -291,6 +291,10 @@ const isOwnSettingsWrite = v => !!v && myRevs.has(v.rev);
 
 const DENSITY = { compact: 0.7, normal: 1, relaxed: 1.3 };
 
+// The colours the theme resolves to, kept in one place so code that has to work out
+// what is on screen (the lesson cards) does not have to read the stylesheet.
+const themeColours = { bg: '#ffffff', card: '#f5f6f8', text: '#1b1f24', dark: false };
+
 // Theme, font size, UI scale, accent, corner radius and density are CSS variables / attributes on the host element.
 function applySettingsToHost(host) {
   if (!host) return;
@@ -310,6 +314,10 @@ function applySettingsToHost(host) {
   // Liquid glass: blur, overlay colour and strength go in as variables; the glass CSS (and refract.js) read them.
   on('data-liquid', lg);
   on('data-refract', lg && L.refraction > 0 && !refractState.failed);
+  // Panels may only go see-through while refraction is really on. If it is off (0%, glass off, or WebGL
+  // failed) they must keep the frosted CSS glass — clear data-refract-live here too, so the cards can
+  // never end up fully transparent even if refract.js's update() has not run yet.
+  if (!(lg && L.refraction > 0 && !refractState.failed)) host.removeAttribute('data-refract-live');
   on('data-glass-lessons', lg && L.lessons);
   on('data-glass-rows', lg && L.rows);
   on('data-glass-inner', lg && L.inner);
@@ -324,6 +332,13 @@ function applySettingsToHost(host) {
   vars['--lg-a'] = String(L.overlayOpacity / 100);
   const hex = HEX.test(L.overlayColor) ? L.overlayColor : null;
   vars['--lg-tint'] = hex ? [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ') : null;
+
+  // What the theme actually resolves to, for the code that has to work out what is on screen.
+  const dark = palIsDark(a);
+  themeColours.dark = dark;
+  themeColours.bg = vars['--bg'] ?? (dark ? '#14161a' : '#ffffff');
+  themeColours.card = vars['--card'] ?? (dark ? '#1e2127' : '#f5f6f8');
+  themeColours.text = vars['--text'] ?? (dark ? '#e8eaed' : '#1b1f24');
 
   // Motion and effects (work with or without glass)
   host.dataset.enter = F.pageEnter;

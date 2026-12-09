@@ -106,6 +106,7 @@ def calendar_events(days=14):
             "locations": [],
             "managers": [],
         })
+    return events
 
 
 def feed_items():
@@ -128,21 +129,117 @@ def feed_items():
 
 
 def learning_tasks():
+    """Tasks in the shape the extension expects (groupName, subjectName, students, ...)."""
+    def task(task_id, name, group, subject, due_offset, graded=None, submitted=False):
+        due = dt.date.today() + dt.timedelta(days=due_offset)
+        student = {
+            "id": task_id,
+            "userId": 1,
+            "submissionStatus": "Submitted" if submitted else "Pending",
+            "submissions": ([{"id": task_id * 10, "fileName": "work.pdf",
+                              "timestamp": (dt.datetime.now() - dt.timedelta(hours=6)).isoformat()}]
+                            if submitted else []),
+            "results": ([{"id": graded, "taskGradingItemId": 1, "result": graded, "ordinal": 1}]
+                        if graded is not None else []),
+        }
+        return {
+            "id": task_id,
+            "name": name,
+            "groupName": group,
+            "subjectName": subject,
+            "description": "<p>Complete the questions on this sheet.</p>",
+            "dueDateTimestamp": dt.datetime(due.year, due.month, due.day, 9).isoformat(),
+            "hidden": False,
+            "important": False,
+            "students": [student],
+            "gradingItems": [{"id": 1, "name": "Mark", "max": 100, "ordinal": 1, "isPrimaryGrade": True}],
+            "submissionItems": [{"id": 1, "name": "Your work"}],
+            "securityOptions": [{"userBaseRole": 1, "allowSubmission": True}],
+        }
+
+    return [
+        task(501, "Algebra worksheet", "8A Mathematics", "Mathematics", 2, graded=95),
+        task(502, "Essay: causes of the war", "8D History", "History", -3, graded=65, submitted=True),
+        task(503, "Mixed media artwork", "8B Art", "Art", 5, graded=88),
+        task(504, "Lab report: electricity", "8C Science", "Science", 1),
+    ]
+
+
+def chronicle():
+    """A few Chronicle entries: the school's record about you."""
+    now = dt.datetime.now()
+    out = []
+    for n, (name, category, rating, points, text) in enumerate([
+        ("Commendation", "Commendation", 1, 5,
+         "Well done on your participation and for representing your team."),
+        ("Detention", "Detention", 3, -2,
+         "You were late to class and were asked to stay back."),
+        ("Merit", "Merit", 2, 3,
+         "A good piece of work in Design and Technology this week."),
+    ]):
+        entry_id = 700000 + n
+        out.append({
+            "parentEntryId": entry_id,
+            "chronicleEntries": [{
+                "id": entry_id,
+                "entryId": entry_id,
+                "name": name,
+                "categoryName": category,
+                "categoryId": 26,
+                "templateName": name,
+                "rating": rating,
+                "points": points,
+                "createdTimestamp": (now - dt.timedelta(days=n)).isoformat() + "Z",
+                "occurredTimestamp": (now - dt.timedelta(days=n)).isoformat() + "Z",
+                "userNameCreated": "teacher name",
+                "userIdCreator": 7804,
+                "inputFields": [
+                    {"id": 1, "name": "Overview", "value": text, "isPrimaryField": True},
+                    {"id": 2, "name": "Details", "value": ""},
+                ],
+                "attachments": [],
+                "feedComments": [],
+            }],
+        })
+    return {"total": len(out), "data": out}
+
+
+def action_centre():
+    """A couple of events, in the shape the events page expects."""
+    now = dt.datetime.now()
     return [
         {
-            "taskId": 501, "activityId": 1001, "title": "Algebra worksheet",
-            "dueDate": (dt.date.today() + dt.timedelta(days=2)).isoformat(),
-            "subjectLongName": "Mathematics", "className": "8A Mathematics",
-            "status": "Pending", "description": "<p>Complete questions 1 to 12.</p>",
-            "submissions": [],
+            "id": 9001,
+            "name": "Swimming carnival",
+            "start": now.isoformat(),
+            "finish": (now + dt.timedelta(hours=3)).isoformat(),
+            "place": "Sports centre",
+            "description": "<p>Bring your swimmers cap and a towel.</p>",
+            "about": "<p>The annual swimming carnival. Come along and cheer.</p>",
+            "bring": "Swimmers cap, towel, goggles",
+            "dressCode": "School sports uniform",
+            "sessions": [{"id": 1, "name": "Heats", "start": now.isoformat()}],
+            "requiresConsent": False,
+            "requiresPayment": False,
+            "cost": 0,
+            "paid": 0,
+            "optIn": False,
+            "canConsent": False,
         },
         {
-            "taskId": 502, "activityId": 1002, "title": "Essay: causes of the war",
-            "dueDate": (dt.date.today() - dt.timedelta(days=3)).isoformat(),
-            "subjectLongName": "History", "className": "8D History",
-            "status": "Submitted", "description": "<p>Two pages, handwritten or typed.</p>",
-            "submissions": [{"id": 1, "submittedDate": dt.datetime.now().isoformat(), "status": "Submitted"}],
-            "grading": [{"grade": "B+", "outOf": 10, "isOverdue": False}],
+            "id": 9002,
+            "name": "Debate club",
+            "start": (now + dt.timedelta(days=3)).isoformat(),
+            "finish": (now + dt.timedelta(days=3, hours=1)).isoformat(),
+            "place": "Library",
+            "description": "<p>Weekly debate club.</p>",
+            "about": "<p>Talk about anything, argue about everything.</p>",
+            "sessions": [],
+            "requiresConsent": True,
+            "canConsent": True,
+            "requiresPayment": False,
+            "cost": 0,
+            "paid": 0,
         },
     ]
 
@@ -227,9 +324,17 @@ class Handler(BaseHTTPRequestHandler):
         if path in answers:
             self._send({"d": answers[path]})
             return
+        if path.endswith("GetUserChronicleFeedThin"):
+            self._send({"d": chronicle()})
+            return
+        if path.startswith("/Services/ActionCentre.svc/"):
+            self._send({"d": action_centre()})
+            return
         if path.endswith("GetUserDetailsBlobByUserId"):
-            self._send({"d": {"userId": 1, "firstName": "Test", "lastName": "Student",
-                              "displayCode": "123456"}})
+            self._send({"d": {"userId": 1, "userFirstName": "Test", "userLastName": "Student",
+                              "userPreferredName": "Test", "userDisplayCode": "139995",
+                              "userYearLevel": "Year 9", "userYearLevelId": 9,
+                              "userFormGroup": "9A", "userCampus": "Main campus"}})
             return
         self._send({"d": []})
 

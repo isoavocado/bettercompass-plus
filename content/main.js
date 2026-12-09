@@ -56,6 +56,17 @@
     browser.storage.local.set({ prefs: { enabled: state.enabled, view: state.view } });
 
   // ---- routing ----
+  // The studio dropdowns hold their own copy of the page buttons, so the "you are here"
+  // highlight has to be set on them as well, every time the page changes.
+  function syncNavHighlight(viewId) {
+    for (const m of ui?.studioMenus ?? []) {
+      m.btn.classList.toggle('active', m.ids.includes(viewId));
+      for (const b of m.inner.querySelectorAll('.nav-item')) {
+        b.classList.toggle('active', b.dataset.id === viewId);
+      }
+    }
+  }
+
   function show(id, allowHidden = false) {
     let view = VIEWS.find(v => v.id === id) ?? VIEWS[0];
     // Settings lives in the Customise drawer (the button in the app bar), not in a page of its own.
@@ -67,6 +78,7 @@
     dispose = null;
 
     for (const b of ui.navButtons) b.classList.toggle('active', b.dataset.id === view.id);
+    syncNavHighlight(view.id);
     moreMenuClose();                            // opening any page collapses the More expansion
     closeStudioMenus();                        // ...and the Studio dropdowns
     ui.title.textContent = '';
@@ -167,6 +179,7 @@
       }
       m.btn.classList.toggle('active', m.ids.includes(state.view));
     }
+    syncNavHighlight(state.view);
     if (closeProfile) closeProfile();
     if (closePalette) closePalette();
     // rebuild the More expansion from the hidden views
@@ -291,7 +304,9 @@
           for (const m of studioMenus) {
             const on = m.panel === panel && !open;      // compare the panel, not the menu record
             m.panel.classList.toggle('open', on);
-            m.btn.classList.toggle('active', on);
+            // "open" is the menu that is showing; "active" is the group that holds the page
+            // you are on. They used to share one class, so the two fought each other.
+            m.btn.classList.toggle('open', on);
             m.btn.setAttribute('aria-expanded', String(on));
           }
           sfx('expand');
@@ -302,7 +317,7 @@
       closeStudioMenus = () => {
         for (const m of studioMenus) {
           m.panel.classList.remove('open');
-          m.btn.classList.remove('active');
+          m.btn.classList.remove('open');
           m.btn.setAttribute('aria-expanded', 'false');
         }
       };
@@ -509,6 +524,26 @@
           action("What's new", 'whatsnew', () => show('changelog', true)));
         profileWrap.append(menu);
         profileBtn.setAttribute('aria-expanded', 'true');
+        // The person's own details: their name, code and year level.
+        resolveUserId()
+          .then(id => (id ? getUserDetails(id) : null))
+          .then(raw => {
+            if (!raw || !menu.isConnected) return;
+            const u = normaliseUserDetails(raw, raw.userId);
+            if (!u) return;
+            const bits = [u.code, u.yearLevel ? `Year ${u.yearLevel}` : '', u.formGroup].filter(Boolean);
+            names.replaceChildren(
+              el('strong', '', u.preferred || u.name || 'Your Compass'),
+              el('span', '', bits.join(' · ') || location.hostname));
+            const url = photoFor(u.id) || u.photo;
+            if (url) {
+              const img = document.createElement('img');
+              img.src = url;
+              img.alt = '';
+              avatar.replaceChildren(img);
+            }
+          })
+          .catch(() => {});
         const onDoc = e => { if (!e.composedPath().includes(profileWrap)) closeProfile?.(); };
         const onKey = e => {
           if (e.key === 'Escape') { e.preventDefault(); closeProfile?.(); profileBtn.focus(); }

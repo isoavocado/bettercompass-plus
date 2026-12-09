@@ -29,6 +29,35 @@ function subjectColours(key, mine, origBg, origFg) {
   return { bg: own.bg ?? base.bg, fg: own.fg ?? base.fg };
 }
 
+// Mixes two colours: `amount` is how much of `over` goes into `base` (0..1).
+function mixColours(base, over, amount) {
+  const a = palHexToRgb(base).map(v => v * 255);
+  const b = palHexToRgb(over).map(v => v * 255);
+  if (!a || !b || a.some(Number.isNaN)) return base;
+  const t = Math.max(0, Math.min(1, amount));
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+// What a lesson card actually looks like: the theme's own card colour with the subject's
+// colour washed over it. The text and the accent have to follow *this*, not the pure
+// subject colour: a bright subject over a dark card is still a dark card, and dark text
+// on it cannot be read.
+function lessonCardColours(tint, tintPct, subjectFg) {
+  const cardHex = /^#[0-9a-f]{6}$/i.test(themeColours.card || '') ? themeColours.card : '#f5f6f8';
+  if (!tint || !/^#[0-9a-f]{6}$/i.test(String(tint))) {
+    return { fg: 'var(--text)', accent: null };
+  }
+  const bg = mixColours(cardHex, tint, tintPct / 100);
+  const fg = palOn(bg);
+  // The strip down the side keeps the subject's own colour when it can actually be seen
+  // against the card; otherwise it falls back to the readable contrast colour.
+  let accent = fg;
+  if (subjectFg && /^#[0-9a-f]{6}$/i.test(String(subjectFg))) {
+    try { if (palContrast(subjectFg, bg) >= 1.6) accent = subjectFg; } catch (err) { /* keep the fallback */ }
+  }
+  return { bg, fg, accent };
+}
+
 function normalise(e) {
   const subjectKey = e.subjectLongName || e.title || '';
   const mgr = e.managers?.[0];
@@ -76,11 +105,15 @@ function buildCard(i) {
   const greyed = i.cancelled && cfg.cancelled === 'grey';
   const card = el('article', 'period' + (greyed ? ' cancelled' : '') + (i.allDay ? ' allday' : ''));
   if (i.bg) card.style.setProperty('--tint', i.bg);
-  if (i.fg) card.style.setProperty('--accent-card', i.fg);
   card.style.setProperty('--tint-pct', cfg.tint + '%');
   // A lesson is tinted with its subject's colour, so its text has to follow that colour: dark text on a
-  // bright subject colour, light text on a dark one. Without this a dark subject's card is unreadable.
-  if (i.bg) card.style.setProperty('--card-fg', palOnAny(i.bg, 'var(--text)'));
+  // bright subject colour, light text on a dark one. The card is really the theme's own colour with a
+  // wash of the subject's over it, so the contrast is worked out from that mixed colour: a bright
+  // subject over a dark card is still dark, and dark text on it cannot be read.
+  const tone = lessonCardColours(i.bg, cfg.tint, i.fg);
+  card.style.setProperty('--card-fg', tone.fg);
+  if (tone.accent) card.style.setProperty('--accent-card', tone.accent);
+  else if (i.fg) card.style.setProperty('--accent-card', i.fg);
   card.dataset.id = i.id;
   card.addEventListener('contextmenu', ev => openMenu(ev, i));
   card.addEventListener('click', ev => { if (!ev.target.closest('a')) openLesson(i, card); });

@@ -110,14 +110,16 @@ function makeWindow(root, { name = 'win', onClose, width = 560, from = null } = 
   if (from && typeof from.getBoundingClientRect === 'function') {
     const r = from.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
-      const z = settings.appearance.scale / 100;
-      const cx = (r.left + r.width / 2) * z, cy = (r.top + r.height / 2) * z;
-      const w = geo.w, h = geo.h;
-      const dx = (geo.x + w / 2) - cx, dy = (geo.y + h / 2) - cy;
-      const scale = Math.max(0.08, Math.min(0.4, Math.min(r.width * z / w, r.height * z / h)));
-      win.style.setProperty('--wx-from', `${dx}px`);
-      win.style.setProperty('--wy-from', `${dy}px`);
-      win.style.setProperty('--ws-from', String(scale));
+      // The rectangle is already in screen pixels (the source may sit inside the scaled shell,
+      // but getBoundingClientRect undoes that), and so are the window's own left/top and size.
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const w = geo.w, h = geo.h;                       // on-screen size
+      const s = Math.max(0.08, Math.min(0.4, Math.min(r.width / w, r.height / h)));
+      // The window is scaled about its top-left corner, so its scaled centre sits at
+      // (geo.x + w * s / 2, geo.y + h * s / 2). Move that onto the source's centre.
+      win.style.setProperty('--wx-from', `${cx - geo.x - (w * s) / 2}px`);
+      win.style.setProperty('--wy-from', `${cy - geo.y - (h * s) / 2}px`);
+      win.style.setProperty('--ws-from', String(s));
       win.classList.add('win-grow');
     }
   }

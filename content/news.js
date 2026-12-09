@@ -381,6 +381,18 @@ function renderNews(container) {
   if (DEBUG_FEED) page.append(debug);
   container.append(page);
 
+  // The Chronicle: the school's entries about you, in a column of its own to the right
+  // of the feed, built from the same parts so it looks and behaves the same way.
+  let disposeChronicle = null;
+  if (split) {
+    const columns = el('div', 'news-columns');
+    const newsPane = el('section', 'news-pane');
+    newsPane.append(page);
+    columns.append(newsPane);
+    container.replaceChildren(columns);
+    disposeChronicle = renderChronicle(columns);
+  }
+
   function drawReader() {
     if (!split) return;
     if (!selectedItem) {
@@ -475,5 +487,5 @@ function renderNews(container) {
   }
 
   loadPage(true);
-  return () => ac.abort();
+  return () => { ac.abort(); disposeChronicle?.(); };
 }

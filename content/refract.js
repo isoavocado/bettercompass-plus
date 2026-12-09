@@ -32,9 +32,11 @@ async function bitmapFromDataUrl(src) {
 
 function initRefraction(root, scroller) {
   const host = root.host;
-  let gl = null, glass = null, canvas = null, raf = 0, orbTimer = 0, liveUntil = 0, verified = false;
+  let gl = null, glass = null, canvas = null, wrap = null, raf = 0, orbTimer = 0, liveUntil = 0, verified = false;
   let sceneDirty = true, needSync = true, params = null, img = { src: '', bmp: null };
   let panelsChanged = false;                               // the set of glass panels changed: clear and redraw
+  let lastChrome = '';                                     // last transform/clip/mask written to the canvas wrapper
+  const prevRects = new Map();                             // where each panel was drawn last frame (canvas pixels)
   const els = new Map();                                       // panel -> { radius, w, h, clip }
   const wanted = () => host.hasAttribute('data-refract');
   // The canvas is a blurred backdrop, so 1x device pixels is plenty — on a retina screen this alone is 2.25x
@@ -51,8 +53,40 @@ function initRefraction(root, scroller) {
     host.removeAttribute('data-refract-live');
     detach();
   }
-  function attach() { if (canvas?.nodeType === 1 && !canvas.isConnected) root.querySelector('.bg')?.append(canvas); }
-  function detach() { canvas?.remove?.(); els.clear(); }
+  function attach() {
+    if (canvas?.nodeType !== 1) return;
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'lg-wrap'; }
+    if (!canvas.isConnected) wrap.append(canvas);
+    if (!wrap.isConnected) root.querySelector('.bg')?.append(wrap);
+  }
+  function detach() { wrap?.remove?.(); wrap = null; els.clear(); prevRects.clear(); lastChrome = ''; }
+
+  // A panel the canvas cannot draw (larger than the GL texture limit, or below a very long page's canvas)
+  // keeps its CSS frosted glass: data-glass-css opts it out of the see-through rule.
+  function markCss(el, rec, on) { if (rec.css !== on) { rec.css = on; el.toggleAttribute('data-glass-css', on); } }
+
+  // Compositor-only update while the page scrolls: the canvas is drawn in document coordinates and is
+  // merely translated, so scrolling never re-runs the shader. The wrapper clips it to the scroll area's
+  // visible box and carries the same soft-edge fade .main applies to the content (see fx.js).
+  function chrome() {
+    if (!wanted() || !wrap || !canvas?.isConnected) return;
+    const p = params ??= paramsFor();
+    const c = scroller.getBoundingClientRect();
+    const sl = scroller.scrollLeft * p.z, st = scroller.scrollTop * p.z;
+    const tx = Math.min(sl, Math.max(0, canvas.width / p.dpr - innerWidth));
+    const ty = Math.min(st, Math.max(0, canvas.height / p.dpr - innerHeight));
+    const soft = host.hasAttribute('data-softedges');
+    const ft = soft && scroller.classList.contains('fade-top') ? EDGE_FADE * p.z : 0;
+    const fb = soft && scroller.classList.contains('fade-bottom') ? EDGE_FADE * p.z : 0;
+    const key = `${Math.round(tx)}|${Math.round(ty)}|${Math.round(c.top)}|${Math.round(c.left)}|${Math.round(c.right)}|${Math.round(c.bottom)}|${ft}|${fb}`;
+    if (key === lastChrome) return;
+    lastChrome = key;
+    canvas.style.transform = `translate3d(${-Math.round(tx)}px, ${-Math.round(ty)}px, 0)`;
+    wrap.style.clipPath = `inset(${Math.round(c.top)}px ${Math.round(innerWidth - c.right)}px ${Math.round(innerHeight - c.bottom)}px ${Math.round(c.left)}px)`;
+    const mask = (ft || fb) ? `linear-gradient(to bottom, transparent 0, #000 ${ft}px, #000 calc(100% - ${fb}px), transparent 100%)` : 'none';
+    wrap.style.webkitMaskImage = mask;
+    wrap.style.maskImage = mask;
+  }
 
   function ensureGL() {
     if (glass) return true;
@@ -136,7 +170,10 @@ function initRefraction(root, scroller) {
 
   function sync() {
     const found = new Set();
-    for (const el of root.querySelectorAll(REFRACT_SEL)) { found.add(el); if (!els.has(el)) els.set(el, { radius: 0, w: 0, h: 0, clip: undefined }); }
+    for (const el of root.querySelectorAll(REFRACT_SEL)) {
+      if (!el.closest('.main')) continue;                    // the nav and app bar are outside the scroll area: they keep CSS glass
+      found.add(el); if (!els.has(el)) els.set(el, { radius: 0, w: 0, h: 0, css: false });
+    }
     for (const el of els.keys()) if (!found.has(el)) els.delete(el);
     // The set of panels changed (a page was swapped): the canvas still holds the old page's glass, so it
     // has to be cleared and redrawn even if nothing moved. Otherwise the old cards linger as ghosts.
@@ -167,10 +204,21 @@ function initRefraction(root, scroller) {
     if (!wanted() || !ensureGL()) return;
     if (gl.isContextLost?.()) { fail('the WebGL context was lost'); return; }
     attach();
-    if (needSync) { sync(); needSync = false; }                    // only when panels were added or removed, not on every scroll frame
+    if (needSync) { sync(); needSync = false; }                    // only when panels were added or removed, not on every frame
     const p = params ??= paramsFor();
-    const Wc = Math.max(1, Math.round(innerWidth * p.dpr)), Hc = Math.max(1, Math.round(innerHeight * p.dpr));
-    if (canvas.width !== Wc || canvas.height !== Hc) { canvas.width = Wc; canvas.height = Hc; sceneDirty = true; }
+    const lim = gl.getParameter?.(gl.MAX_VIEWPORT_DIMS), maxDim = lim && Number.isFinite(lim[0]) && lim[0] > 512 ? lim[0] : 8192;
+    const c = scroller.getBoundingClientRect();
+    const sl = scroller.scrollLeft * p.z, st = scroller.scrollTop * p.z;
+    // The canvas covers the whole scrollable document (in screen px), not just the viewport. Panels are drawn
+    // at their document position, so scrolling only translates the canvas on the compositor (see chrome())
+    // and never re-runs the shader — that per-scroll full redraw is what made the glass laggy.
+    const Wc = Math.min(maxDim, Math.max(1, Math.ceil(Math.max(innerWidth, c.left + scroller.scrollWidth * p.z) * p.dpr)));
+    const Hc = Math.min(maxDim, Math.max(1, Math.ceil(Math.max(innerHeight, c.top + scroller.scrollHeight * p.z) * p.dpr)));
+    if (canvas.width !== Wc || canvas.height !== Hc) {
+      canvas.width = Wc; canvas.height = Hc;
+      canvas.style.width = Wc / p.dpr + 'px'; canvas.style.height = Hc / p.dpr + 'px';
+      lastChrome = ''; sceneDirty = true;
+    }
     let moved = sceneDirty || panelsChanged;      // a new set of panels means the canvas must be cleared too
     if (sceneDirty) {
       const s = makeScene();
@@ -178,42 +226,40 @@ function initRefraction(root, scroller) {
       glass.blur(s.sigma ?? 0);
       sceneDirty = false;
     }
-    const lim = gl.getParameter?.(gl.MAX_VIEWPORT_DIMS), maxDim = lim && Number.isFinite(lim[0]) && lim[0] > 512 ? lim[0] : 8192;
-    // Hover pokes and the orb ticker schedule frames even when nothing on screen moved; measuring the panels
-    // and skipping the whole redraw in that case is what keeps idle/hover glass at zero GPU cost.
+    // Hover pokes and the orb ticker schedule frames even when nothing moved; comparing document-space
+    // rectangles and skipping the whole redraw in that case keeps idle/hover glass at zero GPU cost.
     const jobs = [];
     for (const [el, rec] of els) {
       const r = el.getBoundingClientRect();
-      if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+      if (r.width < 4 || r.height < 4) { markCss(el, rec, false); rec.last = 'skip'; continue; }
       const w = Math.round(r.width * p.dpr), h = Math.round(r.height * p.dpr);
-      if (w > maxDim || h > maxDim) continue;                                      // absurdly large: leave it to the CSS glass behind it
-      // a card inside the scrolling area may only show where that area is visible
-      if (rec.clip === undefined) rec.clip = el.closest('.main');
-      const c = rec.clip ? rec.clip.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-      const left = Math.max(r.left, c.left, 0), top = Math.max(r.top, c.top, 0), right = Math.min(r.right, c.right, innerWidth), bottom = Math.min(r.bottom, c.bottom, innerHeight);
-      if (right <= left || bottom <= top) continue;
-      const x = r.left * p.dpr, y = r.top * p.dpr;                                 // top-left in page pixels
-      const key = `${Math.round(x)}|${Math.round(y)}|${w}|${h}`;                    // the card may be 3D-tilted: its box then changes too
+      const x = (r.left + sl) * p.dpr, y = (r.top + st) * p.dpr;     // document position, device px
+      if (w > maxDim || h > maxDim || y + h > Hc) { markCss(el, rec, true); rec.last = 'css'; continue; }  // too big / past the canvas: CSS glass
+      const key = `${Math.round(x)}|${Math.round(y)}|${w}|${h}`;    // the card may be 3D-tilted: its box then changes too
       if (rec.last !== key) { rec.last = key; moved = true; }
-      jobs.push({ el, rec, w, h, x, y, c, left, top, right, bottom });
+      jobs.push({ el, rec, w, h, x, y });
     }
     let drawn = 0;
     if (moved) {
-      glass.begin();
+      // Only wipe the parts of the canvas that hold glass: where the panels were and where
+      // they are going. Clearing the whole page every frame was the slowest thing here.
+      const clearRects = [];
+      for (const r of prevRects.values()) clearRects.push(r);
+      for (const j of jobs) clearRects.push({ x: j.x, y: Hc - (j.y + j.h), w: j.w, h: j.h });
+      glass.begin(clearRects);
+      const nextRects = new Map();
       for (const j of jobs) {
-        const { rec, w, h, x, y, c, left, top, right, bottom } = j;
+        const { rec, w, h, x, y } = j;
+        markCss(j.el, rec, false);
         if (!rec.radius || rec.w !== w || rec.h !== h) { rec.radius = (parseFloat(getComputedStyle(j.el).borderTopLeftRadius) || 0) * p.z * p.dpr; rec.w = w; rec.h = h; }
-        // where the page scrolls under the header the glass fades out with the content (see updateEdgeFade in fx.js)
-        const soft = rec.clip && host.hasAttribute('data-softedges');
-        const fT = soft && scroller.classList.contains('fade-top') ? EDGE_FADE * p.z * p.dpr : 0;
-        const fB = soft && scroller.classList.contains('fade-bottom') ? EDGE_FADE * p.z * p.dpr : 0;
-        const fade = [Hc - Math.min(c.bottom, innerHeight) * p.dpr, Hc - Math.max(c.top, 0) * p.dpr, fB, fT];
         glass.draw({
-          x, y, w, h, scale: 1, radius: rec.radius, bevel: p.bevel, distance: p.distance, clarity: p.clarity, fade,
+          x, y, w, h, scale: 1, radius: rec.radius, bevel: p.bevel, distance: p.distance, clarity: p.clarity, fade: [0, 0, 0, 0],
           vx: Math.round(x), vy: Math.round(Hc - (y + h)),                           // GL's origin is the bottom-left
-          clip: { x: Math.floor(left * p.dpr), y: Math.floor(Hc - bottom * p.dpr), w: Math.ceil((right - left) * p.dpr), h: Math.ceil((bottom - top) * p.dpr) },
+          clip: { x: Math.floor(x), y: Math.floor(Hc - (y + h)), w: Math.ceil(w), h: Math.ceil(h) },
+          scroll: [sl * p.dpr, st * p.dpr],                                          // the scene lookup uses the on-screen position
           refract: p.refract, aberration: p.aberration, edge: p.edge, specular: p.specular, fresnel: p.fresnel, light: p.light, tint: p.tint,
         });
+        nextRects.set(j.el, { x, y: Hc - (y + h), w, h });
         if (!verified) {                                                             // prove once that the shader really draws
           const px = new Uint8Array(4);
           gl.readPixels(Math.round(x) + (w >> 1), Math.round(Hc - (y + h)) + (h >> 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -225,9 +271,12 @@ function initRefraction(root, scroller) {
       }
       // only now do the panels give up their CSS glass: until the layer has really drawn, the frosted glass stays visible
       if (verified && !host.hasAttribute('data-refract-live')) host.setAttribute('data-refract-live', '');
+      prevRects.clear();
+      for (const [el, r] of nextRects) prevRects.set(el, r);
     }
     refractState.status = `${drawn} glass panels`;
     panelsChanged = false;                               // the canvas now matches the current panels
+    chrome();                                            // keep the scroll transform / clip / fade in step
     // panels move while pages animate in or items are dragged or hovered; otherwise stay idle until something changes
     if (root.querySelector('.dragging, .resizing, .squishing') || scroller.classList.contains('fx-enter') || performance.now() < liveUntil) schedule();
   }
@@ -241,9 +290,9 @@ function initRefraction(root, scroller) {
   // called whenever settings change
   function update() {
     clearInterval(orbTimer); orbTimer = 0;
-    if (!wanted()) { host.removeAttribute('data-refract-live'); detach(); refractState.active = false; return; }
+    if (!wanted()) { host.removeAttribute('data-refract-live'); detach(); refractState.active = false; refractState.status = ''; return; }
     refractState.active = true;
-    sceneDirty = true; params = null; needSync = true;
+    sceneDirty = true; params = null; needSync = true; lastChrome = '';
     attach();
     if (host.hasAttribute('data-orbs')) orbTimer = setInterval(() => { sceneDirty = true; schedule(); }, 250);   // the shapes drift slowly
     schedule();
@@ -251,10 +300,17 @@ function initRefraction(root, scroller) {
 
   const mo = new MutationObserver(() => { needSync = true; if (wanted()) schedule(); });
   mo.observe(root, { childList: true, subtree: true });
-  const mo2 = new MutationObserver(() => { if (wanted()) schedule(); });          // the scroll area's fade-top/fade-bottom classes
+  const mo2 = new MutationObserver(() => { chrome(); });                    // the scroll area's fade-top/fade-bottom classes
   mo2.observe(scroller, { attributes: true, attributeFilter: ['class'] });
-  const onScroll = () => { if (wanted()) schedule(); };
-  const onResize = () => { sceneDirty = true; params = null; schedule(); };
+  // Scrolling only translates the document-sized canvas on the compositor — the panels' document
+  // positions do not change, so the shader is not re-run. (A panel that has never been drawn, e.g. it
+  // was off-screen, still needs one paint when it appears.)
+  const onScroll = () => {
+    if (!wanted()) return;
+    chrome();
+    for (const [, rec] of els) if (!rec.last) { schedule(); break; }
+  };
+  const onResize = () => { sceneDirty = true; params = null; lastChrome = ''; schedule(); };
   // The things that can move a panel: the cards on the page. A pointer moving
   // over them used to repaint the glass for half a second after every step,
   // which kept the GPU busy while nothing had actually changed.
