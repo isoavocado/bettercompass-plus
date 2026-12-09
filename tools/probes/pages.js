@@ -55,8 +55,9 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const lesson2 = root()?.querySelector('.tt-card');
     if (lesson2) {
       // close anything still open from an earlier probe, so we measure the right one
+      // (the close button is a direct child of the title bar; .win-tools holds prev/next)
       for (const w of [...(root()?.querySelectorAll('.win') || [])]) {
-        w.querySelector('.win-tools .btn')?.click();
+        w.querySelector('.win-bar > .btn')?.click();
       }
       await sleep(600);
       // let the page entrance finish, so the card is not still moving
@@ -83,7 +84,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
             grow, wy, scale,
             scrollTop: main?.scrollTop, cardConnected: lesson2.isConnected,
             cardLeft: Math.round(after.left), cardTop: Math.round(after.top) });
-        root()?.querySelector('.win .btn')?.click();
+        root()?.querySelector('.win-bar > button:last-child')?.click();
         await sleep(300);
       } else {
         check('window grows out of the card', false, 'the window did not open');
@@ -102,6 +103,18 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     check('the chronicle has entries', entries.length > 0, { entries: entries.length });
     const tones = entries.map(e => e.className.match(/tone-\w+/)?.[0] || 'none');
     check('the chronicle entries are coloured by rating', tones.some(t => t !== 'tone-none'), { tones });
+
+    // the chronicle has to be BESIDE the feed, not below it
+    if (columns && chronicle) {
+      const feedBox = columns.querySelector('.news-pane')?.getBoundingClientRect();
+      const chronBox = chronicle.getBoundingClientRect();
+      const sideBySide = feedBox && chronBox && Math.abs(chronBox.top - feedBox.top) < 40
+        && chronBox.left > feedBox.right - 4;
+      check('the chronicle is beside the feed, not below it', !!sideBySide,
+        { feed: feedBox ? [Math.round(feedBox.left), Math.round(feedBox.top), Math.round(feedBox.width)] : null,
+          chronicle: [Math.round(chronBox.left), Math.round(chronBox.top), Math.round(chronBox.width)],
+          windowWidth: innerWidth });
+    }
 
     /* 5. the studio navigation says where you are */
     const studioBtn = [...(root()?.querySelectorAll('.studio-group-btn') || [])];

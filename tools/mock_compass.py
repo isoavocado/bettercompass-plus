@@ -157,12 +157,17 @@ def learning_tasks():
             "securityOptions": [{"userBaseRole": 1, "allowSubmission": True}],
         }
 
-    return [
-        task(501, "Algebra worksheet", "8A Mathematics", "Mathematics", 2, graded=95),
-        task(502, "Essay: causes of the war", "8D History", "History", -3, graded=65, submitted=True),
-        task(503, "Mixed media artwork", "8B Art", "Art", 5, graded=88),
-        task(504, "Lab report: electricity", "8C Science", "Science", 1),
-    ]
+    subjects = [("Mathematics", "8A Mathematics"), ("History", "8D History"),
+                ("Art", "8B Art"), ("Science", "8C Science"), ("English", "8E English"),
+                ("Music", "8F Music"), ("Geography", "8G Geography")]
+    tasks = []
+    for n in range(48):
+        subject, group = subjects[n % len(subjects)]
+        tasks.append(task(700 + n, f"Task {n + 1}: work for {group}", group, subject,
+                          (n % 14) - 5,
+                          graded=(40 + (n * 7) % 60) if n % 3 else None,
+                          submitted=bool(n % 4)))
+    return tasks
 
 
 def chronicle():
@@ -307,22 +312,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
+        body = b""
         if length:
             try:
-                self.rfile.read(length)
+                body = self.rfile.read(length)
             except OSError:
-                pass
+                body = b""
         path = self.path.split("?")[0]
+        try:
+            request = json.loads(body or b"{}")
+        except ValueError:
+            request = {}
         answers = {
             "/Services/Calendar.svc/GetCalendarEventsByUser": calendar_events(),
             "/Services/Feed.svc/GetFeedItems": feed_items(),
-            "/Services/LearningTasks.svc/GetAllLearningTasksByUserId": learning_tasks(),
             "/Services/User.svc/GetAllStaffWithoutActiveAt": staff(),
             "/Services/ReferenceDataCache.svc/GetAllLocations": locations(),
             "/Services/ReferenceDataCache.svc/GetAllTerms": terms(),
         }
         if path in answers:
             self._send({"d": answers[path]})
+            return
+        if path.endswith("GetAllLearningTasksByUserId"):
+            # the real service pages the list: page 1, page 2, ... and the last page is short
+            every = learning_tasks()
+            page = max(1, int(request.get("page") or 1))
+            limit = int(request.get("limit") or 20)
+            start = (page - 1) * limit
+            self._send({"d": every[start:start + limit]})
             return
         if path.endswith("GetUserChronicleFeedThin"):
             self._send({"d": chronicle()})

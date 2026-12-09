@@ -122,7 +122,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       });
       if (!onScreen) note(wcase.name + ' window', `the window is off the screen: ${Math.round(box.left)},${Math.round(box.top)}`);
       if (!bodyNodes) note(wcase.name + ' window', 'the window has no content');
-      root()?.querySelector('.win .btn')?.click();
+      root()?.querySelector('.win-bar > button:last-child')?.click();
       await sleep(500);
     }
 

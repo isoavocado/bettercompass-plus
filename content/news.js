@@ -385,6 +385,9 @@ function renderNews(container) {
   // of the feed, built from the same parts so it looks and behaves the same way.
   let disposeChronicle = null;
   if (split) {
+    // Two panels need more room than one: the page grows to fit them.
+    const pageEl = container.closest('.page');
+    if (pageEl) pageEl.style.setProperty('--page-max', '1560px');
     const columns = el('div', 'news-columns');
     const newsPane = el('section', 'news-pane');
     newsPane.append(page);

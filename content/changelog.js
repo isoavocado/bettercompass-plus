@@ -6,6 +6,13 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.40.1', groups: [
+    { h: 'Fixed', items: [
+      '**The glass stays with the cards while you scroll.** The Learning tasks grades pane is a sticky panel: it stays where it is while the glass canvas moves, so its glass slid away from it. Sticky panels keep their own frosted glass now, and the canvas never grows past a sensible size, so a very long page cannot leave the glass behind.',
+      '**The Chronicle is beside the news feed again.** A leftover rule was measuring the window rather than the page, so on any normal screen the Chronicle was pushed below the feed instead of sitting to the right of it. The columns now follow the width of the page, and each panel folds its index and reader together when it is narrow.',
+      '**A task cannot be listed twice.** If the same page of tasks comes back twice (a caching proxy, or a server that ignores the page number), the duplicate was added again and again until the list grew to a hundred thousand pixels. The same task is only added once now.',
+    ] },
+  ] },
   { v: '0.40.0', groups: [
     { h: 'Added', items: [
       '**The Chronicle** now sits in a column of its own to the right of the news feed, the same design and the same animations, so the news page reads like the Learning tasks page: two panels side by side. Each entry is coloured by its rating: green for a commendation, amber in between, red for something unwelcome, grey for anything else. The points are shown next to the title.',

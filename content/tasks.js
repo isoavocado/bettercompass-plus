@@ -575,7 +575,10 @@ function renderTasks(container) {
       if (ac.signal.aborted || my !== gen) return;
       const got = normaliseTasks(data, cachedUserId);
       page = next;
-      items.push(...got);
+      // A page that comes back twice (a caching proxy, or a server that ignores the page number) must not
+      // put the same task in the list over and over: the list would grow without end.
+      const seen = new Set(items.map(t => t.id));
+      items.push(...got.filter(t => t.id == null || !seen.has(t.id)));
       done = got.length < PAGE;
       busy = false;
       redraw();

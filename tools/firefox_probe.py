@@ -253,6 +253,8 @@ def main():
     parser.add_argument("--probe", default=None, help="run just this probe")
     parser.add_argument("--signed-out", action="store_true",
                         help="act like a Compass whose session has ended (the services answer 401)")
+    parser.add_argument("--width", type=int, default=0, help="window width in pixels")
+    parser.add_argument("--height", type=int, default=800, help="window height in pixels")
     parser.add_argument("--keep", action="store_true", help="keep the temp build")
     args = parser.parse_args()
 
@@ -280,6 +282,9 @@ def main():
         marionette.new_session()
         marionette.set_timeouts(script=240000, page_load=60000, implicit=5000)
         marionette.navigate(mock.origin + "/")
+        if args.width:
+            marionette.set_window_rect(args.width, args.height)
+            time.sleep(1.0)
         # The real content scripts, run in the page with a stand-in for the
         # extension APIs. (A temporary install cannot ask for a host
         # permission, so the browser would not inject them on its own.)

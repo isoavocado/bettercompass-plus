@@ -897,10 +897,21 @@
   .feed-index { grid-row: 2; }
 }
 
-/* the news page: the feed on the left, the chronicle on the right */
+/* the news page: the feed on the left, the chronicle on the right.
+   The columns follow the width of the page, not of the window: the sidebar takes room away from the
+   page, so a window-wide rule would push the chronicle below the feed on any normal screen. */
 .news-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
-.news-pane { min-width: 0; }
-.chronicle-pane { min-width: 0; }
+.news-pane { min-width: 0; container: pane / inline-size; }
+.chronicle-pane { min-width: 0; container: pane / inline-size; }
+/* a pane that is not wide enough for an index and a reader shows them one above the other */
+@container pane (max-width: 640px) {
+  .news-pane .feed-split, .chronicle-pane .feed-split { grid-template-columns: minmax(0, 1fr); }
+  .news-pane .feed-reader, .chronicle-pane .feed-reader { grid-row: 1; }
+  .news-pane .feed-index, .chronicle-pane .feed-index { grid-row: 2; }
+}
+@container main (max-width: 760px) {
+  .news-columns { grid-template-columns: minmax(0, 1fr); }
+}
 .chronicle-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .chronicle-title { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); letter-spacing: .02em; }
 .chronicle-head .muted { font-size: calc(12px * var(--fs, 14) / 14); }
@@ -916,9 +927,6 @@
 .chronicle-reader .chronicle-item { border-left: 4px solid var(--tone, transparent); }
 .chronicle-reader .chronicle-item .feed-body { white-space: pre-line; }
 .chronicle-category { margin-top: 8px; opacity: .8; }
-@media (max-width: 1180px) {
-  .news-columns { grid-template-columns: minmax(0, 1fr); }
-}
 :host([data-listcols="1"]) :is(.tasks-list, .task-group, .staff-list) { grid-template-columns: minmax(0, 1fr); }
 :host([data-listcols="2"]) :is(.tasks-list, .task-group, .staff-list) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 :host([data-listcols="3"]) :is(.tasks-list, .task-group, .staff-list) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1644,17 +1652,13 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .page { padding-left: var(--page-margin); padding-right: var(--page-margin); }
 .page-head { margin-bottom: var(--page-gap); }
 
-/* Glass clipping fix for task-group and grades-card - soft fade at scroll edges instead of hard cut */
-.task-group, .grades-card {
-  overflow: hidden;
-  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 26px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 26px), transparent 100%);
-}
-.task-group .tg-body, .grades-card > * {
-  overflow-y: auto;
-  overflow-x: hidden;
-  max-height: 100%;
-}
+/* The task groups and the grade card clip their contents to their rounded corners.
+   The soft fade belongs to the edges of the page, which .main does (see updateEdgeFade in fx.js).
+   Fading every group made the last task in every group fade out for good, and `max-height: 100%`
+   on the body was a percentage that could not resolve (the group is sized by its content), which
+   stretched the whole Learning tasks page to 100,000 pixels and left the glass behind it. */
+.task-group, .grades-card { overflow: hidden; }
+.task-group .tg-body, .grades-card > * { overflow-x: hidden; }
 
 /* ================= v0.37.0: B2/B3/B9/B10/B11/B12 ================= */
 

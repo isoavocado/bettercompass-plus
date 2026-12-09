@@ -34,6 +34,44 @@ Kept here so the list is not lost. Items are worked through in order; the status
 |---|------|---------|--------|
 | 19 | Profile | The user details service also knows the year level, form group, campus and house. The profile menu can show them. | Fixed |
 
+## Round three (the patch list)
+
+| # | Area | Problem | Status |
+|---|------|---------|--------|
+| 20 | Liquid glass | The glass layer lags behind or detaches from the cards while scrolling. On Learning tasks it always detached, leaving the content see-through with no glass. | Fixed |
+| 21 | News feed | The Chronicle could not be seen to the right of the news feed: it was not rendered, or it was pushed to the bottom. | Fixed |
+
+### What was actually wrong with the glass (20)
+
+The glass canvas is drawn once in document space and then moved on the
+compositor while you scroll. Two things broke that:
+
+1. **The Learning tasks grades pane is `position: sticky`.** It stays where it
+   is while the canvas moves, so the glass for it slid away. Sticky panels now
+   keep their own CSS frosted glass (they are marked `data-glass-css`).
+2. **The canvas had no sensible ceiling.** A page taller than the limit would
+   need a texture of a hundred thousand pixels. The canvas is now capped, and
+   the panels below the cap keep their CSS glass.
+
+A third problem showed up while testing: `max-height: 100%` on the task body
+was a percentage that could not resolve (the group is sized by its content).
+It stretched the whole Learning tasks page to 106,000 pixels. That rule is
+gone, together with the fade that made the last task in every group fade out.
+
+### What was actually wrong with the Chronicle (21)
+
+A leftover rule measured the **window** rather than the page:
+
+```css
+@media (max-width: 1180px) { .news-columns { grid-template-columns: minmax(0, 1fr); } }
+```
+
+The sidebar takes room away from the page, so on any normal screen this rule
+matched and the Chronicle was pushed below the feed. The columns now follow
+the width of the page with a container query, and each panel folds its index
+and reader together when the panel itself is narrow.
+
+
 ## New Compass services captured (for reference)
 
 These were copied out of the browser's network log so they can be used later.

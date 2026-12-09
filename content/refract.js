@@ -65,6 +65,16 @@ function initRefraction(root, scroller) {
   // keeps its CSS frosted glass: data-glass-css opts it out of the see-through rule.
   function markCss(el, rec, on) { if (rec.css !== on) { rec.css = on; el.toggleAttribute('data-glass-css', on); } }
 
+  // A sticky panel does not move when the page scrolls, but the canvas does: its glass would slide away
+  // from it. Those panels keep their own CSS glass instead (the Learning tasks grades pane is sticky).
+  function isSticky(el) {
+    for (let n = el; n && n !== root; n = n.parentElement) {
+      const pos = getComputedStyle(n).position;
+      if (pos === 'sticky' || pos === 'fixed') return true;
+    }
+    return false;
+  }
+
   // Compositor-only update while the page scrolls: the canvas is drawn in document coordinates and is
   // merely translated, so scrolling never re-runs the shader. The wrapper clips it to the scroll area's
   // visible box and carries the same soft-edge fade .main applies to the content (see fx.js).
@@ -172,7 +182,7 @@ function initRefraction(root, scroller) {
     const found = new Set();
     for (const el of root.querySelectorAll(REFRACT_SEL)) {
       if (!el.closest('.main')) continue;                    // the nav and app bar are outside the scroll area: they keep CSS glass
-      found.add(el); if (!els.has(el)) els.set(el, { radius: 0, w: 0, h: 0, css: false });
+      found.add(el); if (!els.has(el)) els.set(el, { radius: 0, w: 0, h: 0, css: false, sticky: isSticky(el) });
     }
     for (const el of els.keys()) if (!found.has(el)) els.delete(el);
     // The set of panels changed (a page was swapped): the canvas still holds the old page's glass, so it
@@ -212,8 +222,12 @@ function initRefraction(root, scroller) {
     // The canvas covers the whole scrollable document (in screen px), not just the viewport. Panels are drawn
     // at their document position, so scrolling only translates the canvas on the compositor (see chrome())
     // and never re-runs the shader — that per-scroll full redraw is what made the glass laggy.
+    // A page taller than the canvas can hold would need an enormous texture, so it is capped: the panels
+    // below the cap keep their own CSS glass instead (see markCss).
+    const MAX_CANVAS = 8192;                                   // CSS px: a sane ceiling for one canvas
+    const docH = Math.max(innerHeight, c.top + scroller.scrollHeight * p.z);
     const Wc = Math.min(maxDim, Math.max(1, Math.ceil(Math.max(innerWidth, c.left + scroller.scrollWidth * p.z) * p.dpr)));
-    const Hc = Math.min(maxDim, Math.max(1, Math.ceil(Math.max(innerHeight, c.top + scroller.scrollHeight * p.z) * p.dpr)));
+    const Hc = Math.min(maxDim, MAX_CANVAS, Math.max(1, Math.ceil(docH * p.dpr)));
     if (canvas.width !== Wc || canvas.height !== Hc) {
       canvas.width = Wc; canvas.height = Hc;
       canvas.style.width = Wc / p.dpr + 'px'; canvas.style.height = Hc / p.dpr + 'px';
@@ -234,6 +248,8 @@ function initRefraction(root, scroller) {
       if (r.width < 4 || r.height < 4) { markCss(el, rec, false); rec.last = 'skip'; continue; }
       const w = Math.round(r.width * p.dpr), h = Math.round(r.height * p.dpr);
       const x = (r.left + sl) * p.dpr, y = (r.top + st) * p.dpr;     // document position, device px
+      // A sticky panel stays where it is while the canvas moves: it cannot be drawn here, so it keeps CSS glass.
+      if (rec.sticky) { markCss(el, rec, true); rec.last = 'sticky'; continue; }
       if (w > maxDim || h > maxDim || y + h > Hc) { markCss(el, rec, true); rec.last = 'css'; continue; }  // too big / past the canvas: CSS glass
       const key = `${Math.round(x)}|${Math.round(y)}|${w}|${h}`;    // the card may be 3D-tilted: its box then changes too
       if (rec.last !== key) { rec.last = key; moved = true; }

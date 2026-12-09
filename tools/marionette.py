@@ -140,6 +140,11 @@ class Marionette:
             return result["value"]
         return result
 
+    def set_window_rect(self, width, height):
+        return self.command("WebDriver:SetWindowRect",
+                            {"width": int(width), "height": int(height),
+                             "x": 0, "y": 0})
+
     def screenshot(self, path):
         import base64
         data = self._unwrap(self.command("WebDriver:TakeScreenshot", {"full": True}))
