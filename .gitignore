@@ -1,0 +1,3 @@
+# Editor / OS cruft: not part of the extension
+.vscode/
+.DS_Store

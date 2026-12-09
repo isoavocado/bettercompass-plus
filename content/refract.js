@@ -34,6 +34,7 @@ function initRefraction(root, scroller) {
   const host = root.host;
   let gl = null, glass = null, canvas = null, raf = 0, orbTimer = 0, liveUntil = 0, verified = false;
   let sceneDirty = true, needSync = true, params = null, img = { src: '', bmp: null };
+  let panelsChanged = false;                               // the set of glass panels changed: clear and redraw
   const els = new Map();                                       // panel -> { radius, w, h, clip }
   const wanted = () => host.hasAttribute('data-refract');
   // The canvas is a blurred backdrop, so 1x device pixels is plenty — on a retina screen this alone is 2.25x
@@ -134,8 +135,13 @@ function initRefraction(root, scroller) {
   }
 
   function sync() {
-    for (const el of root.querySelectorAll(REFRACT_SEL)) if (!els.has(el)) els.set(el, { radius: 0, w: 0, h: 0, clip: undefined });
-    for (const el of els.keys()) if (!el.isConnected) els.delete(el);
+    const found = new Set();
+    for (const el of root.querySelectorAll(REFRACT_SEL)) { found.add(el); if (!els.has(el)) els.set(el, { radius: 0, w: 0, h: 0, clip: undefined }); }
+    for (const el of els.keys()) if (!found.has(el)) els.delete(el);
+    // The set of panels changed (a page was swapped): the canvas still holds the old page's glass, so it
+    // has to be cleared and redrawn even if nothing moved. Otherwise the old cards linger as ghosts.
+    if (found.size !== els.size) panelsChanged = true;
+    else for (const el of found) if (!els.get(el)?.last) panelsChanged = true;
   }
 
   // computed once and cached: reading computed styles every scroll frame is slow. update() and resize clear the cache.
@@ -165,7 +171,7 @@ function initRefraction(root, scroller) {
     const p = params ??= paramsFor();
     const Wc = Math.max(1, Math.round(innerWidth * p.dpr)), Hc = Math.max(1, Math.round(innerHeight * p.dpr));
     if (canvas.width !== Wc || canvas.height !== Hc) { canvas.width = Wc; canvas.height = Hc; sceneDirty = true; }
-    let moved = sceneDirty;
+    let moved = sceneDirty || panelsChanged;      // a new set of panels means the canvas must be cleared too
     if (sceneDirty) {
       const s = makeScene();
       glass.setScene(s.source, s.w, s.h);
@@ -221,6 +227,7 @@ function initRefraction(root, scroller) {
       if (verified && !host.hasAttribute('data-refract-live')) host.setAttribute('data-refract-live', '');
     }
     refractState.status = `${drawn} glass panels`;
+    panelsChanged = false;                               // the canvas now matches the current panels
     // panels move while pages animate in or items are dragged or hovered; otherwise stay idle until something changes
     if (root.querySelector('.dragging, .resizing, .squishing') || scroller.classList.contains('fx-enter') || performance.now() < liveUntil) schedule();
   }
@@ -258,6 +265,8 @@ function initRefraction(root, scroller) {
   update();
   return {
     update, invalidate: () => { sceneDirty = true; schedule(); }, live,
+    // The page was swapped: the canvas still shows the old page's glass panels, so clear and redraw them.
+    reset: () => { panelsChanged = true; needSync = true; schedule(); },
     count: () => els.size,
     dispose() {
       for (const t of ['pointerover', 'pointerout', 'transitionend']) root.removeEventListener(t, onHover);

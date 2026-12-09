@@ -7,6 +7,8 @@
   let host, ui, fab, refractCtl = null;
   let moreMenuClose = () => {};
   let closePalette = null, closeProfile = null;
+  let openCustomise = null;          // set in mount(): opens the Customise drawer (which holds the settings)
+  let closeStudioMenus = () => {};    // set in mount(): closes the Studio app-bar dropdowns
   let dispose = null, mounting = false, applied = false, prevOverflow = '';
   let shellCleanup = () => {};
 
@@ -56,6 +58,8 @@
   // ---- routing ----
   function show(id, allowHidden = false) {
     let view = VIEWS.find(v => v.id === id) ?? VIEWS[0];
+    // Settings lives in the Customise drawer (the button in the app bar), not in a page of its own.
+    if (view.id === 'settings') { openCustomise?.(); return; }
     if (!allowHidden && settings.nav.hidden.includes(view.id)) view = VIEWS[0];   // hidden pages fall back to Home (unless opened via More)
     state.view = view.id;
     saveState();
@@ -64,6 +68,7 @@
 
     for (const b of ui.navButtons) b.classList.toggle('active', b.dataset.id === view.id);
     moreMenuClose();                            // opening any page collapses the More expansion
+    closeStudioMenus();                        // ...and the Studio dropdowns
     ui.title.textContent = '';
     ui.title.append(iconNode(view.icon), document.createTextNode(' ' + view.label));
     ui.sub.textContent = new Date().toLocaleDateString(undefined,
@@ -76,6 +81,7 @@
       dispose = view.render(ui.pageBody, { show, views: VIEWS, pageActions: ui.pageActions }) ?? null;
       fxEnter(ui.main);
       placeNavPill(ui.nav);
+      refractCtl?.reset();      // the glass canvas still shows the old page: clear it
     } catch (err) {
       console.error('[Compass Timetable]', err);
       sfx('error');
@@ -146,6 +152,21 @@
     const rank = id => { const i = settings.nav.order.indexOf(id); return i < 0 ? VIEWS.length : i; };
     for (const { ids, group } of ui.navGroups ?? []) group.append(...[...ids].sort((a, b) => rank(a) - rank(b)).map(id => ui.navButtons.find(b => b.dataset.id === id)));
     for (const b of ui.navButtons) b.hidden = hiddenIds.includes(b.dataset.id);
+    // Studio: the same pages, one dropdown per group. Rebuilt here so hidden/reordered pages stay in sync.
+    for (const m of ui.studioMenus ?? []) {
+      m.inner.replaceChildren();
+      for (const id of [...m.ids].sort((a, b) => rank(a) - rank(b))) {
+        const v = VIEWS.find(x => x.id === id);
+        if (!v || hiddenIds.includes(id)) continue;
+        const b = el('button', 'nav-item');
+        b.append(iconNode(v.icon), el('span', 'lbl', v.label));
+        b.dataset.id = id;
+        b.classList.toggle('active', state.view === id);
+        b.onclick = () => { sfx('nav'); closeStudioMenus(); show(id, true); };
+        m.inner.append(b);
+      }
+      m.btn.classList.toggle('active', m.ids.includes(state.view));
+    }
     if (closeProfile) closeProfile();
     if (closePalette) closePalette();
     // rebuild the More expansion from the hidden views
@@ -206,10 +227,12 @@
         b.append(iconNode(v.icon), el('span', 'lbl', v.label));
         b.title = v.label;                                  // shown when the sidebar is collapsed to icons
         b.dataset.id = v.id;
-        b.onclick = () => { sfx('nav'); show(v.id); };
+        // Settings lives in the Customise drawer (the button in the app bar), so the nav entry opens that.
+        b.onclick = () => { sfx('nav'); if (v.id === 'settings') openCustomise(); else show(v.id); };
         return [v.id, b];
       }));
       // Static wrappers group related destinations without changing .nav as the pill's offset parent.
+      // Home is a normal page here, but it can be hidden in Settings; the logo always leads to it.
       const groups = [
         ['Workspace', ['home', 'timetable', 'news', 'tasks', 'events']],
         ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance']],
@@ -245,15 +268,57 @@
         sfx('expand');
       };
       nav.append(moreBtn);
+
+      // Studio layout: the navigation is folded into the app bar as one dropdown per group of pages.
+      // The same buttons are reused, so hiding or reordering a page updates both places at once.
+      const studioGroups = el('div', 'studio-groups');
+      const studioMenus = [];
+      for (const [label, ids] of groups) {
+        const wrap = el('div', 'studio-group');
+        const btn = el('button', 'studio-group-btn');
+        btn.type = 'button';
+        btn.setAttribute('aria-expanded', 'false');
+        btn.append(el('span', 'lbl', label), iconNode('down'));
+        const panel = el('div', 'studio-menu');
+        const inner = el('div', 'studio-menu-in');
+        panel.append(inner);
+        wrap.append(btn, panel);
+        studioGroups.append(wrap);
+        studioMenus.push({ ids, btn, inner, panel });
+        btn.onclick = e => {
+          e.stopPropagation();
+          const open = panel.classList.contains('open');
+          for (const m of studioMenus) {
+            const on = m.panel === panel && !open;      // compare the panel, not the menu record
+            m.panel.classList.toggle('open', on);
+            m.btn.classList.toggle('active', on);
+            m.btn.setAttribute('aria-expanded', String(on));
+          }
+          sfx('expand');
+        };
+        // the same click must not be seen as an outside click (it bubbles past the shadow root)
+        btn.addEventListener('click', e => e.stopPropagation());
+      }
+      closeStudioMenus = () => {
+        for (const m of studioMenus) {
+          m.panel.classList.remove('open');
+          m.btn.classList.remove('active');
+          m.btn.setAttribute('aria-expanded', 'false');
+        }
+      };
       const navToggle = el('button', 'nav-item nav-toggle');
       navToggle.append(el('span', 'ico'), el('span', 'lbl'));
       navToggle.onclick = () => { settings.nav.collapsed = !settings.nav.collapsed; settings.onChange?.(); saveSettings(); };
       nav.append(navToggle);
 
       const appbar = el('header', 'appbar glass');
-      const brand = el('div', 'brand appbar-brand');
-      brand.setAttribute('aria-label', 'BetterCompass+');
+      // The logo is the way home: it is the landing page, so it is not a separate navigation item.
+      const brand = el('button', 'brand appbar-brand');
+      brand.type = 'button';
+      brand.title = 'BetterCompass+ — go to Home';
+      brand.setAttribute('aria-label', 'BetterCompass+ — go to Home');
       brand.append(iconNode('compass'), el('span', 'brand-name', 'BetterCompass'), el('span', 'brand-plus', '+'));
+      brand.onclick = () => { sfx('nav'); show('home', true); };   // the logo always leads Home, even if the page is hidden
 
       const searchWrap = el('label', 'app-search');
       const search = el('input', 'app-search-input');
@@ -399,9 +464,15 @@
       notifyBus.add(updateNotifications);
       updateNotifications();
 
-      const openCustomise = () => {
+      openCustomise = () => {
         closePalette?.(); closeProfile?.(); closeNotifications();
-        openBcCustomise(root, { onHomeLayout: () => { homeUi.editing = true; show('home'); }, onSettings: () => show('settings') });
+        const ctl = openBcCustomise(root, { views: VIEWS, show, onHomeLayout: () => { homeUi.editing = true; show('home'); } });
+        customiseBtn.setAttribute('aria-expanded', 'true');
+        ctl.overlay.addEventListener('animationend', () => customiseBtn.setAttribute('aria-expanded', 'false'), { once: true });
+        const observer = new MutationObserver(() => {
+          if (!ctl.overlay.isConnected) { observer.disconnect(); customiseBtn.setAttribute('aria-expanded', 'false'); }
+        });
+        observer.observe(root, { childList: true, subtree: true });
       };
       const openPalette = () => {
         if (closePalette) { closePalette(); return; }
@@ -434,7 +505,8 @@
         menu.append(identity,
           action('Customise BetterCompass', 'settings', openCustomise),
           action('Show original Compass', 'compass', () => setActive(false)),
-          action("What's new", 'whatsnew', () => show('changelog')));
+          // "true" so it still opens when the page is hidden from the sidebar (like More and the palette do)
+          action("What's new", 'whatsnew', () => show('changelog', true)));
         profileWrap.append(menu);
         profileBtn.setAttribute('aria-expanded', 'true');
         const onDoc = e => { if (!e.composedPath().includes(profileWrap)) closeProfile?.(); };
@@ -460,7 +532,7 @@
         if (!state.enabled || e.altKey) return;
         const key = e.key.toLowerCase();
         if (key === 'k' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openPalette(); return; }
-        if (e.key === 'Escape') { closeNotifications(); closeProfile?.(); moreMenuClose(); return; }
+        if (e.key === 'Escape') { closeNotifications(); closeProfile?.(); moreMenuClose(); closeStudioMenus(); return; }
         const target = e.composedPath?.()[0] ?? e.target;
         const editing = /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName || '') || target?.isContentEditable;
         if (key === '/' && !editing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openPalette(); }
@@ -475,10 +547,11 @@
         closeSearch(); moreMenuClose();
         document.removeEventListener('click', onMoreOutside);
         document.removeEventListener('click', onSearchOutside);
+        document.removeEventListener('click', onStudioOutside);
         window.removeEventListener('resize', onWindowResize);
       };
 
-      appbar.append(brand, searchWrap, appActions);
+      appbar.append(brand, studioGroups, searchWrap, appActions);
 
       const title = el('h1');
       const sub = el('span', 'sub');
@@ -529,11 +602,16 @@
         if (!searchResults.hidden && !(e.composedPath?.() ?? []).includes(searchWrap)) closeSearch();
       }
       document.addEventListener('click', onSearchOutside);
+      function onStudioOutside(e) {
+        const path = e.composedPath?.() ?? [];
+        if (!path.includes(studioGroups)) closeStudioMenus();
+      }
+      document.addEventListener('click', onStudioOutside);
       function onWindowResize() { if (ui?.moreMenu?.classList.contains('open')) moreMenuPlace(); }
       window.addEventListener('resize', onWindowResize);
       ui = {
         shell: shellEl, bg: bgEl, appbar, nav, title, sub, main, pageHead, pageBody, pageActions,
-        appToggle, search, navButtons, navToggle, navGroups, moreBtn, moreMenu, moreMenuIn,
+        appToggle, search, navButtons, navToggle, navGroups, moreBtn, moreMenu, moreMenuIn, studioMenus,
       };
       root.append(style, bgEl, shellEl, fab, moreMenu);   // the dropdown lives outside the scaled .shell, so nothing clips it
       document.documentElement.append(host);   // outside <body>, so body can be made inert

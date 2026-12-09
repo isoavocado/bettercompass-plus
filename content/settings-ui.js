@@ -406,11 +406,11 @@ function renderSettings(container, ctx) {
 
   // ---- sidebar ----
   buildTab = 'layout';
-  const sb = section('Sidebar', 'Hide pages you never use. Home and Settings always stay.');
+  const sb = section('Sidebar', 'Hide pages you never use. Hidden pages stay reachable from More, the page search and the command palette. Settings always stays — it lives in the Customise drawer.');
   toggle(sb, 'Collapse the sidebar to icons (more room for content)', settings.nav, 'collapsed');
   const navChecks = el('div', 'set-checks');
   for (const v of ctx?.views ?? []) {
-    if (v.id === 'home' || v.id === 'settings') continue;
+    if (v.id === 'settings') continue;                 // Settings lives in the Customise drawer
     const box = el('input');
     box.type = 'checkbox'; box.checked = !settings.nav.hidden.includes(v.id);
     box.onchange = () => {

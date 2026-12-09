@@ -128,18 +128,18 @@ function buildMedicalGate(e, { wait = 3, window: armedFor = 6, autohide = 30 } =
 }
 
 function openEventWindow(e, fromEl) {
-  const w = makeWindow(fromEl.getRootNode(), { name: 'event', width: 720 });
+  const w = makeWindow(fromEl.getRootNode(), { name: 'event', width: 720, from: fromEl });
   w.setTitle(e.name, isNaN(e.start) ? '' : evDate(e.start));
   sfx('window');
 
   // B2: two panes with a draggable divider (B3) — the short stuff (sessions, dress, what to bring) up top of the
   // main pane, the About text in the main pane, and consent / payment / medical over in the left pane.
-  const cols = el('div', 'lw-cols');
+  // The panes go straight into the window body (like the lesson and task windows) so the divider spans the
+  // whole window; wrapping them in a .lw-cols put them in the body's first grid column only.
   const side = el('div', 'lw-side');
   const main = el('div', 'lw-main');
-  cols.append(side, main);
-  w.body.append(cols);
-  makeSplit(cols, side, main, 'event', { min: 200, max: 420, def: 250 });
+  w.body.append(side, main);
+  makeSplit(w.body, side, main, 'event', { min: 200, max: 420, def: 250 });
 
   // ---- left pane: the administrative bits ----
   if (!e.club && (e.requiresConsent || e.requiresPayment || e.cost > 0 || e.going != null)) {

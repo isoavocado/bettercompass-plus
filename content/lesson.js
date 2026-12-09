@@ -48,6 +48,8 @@ function normaliseLessonRaw(raw) {
       facilities: ROOM_FACILITIES.filter(([k]) => loc[k]).map(([, label]) => label),
     },
     attendees: d.AttendeeCount ?? null,
+    // the subject's own colour, so the window can tint its hero and pick readable text for it
+    subjectColour: safeColour(subjectColourFor(d.SubjectName ?? d.ActivityDisplayName ?? '')),
     plan: d.lp ? { name: d.lp.name || '', wikiNodeId: d.lp.wnid ?? null, fileAssetId: d.lp.fileAssetId ?? null } : null,
   };
 }
@@ -114,6 +116,9 @@ function buildLessonBody(L) {
 
   // what and when: the one thing you look at first
   const hero = el('section', 'lw-hero');
+  // the hero is tinted with the subject's colour, so its text colour has to follow it
+  const tint = L.subjectColour;
+  if (tint) hero.style.setProperty('--card-fg', palOnAny(tint, 'var(--text)'));
   hero.append(el('div', 'lw-title', L.title || L.subject || 'Lesson'));
   if (L.start) {
     const when = el('div', 'lw-when');
@@ -224,7 +229,7 @@ function openLesson(item, fromEl) {
   let sorted = [];
   const rows = new Map();                                // instanceId -> row button
 
-  const w = makeWindow(root, { name: 'lesson', onClose: () => { dead = true; closeLessonWindow = null; } });
+  const w = makeWindow(root, { name: 'lesson', from: fromEl, onClose: () => { dead = true; closeLessonWindow = null; } });
   closeLessonWindow = w.close;
   w.setTitle(item.subject || item.code || 'Lesson', item.code && item.subject ? item.code : '');
   const spine = [item.fg, item.bg].find(c => /^#[0-9a-f]{6}$/i.test(String(c)));             // the subject's own colour

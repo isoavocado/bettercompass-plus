@@ -6,7 +6,7 @@ browser.storage.local.get('windowGeo')
   .then(r => Object.assign(winGeo, r?.windowGeo ?? {}))
   .catch(() => {});
 
-function makeWindow(root, { name = 'win', onClose, width = 560 } = {}) {
+function makeWindow(root, { name = 'win', onClose, width = 560, from = null } = {}) {
   const win = el('section', 'win');
   win.setAttribute('role', 'dialog');
   const bar = el('div', 'win-bar');
@@ -105,6 +105,22 @@ function makeWindow(root, { name = 'win', onClose, width = 560 } = {}) {
 
   apply();
   root.append(win);
+  // The window grows out of the thing that was clicked, like an app opening on a phone: it starts small,
+  // positioned over the source, and expands into place. Falls back to the plain pop when there is no source.
+  if (from && typeof from.getBoundingClientRect === 'function') {
+    const r = from.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      const z = settings.appearance.scale / 100;
+      const cx = (r.left + r.width / 2) * z, cy = (r.top + r.height / 2) * z;
+      const w = geo.w, h = geo.h;
+      const dx = (geo.x + w / 2) - cx, dy = (geo.y + h / 2) - cy;
+      const scale = Math.max(0.08, Math.min(0.4, Math.min(r.width * z / w, r.height * z / h)));
+      win.style.setProperty('--wx-from', `${dx}px`);
+      win.style.setProperty('--wy-from', `${dy}px`);
+      win.style.setProperty('--ws-from', String(scale));
+      win.classList.add('win-grow');
+    }
+  }
   return {
     win, body, tools, close,
     setTitle(title, subtitle = '') { heading.textContent = title; sub.textContent = subtitle; },

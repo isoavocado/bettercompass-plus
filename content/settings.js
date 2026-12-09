@@ -219,8 +219,10 @@ function sanitiseSettings(raw) {
   T.cancelled = oneOf(t.cancelled, ['grey', 'hide', 'normal'], T.cancelled);
   T.tint = num(t.tint, 'tint', T.tint);
 
+  // 'home' can be hidden like any other page (the logo still leads there); 'settings' cannot, because it
+  // lives in the Customise drawer rather than in the navigation.
   out.nav.hidden = Array.isArray(raw.nav?.hidden)
-    ? [...new Set(raw.nav.hidden.filter(x => NAV_VIEW_IDS.has(x) && x !== 'home' && x !== 'settings'))] : [];
+    ? [...new Set(raw.nav.hidden.filter(x => NAV_VIEW_IDS.has(x) && x !== 'settings'))] : [];
   out.nav.collapsed = !!raw.nav?.collapsed;
   // Preserve the user's saved prefix, then append pages omitted by an older or partial order.
   const savedOrder = Array.isArray(raw.nav?.order)

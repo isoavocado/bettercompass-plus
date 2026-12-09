@@ -56,6 +56,29 @@ const palContrast = (a, b) => { const [x, y] = [palLum(a), palLum(b)].sort((p, q
 const palOn = hex => (palContrast(hex, '#ffffff') >= palContrast(hex, '#111111') ? '#ffffff' : '#111111');   // text colour that reads on `hex`
 const palHue = h => ((h % 360) + 360) % 360;
 
+// Reads a CSS colour (hex, rgb(), rgba(), or a CSS variable) and returns the text colour that sits on it
+// legibly: dark text on a bright background, light text on a dark one. Used wherever a panel is filled with
+// a colour we do not control (subject colours, tone colours, a user's own accent).
+function palOnAny(css, fallback = '#ffffff') {
+  if (!css) return fallback;
+  const s = String(css).trim();
+  if (!s || s === 'transparent' || s === 'none') return fallback;
+  const m = /^#([0-9a-f]{3,8})$/i.exec(s);
+  if (m) {
+    const h = m[1];
+    const hex = h.length <= 4
+      ? '#' + [...h].map(c => c + c).join('')
+      : h.length === 8 ? '#' + h.slice(0, 6) : '#' + h;
+    return palOn(hex);
+  }
+  const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+  if (rgb) {
+    const hex = '#' + [1, 2, 3].map(i => Math.round(Number(rgb[i])).toString(16).padStart(2, '0')).join('');
+    return palOn(hex);
+  }
+  return fallback;
+}
+
 // ---------- colours from an image ----------
 // pixels: RGBA bytes (a small downscaled copy of the image). Returns the colours it is made of, as
 // { common: the biggest group, vivid: the most striking one, swatches: up to five distinct ones, best first }.

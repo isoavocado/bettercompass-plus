@@ -78,6 +78,9 @@ function buildCard(i) {
   if (i.bg) card.style.setProperty('--tint', i.bg);
   if (i.fg) card.style.setProperty('--accent-card', i.fg);
   card.style.setProperty('--tint-pct', cfg.tint + '%');
+  // A lesson is tinted with its subject's colour, so its text has to follow that colour: dark text on a
+  // bright subject colour, light text on a dark one. Without this a dark subject's card is unreadable.
+  if (i.bg) card.style.setProperty('--card-fg', palOnAny(i.bg, 'var(--text)'));
   card.dataset.id = i.id;
   card.addEventListener('contextmenu', ev => openMenu(ev, i));
   card.addEventListener('click', ev => { if (!ev.target.closest('a')) openLesson(i, card); });

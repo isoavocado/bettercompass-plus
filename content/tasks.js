@@ -261,6 +261,9 @@ const isLinkName = n => /^https?:\/\//i.test(String(n ?? ''));
 function buildTaskSide(t, onSubmitted) {
   const body = el('div', 'lw-body');
   const hero = el('section', 'lw-hero');
+  // the hero is tinted with the subject's colour, so its text colour has to follow it
+  const tint = subjectColourFor(t.subject || t.group);
+  if (tint) hero.style.setProperty('--card-fg', palOnAny(tint, 'var(--text)'));
   hero.append(el('div', 'lw-title', t.name));
   const meta = [t.subject && t.subject !== t.group ? t.subject : t.group, dueText(t)].filter(Boolean);
   if (meta.length) { const when = el('div', 'lw-when'); for (const m of meta) when.append(el('span', 'lw-date', m)); hero.append(when); }
@@ -321,7 +324,7 @@ let closeTaskWindow = null;
 // The window: what you need to do and hand in on the left, the task's own instructions in the big pane on the right.
 function openTaskWindow(t, fromEl, onChanged) {
   closeTaskWindow?.();
-  const w = makeWindow(fromEl.getRootNode(), { name: 'task', width: 960, onClose: () => { closeTaskWindow = null; } });
+  const w = makeWindow(fromEl.getRootNode(), { name: 'task', width: 960, from: fromEl, onClose: () => { closeTaskWindow = null; } });
   closeTaskWindow = w.close;
   w.win.classList.add('tw-win');
   const spine = subjectColourFor(t.subject || t.group);

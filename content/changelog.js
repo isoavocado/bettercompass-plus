@@ -6,6 +6,25 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.38.1', groups: [
+    { h: 'Fixed', items: [
+      '**Studio layout**: the navigation is now folded into the top app bar, with the pages grouped into dropdowns (Workspace, School, BetterCompass) that open like the More button.',
+      '**The Class resources section** in the lesson window has a proper layout again: folders, files and their counts line up instead of running together.',
+      '**Windows grow out of the thing you clicked**: opening a lesson, an event or a learning task now expands the window out of the card you clicked, like an app opening on a phone.',
+      '**No more ghost cards**: switching pages no longer leaves the old page\'s glass card backgrounds behind on Locations, Staff, Notifications or Reports.',
+      '**The Reports page** is laid out properly again, with the NAPLAN radar chart and the report list side by side.',
+      '**"What\'s new"** in the profile menu opens the changelog even when the page is hidden from the sidebar.',
+      '**The event window\'s divider** really divides: it now spans the whole window between the two panes, and it has a visible grip to drag.',
+      '**The font setting** now changes the whole interface, not just the preview in Settings.',
+      '**The Customise drawer** opens with a slide, the button turns as it opens, and the drawer and the command palette fade in and out.',
+      '**The notification dropdown and the profile menu** are opaque again: with refraction on they used to turn completely transparent and vanish.',
+      '**Text follows its background**: a lesson or a window tinted with a dark subject colour now gets light text (and dark text on a bright one), so it stays readable.',
+    ] },
+    { h: 'Changed', items: [
+      '**The settings live in the Customise drawer** (the button in the top right). The drawer now holds the whole settings, with the tabs along the top, so there is one place for them.',
+      '**The BetterCompass+ logo is the way home**: it is now a button that opens the Home landing page. Home is still a normal page in the sidebar and can be hidden with the new **Home page** box in Settings → Sidebar (hidden pages stay reachable from More, the page search and the command palette).',
+    ] },
+  ] },
   { v: '0.38.0', groups: [
     { h: 'Added', items: [
       '**A shared BetterCompass+ app frame** across Classic, Studio and Dock: a glass app bar with the brand, page search, notifications and the original/custom-view switch; grouped navigation; and a centred page with a persistent header, actions area and view body.',

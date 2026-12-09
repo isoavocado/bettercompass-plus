@@ -41,10 +41,23 @@ function openBcDialog(root, { label, className = '', dialogClass = '', initialFo
     closed = true;
     document.removeEventListener('keydown', keydown, true);
     overlay.removeEventListener('pointerdown', backdrop);
-    overlay.remove();
-    for (const { node, inert } of inerted) node.inert = inert;
-    onClose?.();
-    if (previous?.isConnected) previous.focus();
+    // play the closing animation before the overlay goes away, so it does not just vanish
+    const anim = dialog.getAnimations?.().find(a => a.playState === 'running' && a.effect?.getTiming?.().duration > 0);
+    const finish = () => {
+      overlay.remove();
+      for (const { node, inert } of inerted) node.inert = inert;
+      onClose?.();
+      if (previous?.isConnected) previous.focus();
+    };
+    if (anim) {
+      overlay.classList.add('closing');
+      dialog.classList.add('closing');
+      anim.reverse?.();
+      let done = false;
+      const once = () => { if (done) return; done = true; finish(); };
+      anim.addEventListener?.('finish', once, { once: true });
+      setTimeout(once, 400);
+    } else finish();
   }
   document.addEventListener('keydown', keydown, true);
   overlay.addEventListener('pointerdown', backdrop);
