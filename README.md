@@ -26,7 +26,19 @@ Any address ending in `.compass.education` works with no setup. If your school's
 - **Timetable**: week, month and whole-term views using your school's real term dates. A saved copy is shown when Compass can't be reached.
 - **Learning tasks**: grouped by class, subject or due date; grades by subject; task details in a window; submit files or links.
 - **Events and clubs**, **news**, **staff** (with photo download), **classes**, **locations**, **attendance**.
+- **The Chronicle**: the school's record about you (commendations, detentions and the rest) beside the news feed.
 - **Appearance**: colour palettes generated from your background image (Material You, tonal spot, analogous, complementary and more) or fully custom, liquid glass with refraction, card borders, motion and press physics, custom CSS, and a settings backup you can move between computers.
+
+## Working on it
+
+- **[HANDOFF.md](HANDOFF.md)** — how the code is put together, the debugging lessons, the liquid glass, and the release process. **Read this first.**
+- **[BUGLIST.md](BUGLIST.md)** — every bug that has been reported, with what was actually wrong.
+- **[tools/README.md](tools/README.md)** — the probe harness: it runs the real extension inside real Firefox and reports what it does.
+
+```bash
+python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
+```
+
 
 ## Privacy
 

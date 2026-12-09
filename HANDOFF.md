@@ -1,151 +1,526 @@
 # Handoff
 
-Where this project stands, what has been tried, and what to do next.
+Everything you need to work on BetterCompass+: what it is, how it is put
+together, how to debug it, and what is still open.
 
-## What this is
+**Current version: 0.40.1** (40 content scripts, ~13,000 lines of content plus
+~1,900 lines of CSS).
+
+---
+
+## 1. What this is
 
 **BetterCompass+** is a Firefox Manifest V3 extension that replaces a school's
 Compass Education portal with a faster, customisable interface built from
 Compass's own internal services. It runs entirely in the browser, using the
-session you already have; nothing is sent anywhere except Compass itself and
-Open-Meteo (weather).
+session you already have; nothing leaves the browser except Compass itself and
+Open-Meteo (the weather widget).
 
-- `content/` — 39 content scripts and one stylesheet. They share one global
-  scope, in the order `manifest.json` lists them, so a name used twice is a
-  real error. `python3 dupcheck.py` must print `none` before anything ships.
-- `background.js` — the event page. It only does the weather lookups.
-- `tools/` — the probe harness (see `tools/README.md`). Development only; it is
-  not part of the release zip.
-- `DESIGN.md` — the design tokens. **It is out of date**: it still describes
-  the v0.34 layout with a `.content` wrapper, which no longer exists. The
-  current structure is `.shell` → `.appbar` + `.body` → `.main` → `.page` →
-  `.page-head` + `.page-body`.
+It is a **content-script extension**, not a page-styled overlay:
 
-## The shape of the code
+- One host element `#cct-tt-host` is appended to `document.documentElement`.
+- It carries one **open shadow root**, so the page's own CSS cannot leak in
+  and the extension's CSS cannot leak out.
+- `content/timetable.css` is the only stylesheet; everything is styled from it.
+- The whole interface lives inside `.shell`, which is a grid:
 
-Everything hangs off a handful of choke points, and knowing them saves a lot
-of time:
-
-| Choke point | Where | What everything depends on |
-|---|---|---|
-| `show(id)` | `content/main.js` | The only place a page is rendered. Views render into `.page-body`; a view that reaches outside it will break the page frame. |
-| `applyAll()` | `content/main.js` | `settings.onChange`. Calls `applySettingsToHost` (theme variables and host attributes) and then `refractCtl.update()`. |
-| `applySettingsToHost(host)` | `content/settings.js` | Turns the settings into CSS variables and attributes on the host. Nothing else should set them. |
-| `el(tag, class, text)` | `content/render.js` | The element helper. Everything uses it. |
-| `iconNode(key)` | `content/icons.js` | Icons by name, in the style the user picked. |
-| `checkAuth(res)` | `content/session.js` | Every Compass request goes through it, so it is the one place that knows whether the session is still good. |
-
-## Things that have already been fixed, and how
-
-These were all real bugs. If one of them comes back, the notes say where to look.
-
-- **The extension did nothing at all.** Two scripts (`reports.js`, `notify.js`)
-  were missing a closing brace, so the functions after them never became
-  globals and `main.js` threw on the first page. Symptom: no content, dead
-  navigation. A `node --check` over every script now catches this.
-- **Every page was empty.** `icons.js` and `icons-data.js` were missing from
-  the workspace and from the manifest, so `iconNode()` did not exist and every
-  render threw.
-- **Glass cards lingered after a page change.** `refract.js` only redrew when a
-  panel had moved, so the canvas kept the previous page's glass. Fixed by
-  tracking whether the set of panels changed.
-- **The font setting only changed the preview.** `timetable.css` had
-  `font-family: system-ui` hard-coded on `:host`, and `--font` was never used.
-- **Popups vanished under refraction.** `.guard` was forced transparent under
-  `data-refract-live`, but the notification dropdown and the profile menu are
-  not drawn by the WebGL layer, so they had nothing behind them.
-- **The More menu could not be clicked.** Inside a shadow root the event target
-  is retargeted to the host, so `closest()` never found the button; the
-  outside-click handler closed the menu on `pointerdown`, before the item's
-  click could land. Use `e.composedPath()` and close on `click`.
-- **The event window's divider did nothing.** It was a separate element rather
-  than the boundary between the two panes.
-- **A missing closing brace in `content/refract.js`** once made every glass
-  panel invisible. Keep `node --check` in the loop.
-
-## The probe harness
-
-`tools/` holds a harness that runs the real extension inside real Firefox and
-reports what it does. It exists because several of the bugs above could not be
-seen by reading the code, and because a screenshot in a real browser is worth
-more than an argument.
-
-- `tools/marionette.py` — a client for Firefox's built-in remote protocol.
-  Standard library only; there is nothing to install.
-- `tools/mock_compass.py` — a stand-in for a school's Compass: a plain page
-  plus JSON answers for the calendar, news, tasks, staff, locations and terms.
-- `tools/firefox_probe.py` — the runner: builds a copy of the extension,
-  starts the mock, starts headless Firefox, injects the content scripts with a
-  stand-in for the browser APIs, runs the probes, writes a report.
-- `tools/probes/` — the probes. `00-diagnose.js` (did it mount?), `glass.js`
-  (the liquid glass and the frame timings), `session.js` (the signed-out
-  notice), `chrome-*.js` (anything that needs Firefox's own context).
-
-```bash
-python3 tools/firefox_probe.py                    # every probe
-python3 tools/firefox_probe.py --probe glass      # just one
-python3 tools/firefox_probe.py --signed-out       # act as a signed-out visitor
+```
+:host (shadow root)
+├─ <style>                  content/timetable.css
+├─ .bg                      background: gradient / your image / glow shapes
+│  └─ .lg-wrap > .lg-layer  the WebGL glass canvas (only when refraction is on)
+├─ .shell                   grid: "appbar appbar" / "nav body"
+│  ├─ header.appbar         brand · page search · notifications · Customise · profile · Show original
+│  ├─ aside.nav             grouped pages, More, collapse
+│  └─ .body > main.main     the scroller
+│       └─ .page            max-width column, centred
+│           ├─ .session-slot  the signed-out notice
+│           ├─ .page-head     title, date, actions (sticky)
+│           └─ .page-body     where every view renders
+├─ button.fab               "Custom view" (shown when the extension is off)
+└─ .nav-more                the More dropdown (outside .shell on purpose)
 ```
 
-Full notes, including why the scripts are injected rather than installed, are
-in `tools/README.md`.
+### Permissions
 
-### What the harness found
+`storage`, `scripting`, and host permissions for
+`https://*.compass.education/*` plus the two Open-Meteo hosts. Nothing else.
 
-- With the glass off, on, and with the refraction at 0%, the frame times are
-  p50 17.1 ms (60 fps) and p95 17.1–34.1 ms in headless Firefox with software
-  rendering. The glass is not the cause of a stutter.
-- With the refraction at 0%, a card's computed `backdrop-filter` is
-  `blur(20px) saturate(1.3)` over `rgba(255, 255, 255, 0.3)`: the frosted CSS
-  glass, as intended, with no WebGL canvas in the page.
-- The signed-out notice appears as soon as a Compass service answers 401, and
-  its **Show the original Compass** button switches back.
+### The files
 
-## Things that are still open
+| Path | What it is |
+|---|---|
+| `content/` | 40 content scripts + `timetable.css`. They share **one global scope**, in the order `manifest.json` lists them, so a name used twice is a real error. |
+| `background.js` | The event page. Only the weather lookups. |
+| `tools/` | The probe harness (section 5). Development only; never shipped. |
+| `BUGLIST.md` | Every bug the user has reported, with what was actually wrong. |
+| `DESIGN.md` | The design tokens. **Out of date** (it describes v0.34). |
+| `dupcheck.py` | Prints the duplicate top-level names. Must print `none`. |
 
-- **`DESIGN.md` is stale.** It describes the v0.34 layout. Rewrite it for the
-  current `.page` structure, and keep it in step when the tokens change.
-- **The WebGL glass follows the pointer eagerly.** It repaints when a card
-  enters or leaves the pointer, but a card that is hovered while the mouse
-  moves inside it still costs a repaint. A cheaper approach would track the
-  scroll offset and move the cached rectangles instead of measuring them all
-  again.
-- **The liquid glass is only measured in software rendering.** Headless Firefox
-  uses SWGL, so the frame times are a floor, not a true reading. A real GPU
-  pass on a laptop is still worth doing.
-- **The events and clubs tabs have never been checked against real data.**
-- **Reports download** parses `generationSessionId`, but the download flow has
-  not been followed through with a real session.
-- **Notifications from more sources** (news, due tasks, new grades) are on the
-  list but not built.
+---
 
-## Conventions worth keeping
-
-- One global scope: top-level names must be unique. Run `python3 dupcheck.py`.
-- New settings go into `SETTINGS_DEFAULT` **and** `sanitiseSettings`, with a
-  migration for anything that changes shape. Never rename an existing key.
-- Motion: `transform` and `opacity` only. Never animate `width`, `height`,
-  `top`, `left` or `box-shadow`. Respect `prefers-reduced-motion` and
-  `prefers-reduced-transparency`.
-- Glass: do not stack `backdrop-filter`, and keep the `:host([data-refract-live])`
-  rules in step with `refract.js`.
-- Changelog entries: the title is the bare version number. No em dashes, no
-  "(like macOS)" asides.
-- Release zips are named `bettercompass-plus-VX.Y.Z.zip` and carry the version
-  in `manifest.json`.
-
-## Releasing
+## 2. Quick start
 
 ```bash
-python3 -m json.tool manifest.json > /dev/null
-for f in content/*.js; do node --check "$f"; done
-python3 dupcheck.py                       # must print "none"
-python3 tools/firefox_probe.py           # the real-browser checks
+cd /home/benb/Documents/Codes/compass-timetable-v0_35_0/compass-timetable
 
-# zip the extension (manifest.json at the root, no .git, no tools/)
-# commit, tag vX.Y.Z, push, then:
-gh release create vX.Y.Z bettercompass-plus-VX.Y.Z.zip --title "vX.Y.Z" --notes-file notes.md
+# checks (always run these before shipping)
+for f in content/*.js; do node --check "$f"; done
+python3 dupcheck.py                 # must print "DUPLICATE GLOBALS: none"
+python3 -m json.tool manifest.json >/dev/null
+git diff --check
+
+# the real-browser probes (Firefox, ~30 s each)
+python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
+
+# build the release zip
+# (see section 8)
+```
+
+There is **no build step**. Editing `content/*.js` and reloading the extension
+in `about:debugging` is the whole workflow.
+
+---
+
+## 3. The choke points
+
+Almost every bug in this project came from one of these being misunderstood.
+Learn them and the codebase becomes easy.
+
+| Choke point | Where | What depends on it |
+|---|---|---|
+| `show(id)` | `content/main.js` | **The only place a page is rendered.** Views render into `.page-body`; a view that reaches outside it breaks the page frame. |
+| `applyAll()` | `content/main.js` | `settings.onChange`. Calls `applySettingsToHost(host)` and then `refractCtl.update()`. |
+| `applySettingsToHost(host)` | `content/settings.js` | Turns the settings into CSS variables and attributes on the host. **Nothing else should set them.** |
+| `themeColours` | `content/settings.js` | The colours the theme resolves to, kept in one place so code can work out what is actually on screen (the lesson cards need this). |
+| `el(tag, cls, text)` | `content/render.js` | The element helper. Everything uses it. |
+| `iconNode(key)` | `content/icons.js` | Icons by name, in the style the user picked. |
+| `checkAuth(res)` | `content/session.js` | Every Compass request goes through it, so it is the one place that knows whether the session is still good. |
+| `makeWindow(root, opts)` | `content/window.js` | Every floating window. Handles geometry, dragging, resizing and the grow animation. |
+| `initRefraction(root, scroller)` | `content/refract.js` | The liquid glass. The most fragile part of the project (section 6). |
+
+### The shared global scope
+
+All the content scripts are loaded into **one** scope, so:
+
+- A top-level `const` in one file is visible in every other file.
+- Two files using the same top-level name is a **syntax error at load**, and
+  the whole extension silently does nothing. `python3 dupcheck.py` catches it.
+- The load order in `manifest.json` matters: `session.js` must come first (it
+  defines `checkAuth`), `news.js` before `chronicle.js` (it uses `parseDate`,
+  `htmlToText`, `fmtDate` and `dayHeading`), and `main.js` last.
+
+**When you add a file, add it to `manifest.json` before `main.js`, and run
+`dupcheck.py`.**
+
+---
+
+## 4. What the extension does
+
+**Pages** (all in `VIEWS` in `content/main.js`): Home, Calendar, News feed,
+Learning tasks, Events, Reports, Notifications, Staff, Locations, Classes,
+Attendance, What's new. **Settings** is not a page: it opens the Customise
+drawer.
+
+**Three layouts** (`appearance.layout`): `classic` (left sidebar), `studio`
+(the navigation folded into the app bar as dropdowns) and `dock` (the
+navigation along the bottom). The same DOM serves all three; the CSS decides.
+
+**Home** is a 12-column grid of drag-and-drop, resizable widgets: Up Next,
+Timetable, News, Tasks, Countdown, Welcome, Attendance, Weather, Clock, To-Do,
+Notes, Quick Links, School Holidays, Term Progress, What's New and custom
+HTML/CSS. Each widget has its own style settings (font size, density, header,
+background).
+
+**Learning tasks** is a dual panel: the grades by subject on the left (sticky,
+and clicking a bar filters the list on the right), the task groups on the
+right. Each group is one panel with a row per task.
+
+**News feed** is a reading pane: an index on the left, the selected post on the
+right. Since 0.40.0 the **Chronicle** sits in a second column beside it, with
+the same design, coloured by rating.
+
+**Liquid glass** is optional (Settings → Liquid glass): a frosted look, and
+optionally real WebGL refraction at the edges of the panels.
+
+**Sounds** are synthesised with the Web Audio API (click, nav, window, toggle,
+expand, success, error, notification), with a master switch, a volume, two
+packs and an upload slot per effect.
+
+**The signed-out notice** appears when Compass ends the session: a warm banner
+with *Show the original Compass* and a link to the school's sign-in page.
+
+---
+
+## 5. The probe harness
+
+This is the most valuable thing in the repository. Several of the bugs in this
+project **could not be seen by reading the code**, and the harness is what
+found them.
+
+`tools/` runs the real extension inside real Firefox and reports what it does.
+
+```bash
+python3 tools/firefox_probe.py                       # every probe
+python3 tools/firefox_probe.py --probe glass         # just one
+python3 tools/firefox_probe.py --signed-out          # act as a signed-out visitor
+python3 tools/firefox_probe.py --width 1100          # a narrow window
+python3 tools/firefox_probe.py --out /tmp/probe      # somewhere else for the report
+```
+
+The report lands in `tools/out/report.json`, with a screenshot per probe beside
+it. **Look at the screenshots.** Several bugs were obvious in a picture and
+invisible in the numbers.
+
+### The pieces
+
+| File | What it does |
+|---|---|
+| `tools/marionette.py` | A client for Firefox's built-in remote protocol (Marionette). **Standard library only**: no pip install, nothing to set up. |
+| `tools/mock_compass.py` | A stand-in for a school's Compass: a plain page, the CSS file, and JSON answers for the calendar, news, tasks, staff, locations, terms, events and the Chronicle. |
+| `tools/firefox_probe.py` | The runner: copies the extension, starts the mock, starts headless Firefox, injects the content scripts, runs the probes, writes the report. |
+| `tools/probes/*.js` | The probes (below). |
+
+### The probes
+
+| Probe | What it checks |
+|---|---|
+| `00-diagnose.js` | Whether the extension mounted at all: the host element, the shadow root, the shell, the app bar. **Run this first when something looks wrong.** |
+| `pages.js` | The bug list, one check each: the task cards are the same width, a lesson's text follows the colour on screen, a window grows out of the card, the Chronicle is beside the feed and coloured by rating, the studio bar highlights the current group. |
+| `audit.js` | Every page and every window, looking for layout errors: a class the stylesheet has never heard of, a panel wider than the page, text spilling its box, the page scrolling sideways, a window off the screen or empty. |
+| `glass.js` | The liquid glass: the host attributes, the CSS variables, the computed `backdrop-filter`, and the frame times while scrolling, with the glass off, on, and with the refraction at 0%. It drives the real Customise drawer. |
+| `glass-scroll.js` | Whether the glass stays with the cards while the page scrolls, and how tall the page really is. |
+| `session.js` | The signed-out notice: that it appears, what it says, that the link points at `/login.aspx`, that it can be dismissed, and that **Show the original Compass** switches back. Run with `--signed-out`. |
+| `chrome-*.js` | Probes whose name starts with `chrome-` run in Firefox's own context, where the browser's extension APIs live. |
+
+### Writing a probe
+
+A probe is a JavaScript file that ends by calling the callback Marionette
+passes in:
+
+```js
+const done = arguments[arguments.length - 1];
+(async () => {
+  const host = document.getElementById('cct-tt-host');
+  const root = host?.shadowRoot || null;
+  done({ mounted: !!root, cards: root?.querySelectorAll('.card').length ?? 0 });
+})();
+```
+
+The probe runs in the page, so it can reach the extension's shadow root (it is
+open). Report facts, not opinions: counts, computed styles, timings.
+
+### Why the scripts are injected rather than installed
+
+Firefox will not inject a manifest content script into a temporary add-on,
+because the host permission has to be granted by the person and there is no
+one to click the prompt. Granting it from the browser's own permission store
+does not work either: Marionette's chrome context runs in a **child process**,
+and `AddonManager` refuses to work there (`You cannot use the AddonManager in
+child processes!`).
+
+So the harness injects the files itself, with a small stand-in for the browser
+APIs (`browser.storage`, `browser.runtime`, `window.wrappedJSObject`). It
+concatenates the scripts in manifest order and evaluates them as **one** file,
+so they share one scope exactly as they do in Firefox and a duplicate name is
+a real error.
+
+### The mock is a trap, twice
+
+The mock made me chase two bugs that were not there:
+
+1. **It ignored paging.** The Learning tasks page calls `loadAll()`, which
+   loops up to 60 times fetching the next page. The mock returned the same 48
+   tasks every time, so the list grew to 2,880 tasks and the page to 106,000
+   pixels. The mock now honours `page` and `limit`.
+2. **It returned the wrong field names** for tasks (`title` instead of `name`,
+   `className` instead of `groupName`), so every task grouped into one
+   "Other" group and the probe could not test the layout.
+
+**When a probe result looks impossible, check the mock before the product.**
+
+### Things the harness cannot tell you
+
+- Headless Firefox uses **software rendering** (SWGL), so the frame times are a
+  floor, not a true reading. A real GPU pass on a laptop is still worth doing.
+- It never sees a real Compass: the mock only knows the shapes in
+  `tools/mock_compass.py`. The Events and Clubs tabs have never been checked
+  against real data.
+- It cannot check contrast or colourblindness. Take a screenshot and look.
+
+---
+
+## 6. Debugging: the lessons from the bugs that actually happened
+
+### 6.1 "Nothing works at all"
+
+Twice, the extension did nothing: no content, dead navigation. Both times a
+script had a **missing closing brace**, so the functions after it never became
+globals and `main.js` threw on the first page.
+
+**The lesson:** `node --check` over every script is not optional. A syntax
+error in one file kills the whole extension, silently.
+
+### 6.2 "Everything is empty"
+
+`icons.js` and `icons-data.js` were missing from the workspace and from the
+manifest, so `iconNode()` did not exist and every render threw.
+
+**The lesson:** after a restore or a merge, check the manifest against the
+files on disk. `python3 -m json.tool manifest.json` only proves the JSON
+parses; it does not prove the files exist.
+
+### 6.3 Events inside a shadow root
+
+Inside a shadow root the event target is **retargeted to the host**, so
+`e.target.closest('.nav-item')` never finds the button. Use
+`e.composedPath()` instead. And close a dropdown on `click`, not on
+`pointerdown`: closing on `pointerdown` collapses the panel before the item's
+click can land, which makes the buttons look dead.
+
+### 6.4 Percentages that cannot resolve
+
+`max-height: 100%` on an element whose parent is sized by its content is a
+percentage against an indefinite height. Firefox's layout did not simply
+ignore it: it inflated the Learning tasks page to **106,649 pixels**, which
+in turn made the glass canvas hit its ceiling and left the cards with no glass
+at all.
+
+**The lesson:** a percentage against an auto-sized parent is a smell. If a
+page is absurdly tall, measure it: the probe reports `scrollHeight` and the
+height of every part of the chain.
+
+### 6.5 Viewport rules on a page that is not the viewport
+
+The Chronicle was pushed below the news feed by
+
+```css
+@media (max-width: 1180px) { .news-columns { grid-template-columns: minmax(0, 1fr); } }
+```
+
+The sidebar takes 232 px away from the page, so the rule matched on any
+normal screen even though the page was wide enough for two columns.
+
+**The lesson:** use a **container query** for anything that depends on the
+page, not the window. The page is `container: main / inline-size`.
+
+### 6.6 One class doing two jobs
+
+The studio navigation's group button used `active` for both "the menu is open"
+and "the page you are on is in here". The two fought each other, so the
+highlight flickered or vanished.
+
+**The lesson:** one class, one meaning. If a class has to be set from two
+places with different rules, it needs two names.
+
+### 6.7 Contrast worked out from the wrong colour
+
+A lesson card is the theme's card colour with a wash of the subject's colour
+over it, but the text colour was worked out from the subject's colour alone. A
+bright subject over a dark card is still dark, so the text was black on black.
+
+**The lesson:** when a colour depends on a mix, work the mix out first
+(`mixColours` in `render.js`, using `themeColours` from `settings.js`), then
+pick the text colour from the result.
+
+### 6.8 The window grew from the wrong place
+
+The grow animation's offset was pointing the wrong way **and** was counted
+twice (the source's rectangle is already in screen pixels, and the scroll
+offset was multiplied by the UI scale on top of that).
+
+**The lesson:** write the geometry down before coding it. The window's scaled
+centre is at `(geo.x + w*s/2, geo.y + h*s/2)`; to land it on the source's
+centre, subtract that from the source's centre.
+
+---
+
+## 7. The liquid glass
+
+The most fragile part of the project. It is worth understanding before you
+touch it.
+
+### Two layers
+
+| | What it is | When it is on |
+|---|---|---|
+| **CSS glass** | `backdrop-filter: blur(var(--lg-blur)) saturate(130%)` on the panel | Whenever `data-liquid` is set |
+| **WebGL glass** | One page-sized canvas that draws the refraction | When `data-refract` is set (refraction strength above 0%) and the shader has proved it can draw |
+
+When the WebGL layer is live, the host gets `data-refract-live` and the panels
+**give up their CSS glass** so the canvas can show through:
+
+```css
+:host([data-refract-live]) .main :is(.card:not(.in-widget), .glass):not([data-glass-css]) {
+  background: transparent; backdrop-filter: none;
+}
+```
+
+`data-glass-css` is the escape hatch: a panel that the canvas cannot draw
+keeps its own CSS glass. It is set by `markCss()` in `refract.js` for:
+
+- a panel that is **sticky** (it does not move when the canvas does, so its
+  glass would slide away from it: the Learning tasks grades pane),
+- a panel that is too big for the canvas,
+- a panel below the canvas's ceiling.
+
+**If a card goes see-through with no glass, check for `data-glass-css` first.**
+
+### How the canvas works
+
+The canvas is drawn in **document space**, once, and then moved on the
+compositor while you scroll (`chrome()` writes a `translate3d`). That is why
+scrolling does not re-run the shader.
+
+Two things must stay true for that to work:
+
+1. The canvas must be big enough to hold the whole document. It is capped at
+   8,192 CSS px; below that the panels use CSS glass.
+2. The canvas must be **translated by exactly the scroll offset**. `ty` is
+   `min(scrollTop, canvasHeight - innerHeight)`.
+
+### The rules to remember
+
+- `REFRACT_SEL = '.card:not(.in-widget), .nav, .glass'` — which panels the
+  canvas draws. Windows and menus keep CSS glass: they float above the page.
+- The canvas lives in `.bg`, **outside** the scaled `.shell`, so the UI scale
+  does not apply to it.
+- `dprNow()` caps the device pixel ratio at 1: the canvas is a blurred
+  backdrop, so retina is not worth 2.25× the pixels.
+- The frame is only redrawn when something actually moved (`rec.last` holds the
+  last rectangle). Measuring every panel on every frame is what made it
+  sluggish.
+- Only the areas that hold glass are cleared, not the whole canvas.
+- `verified`: the shader proves once that it really drew (`gl.readPixels`),
+  and only then does `data-refract-live` go on. If anything goes wrong,
+  `fail()` removes the attributes and the CSS glass takes over.
+
+### Refraction at 0%
+
+At 0% the WebGL layer is off and the cards use plain CSS frosted glass. The
+probe checks this: a card's computed `backdrop-filter` should be
+`blur(20px) saturate(1.3)` over `rgba(255, 255, 255, 0.3)`, and there should
+be no `.lg-layer` in the page.
+
+---
+
+## 8. Conventions
+
+- **One global scope.** Top-level names must be unique. Run
+  `python3 dupcheck.py`.
+- **Settings** go into `SETTINGS_DEFAULT` **and** `sanitiseSettings`, with a
+  migration for anything that changes shape. Never rename an existing key.
+- **Motion:** `transform` and `opacity` only. Never animate `width`, `height`,
+  `top`, `left` or `box-shadow`. Respect `prefers-reduced-motion` and
+  `prefers-reduced-transparency`.
+- **Glass:** never stack `backdrop-filter`, and keep the
+  `:host([data-refract-live])` rules in step with `refract.js`.
+- **Changelog entries:** the title is the bare version number. No em dashes,
+  no "(like macOS)" asides.
+- **Release zips** are named `bettercompass-plus-VX.Y.Z.zip` and carry the
+  version in `manifest.json`.
+- **The version lives in two places:** `manifest.json` and the top entry of
+  `CHANGELOG` in `content/changelog.js`. The "Installed" badge compares them,
+  so they must match.
+
+---
+
+## 9. The Compass services
+
+All are same-origin POSTs with `credentials: 'same-origin'`.
+
+| Service | Used for |
+|---|---|
+| `Calendar.svc/GetCalendarEventsByUser` | the timetable |
+| `Feed.svc/GetFeedItems` | the news feed |
+| `LearningTasks.svc/GetAllLearningTasksByUserId` | the learning tasks |
+| `User.svc/GetAllStaffWithoutActiveAt` | the staff list |
+| `User.svc/GetUserDetailsBlobByUserId` | a person's details (the profile menu too) |
+| `Activity.svc/GetLessonsByInstanceIdQuick` | one lesson (and the class sizes) |
+| `Activity.svc/GetLessonsByInstanceId` | a class's lesson list |
+| `Wiki.svc/GetActivityAndSubjectResourcesNode` | the class resources |
+| `ActionCentre.svc/GetEvents` / `GetPastEvents` / `GetUpcomingClubs` | events and clubs |
+| `ReferenceDataCache.svc/GetAllLocations` / `GetAllTerms` | locations, terms |
+| `AttendanceV2.svc/*`, `Attendance.svc/*`, `ReferenceData.svc/*` | attendance |
+| `ChronicleV2.svc/GetUserChronicleFeedThin` | the Chronicle (new in 0.40.0) |
+
+`BUGLIST.md` has the request and response shapes for the newer ones
+(Chronicle, the attendance reasons and the user details).
+
+---
+
+## 10. Releasing
+
+```bash
+cd /home/benb/Documents/Codes/compass-timetable-v0_35_0/compass-timetable
+
+# 1. checks
+for f in content/*.js; do node --check "$f"; done
+python3 dupcheck.py                    # must print "none"
+python3 -m json.tool manifest.json >/dev/null
+git diff --check
+
+# 2. the real-browser probes
+python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
+python3 tools/firefox_probe.py --probe glass
+python3 tools/firefox_probe.py --probe session --signed-out
+
+# 3. the version: manifest.json AND the top of CHANGELOG
+#    (manifest.json "version" and CHANGELOG[0].v)
+
+# 4. commit, tag, push
+git add -A
+git commit -m "vX.Y.Z: what changed"
+git tag -a vX.Y.Z -m "vX.Y.Z: what changed"
+git push origin main && git push origin vX.Y.Z
+
+# 5. the zip, built from the tag (the tools/ folder is not shipped)
+python3 - <<'PY'
+import subprocess, pathlib, zipfile
+repo = pathlib.Path('.')
+stage = pathlib.Path('/tmp/rel/stage'); stage.mkdir(parents=True, exist_ok=True)
+out = pathlib.Path('../bettercompass-plus-VX.Y.Z.zip')
+files = subprocess.run(['git','ls-tree','-r','--name-only','vX.Y.Z'],
+                       capture_output=True, text=True).stdout.split()
+files = [f for f in files if not f.startswith('tools/')]
+for name in files:
+    dst = stage / name; dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes((repo / name).read_bytes())
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+    for name in files:
+        z.write(stage / name, name)
+print(len(files), 'files')
+PY
+unzip -t ../bettercompass-plus-VX.Y.Z.zip | tail -1
+
+# 6. the release
+gh release create vX.Y.Z ../bettercompass-plus-VX.Y.Z.zip \
+  --title "vX.Y.Z" --notes-file /tmp/notes.md --latest
+
+# 7. check it
+gh release download vX.Y.Z --pattern '*.zip' --clobber --dir /tmp/check
+sha256sum /tmp/check/*.zip
+unzip -p /tmp/check/*.zip manifest.json | python3 -m json.tool | head -5
 ```
 
 The release notes follow the style of the existing ones: a short lead, then
 "Also in this release:" with the highlights, then the install line.
+
+---
+
+## 11. Still open
+
+- **`DESIGN.md` is stale.** It describes the v0.34 layout with a `.content`
+  wrapper that no longer exists. Rewrite it for `.page` / `.page-head` /
+  `.page-body`, and keep it in step when the tokens change.
+- **The glass has only been measured in software rendering.** A real GPU pass
+  on a laptop is still worth doing.
+- **The Events and Clubs tabs have never been checked against real data.**
+- **Reports download** parses `generationSessionId`, but the download flow has
+  not been followed through with a real session.
+- **Notifications from more sources** (news, due tasks, new grades) are on the
+  list but not built.
+- **The BetterSEQTA+ "Dock" interface** is a visual idea in the feature list
+  that has not been built.
+- **Per-widget customisation** exists, but the Home grid could still use the
+  bento arrangement that was talked about.
