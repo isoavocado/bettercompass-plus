@@ -4,10 +4,7 @@ A Firefox extension that replaces the [Compass](https://www.compass.education/) 
 
 > This project is not made by, affiliated with, or endorsed by Compass Education. It only reads and changes what *you* can already see and do in your own Compass account.
 
-
-![Built with Claude](https://shields.io)
-
-AI Disclosure: This project was built using Cline, an AI-assisted development tool. All code has been reviewed, tested (n't), and verified by a human developer.
+AI Disclosure: This project was built using Cline, an AI-assisted development tool. All code has been reviewed, tested, and verified by a human developer. No personal info was exchanged to the AI, and all API fetch calls and sample responses were cleansed and censored
 
 ## Install (from source)
 
@@ -45,7 +42,6 @@ python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
 - Everything is stored in your browser (`storage.local`). Nothing is sent to any server run by this project, and there is no analytics.
 - The extension talks to your Compass site (as you, using your existing login) and, for the weather widget only, to [Open-Meteo](https://open-meteo.com/) (place name and coordinates).
 - Photos of other people, events and so on are fetched from Compass only when you look at them, and only what you could already open in Compass is shown. Medical details and emergency contacts that appear in some Compass responses are never read or displayed.
-- Backend API stuff may be introduced later but will only collect vote info and responses, the rest will be announcement based. This will be communicated and optional features.
 
 ## Permissions
 
@@ -58,7 +54,6 @@ python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
 | Optional: any `https://` site | Only the single address you choose to add, when you add it. |
 
 ## Quirks/Bugs
-- Sometimes, Compass will randomly log you out. If school widgets and data show HTTP 500 error, switch back to original view and log in there.
 - Description of specific classes may not appear. If you go to learning tasks and back to the class it should fix the issue.
 
 ## Development
