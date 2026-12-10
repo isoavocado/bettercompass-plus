@@ -8,6 +8,133 @@ together, how to debug it, and what is still open.
 
 ---
 
+## 0. Where everything is
+
+### The absolute paths
+
+```
+/home/benb/Documents/Codes/compass-timetable-v0_35_0/            <- the parent folder
+├── compass-timetable/                                          <- THE REPOSITORY (work here)
+│   ├── HANDOFF.md          <- this file
+│   ├── BUGLIST.md          <- every bug, with the real cause
+│   ├── README.md           <- for people who install it
+│   ├── DESIGN.md           <- the design tokens (OUT OF DATE, see section 11)
+│   ├── manifest.json       <- the extension manifest (the version lives here)
+│   ├── background.js       <- the event page (weather)
+│   ├── options.html/.js/.css  <- the options page (extra Compass address)
+│   ├── dupcheck.py         <- the duplicate-name check
+│   ├── THIRD_PARTY_NOTICES.md
+│   ├── LICENSE
+│   ├── content/            <- every content script + the stylesheet
+│   └── tools/              <- the probe harness (development only, never shipped)
+│
+├── bettercompass-plus-V0.37.3.zip   <- built releases, one per version
+├── bettercompass-plus-V0.38.0.zip
+├── bettercompass-plus-V0.39.0.zip
+├── bettercompass-plus-V0.40.0.zip
+├── bettercompass-plus-V0.40.1.zip   <- the current one
+└── bettercompass-plus/               <- an OLD snapshot (v0.35.0 era). Not the working copy.
+```
+
+The release zips are built **into the parent folder**, one level above the
+repository, so they do not end up inside the next zip.
+
+### The git remote
+
+```bash
+git remote -v          # https://github.com/isoavocado/bettercompass-plus.git
+git clone https://github.com/isoavocado/bettercompass-plus.git .
+```
+
+Everything is committed and pushed, so a lost working directory is only a
+`git clone` away. The release zips are on the GitHub releases page as well.
+
+### `content/` — every script, and what it is for
+
+| File | Lines | What it does |
+|---|---|---|
+| `api.js` | 615 | Every Compass request, with the caches. `resolveUserId()`, `getEvents()`, `getFeed()`, `getTasks()`, `fetchChronicle()`, `getUserDetails()` and the rest. |
+| `arrange.js` | 160 | Drag to reorder: the Home widgets, the task groups, any list. |
+| `attendance.js` | 339 | The attendance page: the day timeline, the half-day calendar, the term summary. |
+| `backup.js` | 44 | Export and import the settings. |
+| `changelog.js` | 571 | The "What's new" data (`CHANGELOG`) and the page that shows it. |
+| `chronicle.js` | 178 | The Chronicle panel: the request's answer, and the entries as news items coloured by rating. |
+| `classes.js` | 76 | The Classes page: the classes you teach, with their sizes. |
+| `customise.js` | 29 | The Customise drawer (the settings live in it). |
+| `custom.js` | 195 | Subject and teacher nicknames, and the colours you set for them. |
+| `events.js` | 269 | The Events page and the event window. |
+| `fx.js` | 301 | Motion: 3D tilt, the press physics, the cursor glow, the page entrance, the nav pill. |
+| `home.js` | 508 | The Home grid: the widgets, the layout, the editing mode. |
+| `icons-data.js` | 5 | The Phosphor icon paths (generated). |
+| `icons.js` | 72 | `iconNode()`, the icon styles, the emoji fallbacks. |
+| `lesson.js` | 333 | The lesson window: the class's lessons, the lesson plan, the class resources. |
+| `main.js` | 712 | The app shell: the app bar, the navigation, the routing, the profile menu, the studio dropdowns. |
+| `news.js` | 494 | The news feed: the reading pane, the search, the save and read actions. |
+| `notify.js` | 172 | The notifications page, the bell, the toasts. |
+| `overlay.js` | 159 | The shared dialog and drawer machinery. |
+| `palette.js` | 294 | The colour engine: OKLCH, the schemes, `palOn()` for readable text. |
+| `palette-ui.js` | 201 | The colour picker's interface. |
+| `photo.js` | 141 | The full-screen photo viewer, the downloads, the zip of all the photos. |
+| `refract-gl.js` | 312 | The WebGL shader: the refraction, the blur, the panel drawing. |
+| `refract.js` | 421 | The liquid glass layer: the canvas, the panels, the scroll handling. |
+| `render.js` | 425 | `el()`, the event normalisation, the timetable renderer, `animateHeight()`. |
+| `reports.js` | 155 | The Reports page and the NAPLAN radar charts. |
+| `rooms.js` | 135 | The Locations page. |
+| `session.js` | 108 | The signed-in state: `checkAuth()` and the signed-out notice. |
+| `settings.js` | 505 | The settings themselves, the defaults, the validation, `applySettingsToHost()`. |
+| `settings-ui.js` | 599 | The settings interface, with the tabs. |
+| `sound.js` | 97 | The synthesised sounds. |
+| `staff.js` | 425 | The Staff page, the photo downloads, the user lookup. |
+| `tasks.js` | 603 | The Learning tasks page and the task window. |
+| `terms.js` | 112 | The school terms and the week numbers. |
+| `timetable-page.js` | 195 | The Calendar page: the week, month and term views. |
+| `widgets.js` | 484 | The Home widget registry. |
+| `widgets-live.js` | 323 | The live widgets: clock, weather, to-do, notes, links. |
+| `widgets-school.js` | 141 | The school widgets: holidays, term progress. |
+| `widgets-custom.js` | 89 | The custom HTML and CSS widget. |
+| `window.js` | 179 | The floating windows: the geometry, the dragging, the grow animation, the divider. |
+| `timetable.css` | 1890 | The only stylesheet. |
+
+### `tools/` — the probe harness
+
+| File | What it does |
+|---|---|
+| `tools/firefox_probe.py` | The runner. `python3 tools/firefox_probe.py --help` |
+| `tools/marionette.py` | The Marionette client (standard library only). |
+| `tools/mock_compass.py` | The mock Compass server and its fixtures. |
+| `tools/probes/00-diagnose.js` | Did the extension mount at all? |
+| `tools/probes/pages.js` | The bug list, one check each. |
+| `tools/probes/audit.js` | Every page and window, looking for layout errors. |
+| `tools/probes/glass.js` | The liquid glass and the frame timings. |
+| `tools/probes/glass-scroll.js` | Does the glass stay with the cards while scrolling? |
+| `tools/probes/session.js` | The signed-out notice. |
+| `tools/probes/chrome-01-extensions.js` | The browser's own extension registry. |
+| `tools/README.md` | How to run and write a probe. |
+
+### Where the harness writes
+
+```
+tools/out/report.json      <- the report: every probe's result
+tools/out/<probe>.png      <- a screenshot per probe
+tools/out/firefox.log      <- Firefox's own output
+tools/out.log              <- the runner's output (it is run from the repository root)
+```
+
+`tools/out/` and `tools/out.log` are in `.gitignore`. **Look at the
+screenshots**: several bugs were obvious in a picture and invisible in the
+numbers.
+
+### The other things that live outside the repository
+
+| Path | What it is |
+|---|---|
+| `../bettercompass-plus-VX.Y.Z.zip` | The built releases. |
+| `https://github.com/isoavocado/bettercompass-plus/releases` | The same zips, with the notes. |
+| `~/.clinerules` | Cline's own rules, if any. |
+| `/tmp/rel/`, `/tmp/rel39/`, `/tmp/rel40/`, `/tmp/rel41/` | Scratch folders used to build the zips. Disposable. |
+
+---
+
 ## 1. What this is
 
 **BetterCompass+** is a Firefox Manifest V3 extension that replaces a school's
@@ -72,13 +199,29 @@ git diff --check
 
 # the real-browser probes (Firefox, ~30 s each)
 python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
+python3 tools/firefox_probe.py --probe glass
+python3 tools/firefox_probe.py --probe session --signed-out
 
-# build the release zip
-# (see section 8)
+# build the release zip (see section 10)
 ```
 
 There is **no build step**. Editing `content/*.js` and reloading the extension
 in `about:debugging` is the whole workflow.
+
+### If the working directory has gone missing
+
+Everything is pushed, so it is one command:
+
+```bash
+cd /home/benb/Documents/Codes/compass-timetable-v0_35_0
+mkdir -p compass-timetable
+cd compass-timetable
+git clone https://github.com/isoavocado/bettercompass-plus.git .
+```
+
+The release zips in the parent folder are not in git, so copy them back from
+there (or download them from the GitHub releases page).
+
 
 ---
 
