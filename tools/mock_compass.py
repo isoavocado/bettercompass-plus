@@ -194,8 +194,8 @@ def chronicle():
                 "templateName": name,
                 "rating": rating,
                 "points": points,
-                "createdTimestamp": (now - dt.timedelta(days=n)).isoformat() + "Z",
-                "occurredTimestamp": (now - dt.timedelta(days=n)).isoformat() + "Z",
+                "createdTimestamp": (now - dt.timedelta(days=n)).replace(hour=9, minute=0, second=0, microsecond=0).isoformat(),
+                "occurredTimestamp": (now - dt.timedelta(days=n)).replace(hour=9, minute=0, second=0, microsecond=0).isoformat(),
                 "userNameCreated": "teacher name",
                 "userIdCreator": 7804,
                 "inputFields": [
@@ -216,8 +216,8 @@ def action_centre():
         {
             "id": 9001,
             "name": "Swimming carnival",
-            "start": now.isoformat(),
-            "finish": (now + dt.timedelta(hours=3)).isoformat(),
+            "start": now.replace(hour=9, minute=0, second=0, microsecond=0).isoformat(),
+            "finish": (now + dt.timedelta(hours=3)).replace(microsecond=0).isoformat(),
             "place": "Sports centre",
             "description": "<p>Bring your swimmers cap and a towel.</p>",
             "about": "<p>The annual swimming carnival. Come along and cheer.</p>",
@@ -234,8 +234,8 @@ def action_centre():
         {
             "id": 9002,
             "name": "Debate club",
-            "start": (now + dt.timedelta(days=3)).isoformat(),
-            "finish": (now + dt.timedelta(days=3, hours=1)).isoformat(),
+            "start": (now + dt.timedelta(days=3)).replace(hour=15, minute=0, second=0, microsecond=0).isoformat(),
+            "finish": (now + dt.timedelta(days=3, hours=1)).replace(microsecond=0).isoformat(),
             "place": "Library",
             "description": "<p>Weekly debate club.</p>",
             "about": "<p>Talk about anything, argue about everything.</p>",

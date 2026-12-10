@@ -98,7 +98,8 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const columns = root()?.querySelector('.news-columns');
     const chronicle = root()?.querySelector('.chronicle-pane');
     const entries = [...(root()?.querySelectorAll('.chronicle-index .feed-index-item') || [])];
-    check('the chronicle is in its own column', !!columns && !!chronicle && columns.children.length === 2,
+    check('the chronicle is in its own column',
+      !!columns && !!chronicle && columns.querySelector('.news-pane') && columns.children.length >= 2,
       { columns: columns?.children.length ?? 0, entries: entries.length });
     check('the chronicle has entries', entries.length > 0, { entries: entries.length });
     const tones = entries.map(e => e.className.match(/tone-\w+/)?.[0] || 'none');
@@ -110,10 +111,27 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       const chronBox = chronicle.getBoundingClientRect();
       const sideBySide = feedBox && chronBox && Math.abs(chronBox.top - feedBox.top) < 40
         && chronBox.left > feedBox.right - 4;
-      check('the chronicle is beside the feed, not below it', !!sideBySide,
+      // on a narrow page the two share the space and a switch says which is showing:
+      // either way the Chronicle has to be reachable
+      const switchBar = root()?.querySelector('.news-switch');
+      const switchShown = switchBar ? getComputedStyle(switchBar).display !== 'none' : false;
+      const reachable = sideBySide || switchShown;
+      check('the chronicle is beside the feed, not below it', !!reachable,
         { feed: feedBox ? [Math.round(feedBox.left), Math.round(feedBox.top), Math.round(feedBox.width)] : null,
           chronicle: [Math.round(chronBox.left), Math.round(chronBox.top), Math.round(chronBox.width)],
-          windowWidth: innerWidth });
+          sideBySide: !!sideBySide, switchShown, windowWidth: innerWidth });
+
+      // and the switch really swaps them
+      if (switchShown) {
+        const chronBtn = [...switchBar.querySelectorAll('.btn')].find(b => (b.textContent || '').includes('Chronicle'));
+        chronBtn?.click();
+        await sleep(300);
+        const shown = root()?.querySelector('.chronicle-pane');
+        const box = shown?.getBoundingClientRect();
+        check('the switch shows the chronicle', !!box && box.height > 40,
+          { height: box ? Math.round(box.height) : 0,
+            feedVisible: !!root()?.querySelector('.news-pane')?.getBoundingClientRect().height });
+      }
     }
 
     /* 5. the studio navigation says where you are */

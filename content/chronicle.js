@@ -165,7 +165,13 @@ function renderChronicle(container) {
     } catch (err) {
       if (ac.signal.aborted || my !== gen) return;
       console.error('[Compass Timetable]', err);
+      // Say what went wrong, and offer to try again: a school whose Compass has
+      // no Chronicle should say so rather than show an empty panel.
       status.textContent = `Could not load the chronicle (${err.message}).`;
+      status.classList.add('status', 'error');
+      const retry = el('button', 'btn small', 'Try again');
+      retry.onclick = () => { status.textContent = 'Loading…'; loadPage(true); };
+      status.replaceChildren(document.createTextNode(`Could not load the chronicle (${err.message}). `), retry);
     } finally {
       busy = false;
     }

@@ -60,16 +60,31 @@ gone, together with the fade that made the last task in every group fade out.
 
 ### What was actually wrong with the Chronicle (21)
 
-A leftover rule measured the **window** rather than the page:
+Two separate things, and the first one is why it was invisible rather than
+merely in the wrong place:
 
-```css
-@media (max-width: 1180px) { .news-columns { grid-template-columns: minmax(0, 1fr); } }
-```
+1. **It was only added when the news feed was set to the reading pane.**
 
-The sidebar takes room away from the page, so on any normal screen this rule
-matched and the Chronicle was pushed below the feed. The columns now follow
-the width of the page with a container query, and each panel folds its index
-and reader together when the panel itself is narrow.
+   ```js
+   if (split) { ... renderChronicle(columns); }
+   ```
+
+   `split` is `settings.appearance.newsLayout === 'split'`. The v0.38
+   migration moved anyone who had the old `grid` setting to `list`, so those
+   accounts never got the Chronicle at all. The Chronicle is a section of its
+   own now: the news layout setting only decides how the **feed** is arranged.
+
+2. **A leftover rule measured the window rather than the page.**
+
+   ```css
+   @media (max-width: 1180px) { .news-columns { grid-template-columns: minmax(0, 1fr); } }
+   ```
+
+   The sidebar takes room away from the page, so the rule matched on any
+   normal screen and pushed the Chronicle below the feed. The columns now
+   follow the width of the page with a container query, and when the page is
+   too narrow for two panels a switch at the top says which one is showing,
+   so the Chronicle is never far away.
 
 
 ## New Compass services captured (for reference)

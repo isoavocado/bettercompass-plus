@@ -901,6 +901,8 @@
    The columns follow the width of the page, not of the window: the sidebar takes room away from the
    page, so a window-wide rule would push the chronicle below the feed on any normal screen. */
 .news-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.news-switch { grid-column: 1 / -1; display: none; align-items: center; gap: 6px; margin-bottom: 2px; }
+.news-switch .btn { padding: 5px 12px; }
 .news-pane { min-width: 0; container: pane / inline-size; }
 .chronicle-pane { min-width: 0; container: pane / inline-size; }
 /* a pane that is not wide enough for an index and a reader shows them one above the other */
@@ -911,6 +913,11 @@
 }
 @container main (max-width: 760px) {
   .news-columns { grid-template-columns: minmax(0, 1fr); }
+  /* not enough room for two panels: the switch decides which one is shown, so
+     the Chronicle is never pushed far below the feed */
+  .news-switch { display: flex; }
+  .news-columns.show-feed .chronicle-pane { display: none; }
+  .news-columns.show-chronicle .news-pane { display: none; }
 }
 .chronicle-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .chronicle-title { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); letter-spacing: .02em; }

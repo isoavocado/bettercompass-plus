@@ -383,18 +383,30 @@ function renderNews(container) {
 
   // The Chronicle: the school's entries about you, in a column of its own to the right
   // of the feed, built from the same parts so it looks and behaves the same way.
-  let disposeChronicle = null;
-  if (split) {
-    // Two panels need more room than one: the page grows to fit them.
-    const pageEl = container.closest('.page');
-    if (pageEl) pageEl.style.setProperty('--page-max', '1560px');
-    const columns = el('div', 'news-columns');
-    const newsPane = el('section', 'news-pane');
-    newsPane.append(page);
-    columns.append(newsPane);
-    container.replaceChildren(columns);
-    disposeChronicle = renderChronicle(columns);
-  }
+  // It is a section of its own, so it is always here: the "News feed layout" setting
+  // only decides how the feed itself is arranged.
+  const pageEl = container.closest('.page');
+  if (pageEl) pageEl.style.setProperty('--page-max', '1560px');
+  const columns = el('div', 'news-columns show-feed');
+  // When the page is too narrow for two panels, the Chronicle gets a switch
+  // rather than being pushed below the feed, where it would be miles away.
+  const switchBar = el('div', 'news-switch');
+  const feedBtn = el('button', 'btn active', 'News feed');
+  const chronBtn = el('button', 'btn', 'Chronicle');
+  const pick = which => {
+    columns.classList.toggle('show-feed', which === 'feed');
+    columns.classList.toggle('show-chronicle', which === 'chronicle');
+    feedBtn.classList.toggle('active', which === 'feed');
+    chronBtn.classList.toggle('active', which === 'chronicle');
+  };
+  feedBtn.onclick = () => pick('feed');
+  chronBtn.onclick = () => pick('chronicle');
+  switchBar.append(feedBtn, chronBtn);
+  const newsPane = el('section', 'news-pane');
+  newsPane.append(page);
+  columns.append(switchBar, newsPane);
+  container.replaceChildren(columns);
+  const disposeChronicle = renderChronicle(columns);
 
   function drawReader() {
     if (!split) return;

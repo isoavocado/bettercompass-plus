@@ -6,6 +6,13 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.40.2', groups: [
+    { h: 'Fixed', items: [
+      '**The Chronicle is always on the news page.** It was only added when the news feed was set to the reading pane, so anyone whose feed was a single column (or whose old card grid was carried over) never saw it at all. The Chronicle is a section of its own now, and the news layout setting only changes how the feed itself is arranged.',
+      '**The Chronicle is never far away.** On a page too narrow for two panels, a switch at the top of the page says which one you are looking at, instead of the Chronicle being pushed down below the feed.',
+      '**If the Chronicle cannot be loaded, it says why** and offers to try again, rather than showing an empty panel.',
+    ] },
+  ] },
   { v: '0.40.1', groups: [
     { h: 'Fixed', items: [
       '**The glass stays with the cards while you scroll.** The Learning tasks grades pane is a sticky panel: it stays where it is while the glass canvas moves, so its glass slid away from it. Sticky panels keep their own frosted glass now, and the canvas never grows past a sensible size, so a very long page cannot leave the glass behind.',
