@@ -97,13 +97,25 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     await navTo('news');
     const columns = root()?.querySelector('.news-columns');
     const chronicle = root()?.querySelector('.chronicle-pane');
-    const entries = [...(root()?.querySelectorAll('.chronicle-index .feed-index-item') || [])];
+    const entries = [...(root()?.querySelectorAll('.chronicle-list .chronicle-item-wrap') || [])];
     check('the chronicle is in its own column',
       !!columns && !!chronicle && columns.querySelector('.news-pane') && columns.children.length >= 2,
       { columns: columns?.children.length ?? 0, entries: entries.length });
     check('the chronicle has entries', entries.length > 0, { entries: entries.length });
-    const tones = entries.map(e => e.className.match(/tone-\w+/)?.[0] || 'none');
-    check('the chronicle entries are coloured by rating', tones.some(t => t !== 'tone-none'), { tones });
+    const tones = entries.map(e => e.querySelector('.chronicle-mini')?.className.match(/tone-\w+/)?.[0] || 'none');
+    check('the chronicle entries are coloured by rating', tones.some(t => t !== 'none'), { tones });
+
+    // clicking a chronicle entry opens it where it sits
+    const first = entries[0]?.querySelector('.chronicle-mini');
+    if (first) {
+      const before = entries[0].getBoundingClientRect().height;
+      first.click();
+      await sleep(600);
+      const after = entries[0].getBoundingClientRect().height;
+      const expanded = !!entries[0].querySelector('.chronicle-item .feed-body');
+      check('a chronicle entry expands where it sits', expanded && after > before,
+        { before: Math.round(before), after: Math.round(after), expanded });
+    }
 
     // the chronicle has to be BESIDE the feed, not below it
     if (columns && chronicle) {
@@ -134,7 +146,37 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       }
     }
 
-    /* 5. the studio navigation says where you are */
+    /* 6. the entrance animation runs once, not again for a card that turns up later */
+    await navTo('tasks');
+    // The bug was the entrance playing again and again. Once the page has settled,
+    // no card should be running an entrance animation any more.
+    const playing = [...(root()?.querySelectorAll('.page-body, .page-body *') || [])].filter(n => {
+      const a = getComputedStyle(n).animationName;
+      return a && a !== 'none' && /^fx-/.test(a);
+    }).length;
+    check('no card is playing the entrance again', playing === 0, { playing });
+
+    // a card that appears while the entrance is still running must not start it again
+    const list = root()?.querySelector('.tasks-list');
+    const late = document.createElement('div');
+    late.className = 'card';
+    list?.append(late);
+    await sleep(200);
+    check('a card that appears later does not animate again',
+      !late.classList.contains('fx-in') && !late.classList.contains('fx-in-s')
+      && !/^fx-/.test(getComputedStyle(late).animationName || ''),
+      { classes: late.className, animation: getComputedStyle(late).animationName });
+    late.remove();
+
+    /* 6b. the teacher's photo comes from the staff list's signed address */
+    await navTo('news');
+    await sleep(1200);
+    const avatars = [...(root()?.querySelectorAll('.feed-item .avatar, .chronicle-mini .avatar') || [])];
+    const withPhoto = avatars.filter(a => !!a.querySelector('img')).length;
+    check('the teacher photos come from the staff list', avatars.length > 0 && withPhoto > 0,
+      { avatars: avatars.length, withPhoto });
+
+    /* 7. the studio navigation says where you are */
     const studioBtn = [...(root()?.querySelectorAll('.studio-group-btn') || [])];
     if (studioBtn.length) {
       const active = studioBtn.filter(b => b.classList.contains('active'));

@@ -15,6 +15,9 @@ import random
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# A tiny picture, served wherever a signed photo address is asked for.
+MOCK_PHOTO = b'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#5b8def"/></svg>'
+
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -117,6 +120,7 @@ def feed_items():
             "published": dt.datetime.now().isoformat(),
             "author": {"displayName": "Mrs Patel"}, "isRead": False,
             "isSaved": False, "tags": [{"name": "Sport"}],
+            "userIdCreator": 901, "createdUserImportIdentifier": "SMI001",
         },
         {
             "id": "feed-2", "title": "Library books due Friday",
@@ -124,6 +128,7 @@ def feed_items():
             "published": (dt.datetime.now() - dt.timedelta(days=2)).isoformat(),
             "author": {"displayName": "Library"}, "isRead": True,
             "isSaved": False, "tags": [],
+            "userIdCreator": 902, "createdUserImportIdentifier": "SMI002",
         },
     ]
 
@@ -251,9 +256,11 @@ def action_centre():
 
 def staff():
     return [
-        {"userId": 900 + n, "importIdentifier": f"SMI{n:03d}",
+        {"id": 900 + n, "importIdentifier": f"SMI{n:03d}",
          "firstName": f"Teacher{n}", "lastName": f"Surname{n}",
-         "displayName": f"Teacher{n} Surname{n}", "email": f"t{n}@school.test"}
+         "displayName": f"Teacher{n} Surname{n}", "email": f"t{n}@school.test",
+         # the signed photo address Compass hands out for a person
+         "pv": f"mockphoto_{n}?requestguid=mock-guid-{n}&verify=9999999999-mocksignature"}
         for n in range(1, 13)
     ]
 
@@ -304,6 +311,15 @@ class Handler(BaseHTTPRequestHandler):
             body = self.server.css.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/css; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        # a staff photo, at the signed address Compass uses
+        if path.startswith("/download/secure/cdn/"):
+            body = MOCK_PHOTO
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

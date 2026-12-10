@@ -41,6 +41,54 @@ Kept here so the list is not lost. Items are worked through in order; the status
 | 20 | Liquid glass | The glass layer lags behind or detaches from the cards while scrolling. On Learning tasks it always detached, leaving the content see-through with no glass. | Fixed |
 | 21 | News feed | The Chronicle could not be seen to the right of the news feed: it was not rendered, or it was pushed to the bottom. | Fixed |
 
+## Round four (the changes list)
+
+| # | Area | Problem | Status |
+|---|------|---------|--------|
+| 22 | Chronicle | The entries should open where they sit, like a news item, instead of swapping the whole panel for a reader. | Done |
+| 23 | News feed, Chronicle | Show the teacher's photo, using the same address the Staff page uses. | Fixed |
+| 24 | Every page | The card entrance animation sometimes played more than once. | Fixed |
+| 25 | Learning tasks | The grades and the tasks should scroll together. | Done |
+| 26 | Windows | Closing a window should shrink it back into the thing it was opened from. | Done |
+
+### What was wrong with the photos (23)
+
+The feed built its picture like this:
+
+```js
+const img = document.createElement('img');
+img.loading = 'lazy'; img.src = url;
+img.onload = () => box.replaceChildren(img);       // the picture is only added once it has loaded
+```
+
+The picture was never put into the page before it was asked to load, and a
+**lazy** picture that is not in the document does not load at all. The Staff
+page does it the other way round: the picture goes into the box first and the
+initials stay until it arrives. The feed now does the same, and asks the staff
+list for the signed address (`staffPhotoFor`), which is the one Compass hands
+out with the staff directory.
+
+### What was wrong with the entrance animation (24)
+
+The entrance was a rule on the shape of the page:
+
+```css
+.main.fx-enter :is(.widgets, .tasks-list, ...) > * { animation: ...; }
+```
+
+The class stayed on for 1.8 seconds, so **every card that appeared during that
+time started the whole entrance again**: a list re-rendering, a widget filling
+in, a task being marked done. The cards are now marked one by one when the
+entrance starts (`.fx-in`, `.fx-in-s`), and a list is only marked once, so
+only the first batch of cards to arrive takes part.
+
+### What was wrong with the tasks scrolling (25)
+
+`.tasks-side` was `position: sticky`, so the grades stayed put while the tasks
+scrolled past them, and only near the bottom did the two move together. It is
+a normal part of the page now.
+
+
 ### What was actually wrong with the glass (20)
 
 The glass canvas is drawn once in document space and then moved on the

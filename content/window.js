@@ -96,7 +96,13 @@ function makeWindow(root, { name = 'win', onClose, width = 560, from = null } = 
     onClose?.();
     sfx('window');
     if (settings.appearance.fx.windowAnim === 'none') win.remove();
-    else { win.classList.add('closing'); setTimeout(() => win.remove(), 220 * (100 / settings.appearance.fx.speed)); }
+    else {
+      win.classList.add('closing');
+      // the window shrinks back into the thing it came from, so it is taken away
+      // only when that movement has finished
+      const ms = win.classList.contains('win-grow') ? 260 : 200;
+      setTimeout(() => win.remove(), ms * (100 / settings.appearance.fx.speed));
+    }
   }
   sfx('window');
   closeBtn.onclick = () => { sfx('click'); close(); };

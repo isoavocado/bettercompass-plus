@@ -103,6 +103,7 @@ function normaliseFeedRaw(data) {
     text: htmlToText(it.itemContent),
     author: it.overrideCreatorName || it.createdUserName || '',
     creatorId: it.userIdCreator ?? null,
+    creatorCode: it.createdUserImportIdentifier || it.creatorImportIdentifier || '',
     overridden: !!it.overrideCreatorName,
     date: parseDate(it.createdTimestamp ?? it.start),
     photo: it.userPhotoPath && !/nopic/i.test(it.userPhotoPath) ? it.userPhotoPath : null,
@@ -213,12 +214,26 @@ function buildChips(i) {
 
 function buildAvatar(i) {
   const initials = authorOf(i).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-  const box = el('div', 'avatar', initials || '?');
-  if (i.photo) {
+  // The same pattern the Staff page uses: the picture goes into the box first and
+  // the initials stay until it arrives. (A picture that is never in the document
+  // does not load at all, which is why the feed showed no photos.)
+  const box = el('div', 'avatar lazy');
+  box.append(el('span', 'ini', initials || '?'));
+  const use = url => {
+    if (!url || box._photoUrl) return;
+    box._photoUrl = url;
     const img = document.createElement('img');
-    img.alt = ''; img.loading = 'lazy'; img.src = i.photo;
-    img.onload = () => box.replaceChildren(img);
-    // on error we simply keep the initials
+    img.alt = '';
+    img.onload = () => box.classList.add('has-photo');
+    img.onerror = () => box.classList.remove('has-photo');
+    img.src = url;
+    box.append(img);
+  };
+  use(i.photo);
+  // The staff list knows the right photo address for a person (the signed one
+  // Compass hands out with the staff directory), so ask it as well.
+  if (i.creatorId != null || i.creatorCode) {
+    Promise.resolve(staffPhotoFor(i.creatorId, i.creatorCode)).then(use).catch(() => {});
   }
   return box;
 }

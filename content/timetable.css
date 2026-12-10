@@ -756,9 +756,11 @@
 :host([data-winanim="pop"]) { --win-in: fx-win-pop; } :host([data-winanim="slide"]) { --win-in: fx-win-slide; }
 :host([data-winanim="zoom"]) { --win-in: fx-win-zoom; }
 
-/* page entrance (liquid-glass-free): liquid.js/fx.js adds .fx-enter for a moment after each page change */
-.main.fx-enter .page-body > :not(.widgets):not(.settings-page):not(.att-page):not(.feed-page):not(.staff-page) { animation: var(--enter) calc(.55s * var(--tk)) var(--ease) both; }
-.main.fx-enter :is(.widgets, .settings-page, .att-page, .feed, .tasks-list, .staff-list, .classes-grid) > * {
+/* page entrance (liquid-glass-free): fx.js marks the elements that take part in
+   it (with .fx-in / .fx-in-s) when the page changes, so a card that appears
+   later does not start the whole animation again */
+.main.fx-enter .fx-in { animation: var(--enter) calc(.55s * var(--tk)) var(--ease) both; }
+.main.fx-enter .fx-in-s {
   animation: var(--enter) calc(.6s * var(--tk)) var(--ease) both; animation-delay: calc(var(--i, 0) * var(--stagger));
 }
 
@@ -770,8 +772,14 @@
   from { opacity: 0; translate: var(--wx-from, 0) var(--wy-from, 0); scale: var(--ws-from, 1); }
   to { opacity: 1; translate: 0 0; scale: 1; }
 }
+/* the close is the open in reverse: the window shrinks back into the thing it
+   came from, so it reads as one movement rather than two */
+@keyframes fx-win-shrink {
+  from { opacity: 1; translate: 0 0; scale: 1; }
+  to { opacity: 0; translate: var(--wx-from, 0) var(--wy-from, 0); scale: var(--ws-from, 1); }
+}
 .win.win-grow { animation: fx-win-grow calc(.34s * var(--tk)) var(--ease) both; }
-.win.win-grow.closing { animation: fx-win-out calc(.2s * var(--tk)) var(--ease) forwards; }
+.win.win-grow.closing { animation: fx-win-shrink calc(.26s * var(--tk)) var(--ease) forwards; }
 .menu { animation: var(--win-in) calc(.25s * var(--tk)) var(--ease); }
 
 /* hover on cards (home widgets stay put: they are dragged and resized) */
@@ -922,14 +930,18 @@
 .chronicle-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .chronicle-title { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); letter-spacing: .02em; }
 .chronicle-head .muted { font-size: calc(12px * var(--fs, 14) / 14); }
+.chronicle-list { display: flex; flex-direction: column; gap: 2px; }
+.chronicle-item-wrap { display: block; min-width: 0; }
+.chronicle-mini { display: flex; align-items: center; gap: 10px; width: 100%; border-left: 3px solid var(--tone, transparent); padding-left: 8px; }
+.chronicle-mini .feed-who { flex: 1; min-width: 0; }
+.chronicle-mini .avatar { width: 30px; height: 30px; font-size: calc(11px * var(--fs, 14) / 14); }
+.chronicle-mini .expand-hint { flex: none; }
 .chronicle-points { --chip: var(--tone, var(--muted)); flex: none; font-weight: 600; }
 /* the rating gives the entry its colour: green, amber, red or grey */
 .chronicle-item.tone-ok { --tone: #2e9e5b; }
 .chronicle-item.tone-warn { --tone: #d9a400; }
 .chronicle-item.tone-bad { --tone: #d64545; }
 .chronicle-item.tone-none { --tone: #8a8f98; }
-.chronicle-index > .feed-index-item { border-left: 3px solid var(--tone, transparent); }
-.chronicle-index > .feed-index-item.active { background: color-mix(in srgb, var(--tone, var(--accent)) 12%, transparent); border-left-color: var(--tone, var(--accent)); }
 .chronicle-item .feed-title { color: var(--text); }
 .chronicle-reader .chronicle-item { border-left: 4px solid var(--tone, transparent); }
 .chronicle-reader .chronicle-item .feed-body { white-space: pre-line; }
@@ -1525,7 +1537,9 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .tasks-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; margin-top: 12px; }
 .tasks-split.no-grades { grid-template-columns: minmax(0, 1fr); }
 .tasks-split.no-grades .tasks-side { display: none; }
-.tasks-side { position: sticky; top: 0; max-height: 100%; overflow: auto; }
+/* Both halves scroll with the page: the grades used to stick while the tasks
+   scrolled past, which made the bottom of the grade list hard to reach. */
+.tasks-side { position: static; max-height: none; overflow: visible; }
 .tasks-side .grades-card { margin: 0; }
 .tasks-split .tasks-list, .tasks-split .task-group { grid-template-columns: minmax(0, 1fr) !important; margin-top: 0; }
 .tasks-main > .status:first-child:empty { display: none; }

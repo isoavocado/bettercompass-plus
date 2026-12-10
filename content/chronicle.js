@@ -30,6 +30,7 @@ function normaliseChronicle(data) {
         text: htmlToText(body),
         author: entry.userNameCreated || entry.creatorName || '',
         creatorId: entry.userIdCreator ?? null,
+        creatorCode: entry.creatorImportIdentifier || entry.creatorCode || '',
         overridden: true,                              // the school's name, not a teacher's: no nickname menu
         date: parseDate(entry.occurredTimestamp || entry.createdTimestamp),
         rating: Number(entry.rating) || 0,
@@ -54,7 +55,7 @@ function buildChronicleCard(item, { expanded = false } = {}) {
   const when = fmtDate(item.date);
   if (when) meta.append(document.createTextNode((item.author ? ' · ' : '') + when));
   who.append(meta);
-  head.append(who);
+  head.append(buildAvatar(item), who);
   if (item.points) {
     head.append(el('span', 'chip chronicle-points',
       `${item.points} point${item.points === 1 ? '' : 's'}`));
@@ -79,70 +80,70 @@ function buildChronicleCard(item, { expanded = false } = {}) {
   return card;
 }
 
-// The panel: an index on the left and the chosen entry on the right, exactly like the news feed.
+// A chronicle entry in the list: it reads like a news item and opens where it
+// sits, instead of swapping the whole panel for a reader.
+function buildChronicleItem(item, { onToggle } = {}) {
+  const wrap = el('div', 'chronicle-item-wrap');
+  const draw = open => {
+    if (open) {
+      const card = buildChronicleCard(item, { expanded: true });
+      card.classList.add('in-widget');
+      const collapse = el('button', 'btn small', 'Collapse ▴');
+      collapse.onclick = () => { onToggle?.(false); animateHeight(wrap, () => draw(false)); };
+      const bar = el('div', 'feed-expand-bar');
+      bar.append(collapse);
+      wrap.replaceChildren(card, bar);
+    } else {
+      const row = el('div', `feed-mini expandable chronicle-mini ${chronicleTone(item.rating)}`);
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      row.title = 'Click to read';
+      const who = el('div', 'feed-who');
+      who.append(el('div', 'feed-title', item.title));
+      const meta = el('div', 'feed-meta');
+      if (item.author) meta.append(el('span', '', item.author));
+      const when = fmtDate(item.date);
+      if (when) meta.append(document.createTextNode((item.author ? ' · ' : '') + when));
+      who.append(meta);
+      row.append(buildAvatar(item), who);
+      if (item.points) {
+        row.append(el('span', 'chip chronicle-points',
+          `${item.points} point${item.points === 1 ? '' : 's'}`));
+      }
+      row.append(el('span', 'expand-hint', 'Read ▾'));
+      const go = () => { onToggle?.(true); animateHeight(wrap, () => draw(true)); };
+      row.onclick = go;
+      row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+      wrap.replaceChildren(row);
+    }
+  };
+  draw(false);
+  return wrap;
+}
+
+// The panel: a list of entries, each of which opens where it sits, the same
+// way a news item does.
 function renderChronicle(container) {
   const ac = new AbortController();
   const PAGE = 20;
-  let items = [], done = false, busy = false, gen = 0, selected = null, lastDay = '';
+  let items = [], done = false, busy = false, gen = 0, lastDay = '';
+  const open = new Set();
 
   const pane = el('section', 'chronicle-pane');
   const head = el('header', 'chronicle-head');
   head.append(el('h2', 'chronicle-title', 'Chronicle'), el('span', 'muted', 'Entries about you'));
-  const list = el('div', 'feed-index chronicle-index');
+  const list = el('div', 'chronicle-list');
   list.setAttribute('aria-label', 'Chronicle entries');
-  const reader = el('section', 'feed-reader chronicle-reader');
-  reader.setAttribute('aria-label', 'Selected chronicle entry');
-  const panes = el('div', 'feed-split');
-  panes.append(list, reader);
   const status = el('p', 'status');
   const more = el('button', 'btn', 'Load more');
   more.hidden = true;
-  pane.append(head, panes, status, more);
+  pane.append(head, list, status, more);
   container.append(pane);
-
-  function drawReader() {
-    if (!selected) {
-      reader.replaceChildren(el('p', 'status feed-reader-empty', 'Choose a chronicle entry to read it here.'));
-      return;
-    }
-    const card = buildChronicleCard(selected, { expanded: true });
-    card.classList.add('feed-reader-item');
-    reader.replaceChildren(card);
-  }
-
-  function select(item) {
-    selected = item;
-    for (const row of list.querySelectorAll('.feed-index-item')) {
-      const active = row.chronicleItem === item;
-      row.classList.toggle('active', active);
-      row.setAttribute('aria-pressed', String(active));
-    }
-    drawReader();
-  }
-
-  function buildIndexItem(item) {
-    const row = el('button', `feed-index-item chronicle-item ${chronicleTone(item.rating)}`);
-    row.type = 'button';
-    row.chronicleItem = item;
-    row.setAttribute('aria-pressed', 'false');
-    row.setAttribute('aria-label', `Read ${item.title}`);
-    const mini = el('div', 'feed-mini');
-    mini.append(el('div', 'feed-title', item.title));
-    const meta = el('div', 'feed-meta');
-    if (item.author) meta.append(el('span', '', item.author));
-    const when = fmtDate(item.date);
-    if (when) meta.append(document.createTextNode((item.author ? ' · ' : '') + when));
-    mini.append(meta);
-    if (item.text) mini.append(el('div', 'feed-preview', item.text.slice(0, 160)));
-    row.append(mini);
-    row.onclick = () => select(item);
-    return row;
-  }
 
   async function loadPage(reset) {
     if (reset) {
-      gen++; items = []; done = false; lastDay = ''; selected = null;
-      list.replaceChildren(); drawReader();
+      gen++; items = []; done = false; lastDay = ''; open.clear();
+      list.replaceChildren();
     } else if (busy || done) return;
     const my = gen;
     busy = true;
@@ -156,9 +157,13 @@ function renderChronicle(container) {
       for (const item of got) {
         const label = dayHeading(item.date);
         if (label !== lastDay) { list.append(el('h3', 'day-head', label)); lastDay = label; }
-        list.append(buildIndexItem(item));
+        const key = String(item.id ?? items.length);
+        const node = buildChronicleItem(item, {
+          onToggle: state => { if (state) open.add(key); else open.delete(key); },
+        });
+        if (open.has(key)) node.querySelector('.expandable')?.click();
+        list.append(node);
       }
-      if (!selected && items.length) select(items[0]);
       done = got.length < PAGE;
       status.textContent = items.length ? '' : 'No chronicle entries.';
       more.hidden = done || !got.length;

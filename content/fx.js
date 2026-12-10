@@ -243,12 +243,11 @@ function initFx(root, scroller) {
     });
   };
 
-  // pages build their cards asynchronously: number them (for the stagger) as they arrive during the entrance
-  const index = box => [...box.children].forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 14))));
-  const watcher = new MutationObserver(muts => {
+  // pages build their cards asynchronously: the first batch to arrive in a list takes part in the
+  // entrance, the ones after it do not (that is what made the entrance look like it played again).
+  const watcher = new MutationObserver(() => {
     if (!scroller.classList.contains('fx-enter')) return;
-    const done = new Set();
-    for (const m of muts) if (m.target.matches?.(FX_STAGGER) && !done.has(m.target)) { done.add(m.target); index(m.target); }
+    markEntrance(scroller);
   });
   watcher.observe(scroller, { childList: true, subtree: true });
 
@@ -279,15 +278,46 @@ function initFx(root, scroller) {
 }
 
 // Replays the page entrance each time a page is shown. The class is removed again so later DOM moves (dragging) don't retrigger it.
+// The elements that take part in the page entrance. They are marked one by one
+// when the entrance starts, so anything that appears later (a widget filling in,
+// a list re-rendering) does not start the whole animation again.
+const FX_ENTER_PLAIN = '.page-body > :not(.widgets):not(.settings-page):not(.att-page):not(.feed-page):not(.staff-page)';
+const FX_ENTER_BOXES = ':is(.widgets, .settings-page, .att-page, .feed, .tasks-list, .staff-list, .classes-grid)';
+
+// Marks the cards that take part in the entrance. A list is only marked once:
+// the first batch of cards to arrive in it animates in, and a later re-render of
+// the same list does not (that is what made the entrance look like it played
+// again and again).
+function markEntrance(main) {
+  for (const node of main.querySelectorAll(FX_ENTER_PLAIN)) {
+    if (!node.classList.contains('fx-in')) node.classList.add('fx-in');
+  }
+  main._fxSeen ??= new Set();
+  for (const box of main.querySelectorAll(FX_ENTER_BOXES)) {
+    if (main._fxSeen.has(box) || !box.children.length) continue;
+    main._fxSeen.add(box);
+    [...box.children].forEach((c, i) => {
+      c.classList.add('fx-in-s');
+      if (!c.style.getPropertyValue('--i')) c.style.setProperty('--i', String(Math.min(i, 14)));
+    });
+  }
+}
+
 function fxEnter(main) {
   const F = fx();
   if (F.pageEnter === 'none') { main.classList.remove('fx-enter'); return; }
   main.classList.remove('fx-enter');
-  for (const box of main.querySelectorAll(FX_STAGGER)) [...box.children].forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 14))));
+  // clear the marks from the last entrance
+  for (const node of main.querySelectorAll('.fx-in, .fx-in-s')) node.classList.remove('fx-in', 'fx-in-s');
+  main._fxSeen = new Set();
+  markEntrance(main);
   void main.offsetWidth;
   main.classList.add('fx-enter');
   clearTimeout(main._fxTimer);
-  main._fxTimer = setTimeout(() => main.classList.remove('fx-enter'), 1800 * (100 / F.speed));
+  main._fxTimer = setTimeout(() => {
+    main.classList.remove('fx-enter');
+    for (const node of main.querySelectorAll('.fx-in, .fx-in-s')) node.classList.remove('fx-in', 'fx-in-s');
+  }, 1800 * (100 / F.speed));
 }
 
 // Slides the accent highlight to the active sidebar item.

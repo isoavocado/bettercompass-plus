@@ -6,6 +6,19 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.41.0', groups: [
+    { h: 'Added', items: [
+      '**The Chronicle entries open where they sit.** Clicking one now opens it in place, with the same smooth movement as a news item, instead of swapping the whole panel for a reader.',
+      '**Teacher photos in the news feed and the Chronicle.** They now come from the same signed address the Staff page uses. The pictures were being put into the page before they were loaded, so they never appeared at all.',
+    ] },
+    { h: 'Fixed', items: [
+      '**The entrance animation plays once.** The cards that arrive with the page animate in, and a card that turns up later (a list re-rendering, a widget filling in) no longer starts the whole entrance again. It was playing over and over on every page.',
+      '**The Learning tasks page scrolls as one.** The grades on the left used to stick while the tasks on the right scrolled past them, which made the bottom of the grade list hard to reach. Both halves now move together.',
+    ] },
+    { h: 'Changed', items: [
+      '**A window closes into the thing it came from.** The close is the open in reverse: the window shrinks back into the card, lesson or event you clicked, so it reads as one movement rather than two.',
+    ] },
+  ] },
   { v: '0.40.2', groups: [
     { h: 'Fixed', items: [
       '**The Chronicle is always on the news page.** It was only added when the news feed was set to the reading pane, so anyone whose feed was a single column (or whose old card grid was carried over) never saw it at all. The Chronicle is a section of its own now, and the news layout setting only changes how the feed itself is arranged.',
