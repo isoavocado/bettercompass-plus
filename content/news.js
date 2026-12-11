@@ -517,5 +517,5 @@ function renderNews(container) {
   }
 
   loadPage(true);
-  return () => { ac.abort(); disposeChronicle?.(); };
+  return () => { ac.abort(); disposeChronicle?.(); pageEl?.style.removeProperty('--page-max'); };
 }

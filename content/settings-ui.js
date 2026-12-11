@@ -506,6 +506,19 @@ function renderSettings(container, ctx) {
     dg.append(table);
   }
 
+  // ---- demo mode ----
+  const dm = section('Demo mode', 'Replace every Compass service answer with placeholder data, so you can debug or take screenshots without any real student data. Reload the page after switching it.', { wide: true });
+  const demoBox = el('input'); demoBox.type = 'checkbox'; demoBox.checked = !!settings.advanced?.demo;
+  const demoLbl = el('label', 'row check');
+  demoLbl.append(demoBox, el('span', '', 'Demo mode (placeholder data)'));
+  const demoWarn = el('p', 'status', 'Turn it on, reload Compass, then open any page — feeds, timetable, tasks, staff, reports, attendance and the documentation tree will all show sample data.');
+  demoBox.onchange = async () => {
+    settings.advanced.demo = demoBox.checked;
+    await browser.storage.local.set({ settings });
+    demoWarn.textContent = demoBox.checked ? 'Demo mode is on — reload this Compass tab to see placeholder data.' : 'Demo mode is off — reload this Compass tab to see real data.';
+  };
+  dm.append(demoLbl, demoWarn);
+
   // ---- your Compass address ----
   const ad = section('Your Compass address', 'Any address ending in compass.education works on its own. If your school uses a different address, you can add it.');
   const here = el('p', 'status', `This page is ${location.origin}.`);

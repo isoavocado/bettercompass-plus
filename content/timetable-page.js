@@ -11,8 +11,9 @@ function renderTimetablePage(container) {
   const ui = ttPageUi;
   if (!ui.anchor) ui.anchor = startOfDay(new Date());
   let seq = 0, dead = false;
+  container.classList.add('fill');            // the calendar fills the viewport instead of leaving a gap below
 
-  const page = el('div', 'tpg');
+  const page = el('div', 'tpg fill');
   const bar = el('div', 'tpg-bar');
   const modes = el('div', 'tabs');
   const modeBtns = TT_MODES.map(([id, label]) => {
@@ -32,7 +33,7 @@ function renderTimetablePage(container) {
   termSel.title = 'Choose a term';
   termSel.hidden = true;
   bar.append(modes, nav, label, el('span', 'tpg-spacer'), termSel);
-  const body = el('div', 'tpg-body');
+  const body = el('div', 'tpg-body fill');
   page.append(bar, body);
   container.append(page);
 
@@ -83,9 +84,13 @@ function renderTimetablePage(container) {
     for (const i of items) { const k = dayKey(i.start); (byDay.get(k) ?? byDay.set(k, []).get(k)).push(i); }
     const weekend = items.some(i => i.start.getDay() % 6 === 0);
     const cols = weekend ? 7 : 5;
-    const grid = el('div', 'tpg-month glass');
+    const grid = el('div', 'tpg-month glass fill');
     grid.style.setProperty('--cols', cols);
-    for (let d = 0; d < cols; d++) grid.append(el('div', 'tpg-dow', addDays(from, d).toLocaleDateString(undefined, { weekday: 'short' })));
+    // the day-name header is one row spanning every column, so the week rows below
+    // can share whatever height the viewport has left
+    const dowRow = el('div', 'tpg-dowrow');
+    for (let d = 0; d < cols; d++) dowRow.append(el('div', 'tpg-dow', addDays(from, d).toLocaleDateString(undefined, { weekday: 'short' })));
+    grid.append(dowRow);
     const todayKey = dayKey(new Date());
     for (let d = new Date(from); d <= to; d = addDays(d, 1)) {
       if (!weekend && d.getDay() % 6 === 0) continue;
@@ -155,14 +160,24 @@ function renderTimetablePage(container) {
         const cell = el('button', `tpg-day${k === todayKey ? ' today' : ''}${outside ? ' out' : ''}${!list.length ? ' empty' : ''}`);
         cell.title = `${ttDay(day)}\n${list.length ? list.map(i => `${i.allDay ? 'All day' : hm(i.start)} ${i.subject}`).join('\n') : 'Nothing scheduled'}`;
         cell.setAttribute('aria-label', cell.title.replace(/\n/g, ', '));
+        cell.append(el('span', 'tpg-dn', String(day.getDate())));
+        // the classes on the day, named (with their colour as a spine), not just pips
+        for (const i of list.slice(0, 3)) {
+          const name = el('span', `tpg-name${i.cancelled ? ' cancelled' : ''}`, i.subject);
+          name.style.setProperty('--spine', ttColour(i));
+          name.style.borderLeft = `3px solid ${ttColour(i)}`;
+          name.style.paddingLeft = '5px';
+          cell.append(name);
+          if (!subjects.has(i.subject)) subjects.set(i.subject, ttColour(i));
+        }
+        if (list.length > 3) cell.append(el('span', 'tpg-name', `+${list.length - 3} more`));
         const pips = el('span', 'tpg-pips');
         for (const i of list) {
           const p = el('i', i.cancelled ? 'cancelled' : '');
           p.style.background = ttColour(i);
           pips.append(p);
-          if (!subjects.has(i.subject)) subjects.set(i.subject, ttColour(i));
         }
-        cell.append(el('span', 'tpg-dn', String(day.getDate())), pips);
+        cell.append(pips);
         cell.onclick = () => goWeek(day);
         grid.append(cell);
       }

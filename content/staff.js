@@ -108,11 +108,26 @@ function normaliseUserDetails(raw, id) {
   const u = {
     id, name: raw.userFullName || `${raw.userFirstName ?? ''} ${raw.userLastName ?? ''}`.trim() || `${first} ${last}`.trim(),
     preferred: `${first} ${last}`.trim(), code: raw.userDisplayCode || '', email: raw.userEmail || '',
-    formGroup: raw.userFormGroup || '', house: raw.userHouse || '', yearLevel: Number.isInteger(year) && year >= 0 && year <= 14 ? String(year) : '',
+    formGroup: raw.userFormGroup || '', house: raw.userHouse || '', houseColour: houseColourOf(raw),
+    yearLevel: Number.isInteger(year) && year >= 0 && year <= 14 ? String(year) : '',
     photo,
   };
   notePhoto(id, u.photo);                                      // the signed link also feeds every other avatar
   return u;
+}
+
+// The house colour, if Compass sends one with the details; otherwise a stable colour
+// derived from the house name, so the same house always gets the same colour.
+function houseColourOf(raw) {
+  for (const k of ['userHouseColour', 'userHouseColor', 'houseColour', 'houseColor', 'userHouseBackgroundColour', 'userHouseBackgroundColor'])
+    if (typeof raw?.[k] === 'string' && raw[k]) return raw[k];
+  return '';
+}
+function houseColourFor(name) {
+  if (!name) return 'var(--accent)';
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+  return `hsl(${h} 62% 46%)`;
 }
 
 // Lookups run three at a time. If Compass keeps refusing (it may not share other people's details with every account),

@@ -6,6 +6,26 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.43.0', groups: [
+    { h: 'Added', items: [
+      '**Demo mode** (Settings > Advanced): replace every Compass answer with placeholder data, so you can debug or take screenshots without real student data. Reload Compass after switching it.',
+      '**School documentation** page: the school\'s document tree on the left, a folder\'s files and previews on the right.',
+      '**Attendance > School approvals:** a table of the approvals your school has for you this year.',
+      '**Student count pill** on each event preview card (right of the consent chip).',
+      '**House colour and name** in the profile menu.',
+      '**Class resources use the uploader\'s name** (`createdByUsername`), not their user ID.',
+    ] },
+    { h: 'Changed', items: [
+      '**Calendar page:** the month grid fills the viewport, day names contrast against busy backgrounds, and term view lists each day\'s classes by name instead of colour pips alone.',
+      '**Chronicle panel** has its own glass surface, so it reads like the news feed beside it.',
+      '**Event month / year headers** sit on their own surface, like the news feed\'s date headings.',
+    ] },
+    { h: 'Fixed', items: [
+      '**Wide side margins** that stuck around after switching pages — a view\'s inline page width is cleared when you leave it.',
+      '**Learning task cards** show the custom subject colour on their left border, like timetable lessons.',
+      '**The term calendar** scrolls downward and names each class on its day.',
+    ] },
+  ] },
   { v: '0.42.0', groups: [
     { h: 'Added', items: [
       '**Class resources say who shared them.** Each file in a lesson\'s resource list now shows who uploaded it and when, on the same line as the file.',

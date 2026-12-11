@@ -190,12 +190,13 @@ function planMeta(L) {
   return name;
 }
 
-// Compass says who put a file there and when, but it has moved these fields about
+// Compass says who put a file there and when. The name comes in `createdByUsername`
+// (with `createdBy` holding only the user id), and the fields have moved about
 // between versions, so look in the places it has used before.
 function resourceUploader(node) {
   const c = node?.content ?? {};
-  const who = String(c.userNameCreated || c.createdUserName || c.userDisplayName || c.createdBy
-    || node?.userNameCreated || node?.createdUserName || node?.createdBy || node?.ownerName || '').trim();
+  const who = String(c.createdByUsername || c.userNameCreated || c.createdUserName || c.userDisplayName || c.createdByName
+    || node?.createdByUsername || node?.userNameCreated || node?.createdUserName || node?.userDisplayName || node?.createdByName || '').trim();
   const raw = c.createdTimestamp || c.createdDate || node?.createdTimestamp || node?.createdDate || '';
   return { who, when: formatWhen(raw) };
 }

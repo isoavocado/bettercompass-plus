@@ -401,6 +401,9 @@ function buildTaskGroup(name, g, forceOpen) {
 
   const body = el('div', 'tg-body');
   body.append(...rows.map(buildTaskCard));
+  // each task card carries the subject's accent on its own left edge, the same as a
+  // lesson card on the timetable does
+  for (const row of body.children) if (colour) row.style.setProperty('--spine', colour);
   body.hidden = !open;
   head.onclick = () => {
     const show = body.hidden;

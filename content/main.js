@@ -38,6 +38,7 @@
     { id: 'rooms',   icon: 'rooms',     label: 'Locations',      render: renderRooms },
     { id: 'classes', icon: 'classes',   label: 'Classes',        render: renderClasses },
     { id: 'attendance', icon: 'attendance', label: 'Attendance', render: renderAttendance },
+    { id: 'docs', icon: 'book', label: 'School docs', render: renderSchoolDocs },
     { id: 'changelog', icon: 'whatsnew', label: "What's new",    render: renderChangelog },
     { id: 'settings', icon: 'settings', label: 'Settings',       render: renderSettings },
   ];
@@ -90,6 +91,11 @@
     ui.pageHead.classList.remove('scrolled');
     ui.pageActions.replaceChildren();
     ui.pageBody.replaceChildren();
+    // the .page element is shared by every view, so a view that set an inline custom
+    // property on it (the feed widens --page-max) must not leave it behind: that is
+    // what made some pages keep wide side margins until another page reset them
+    ui.page.style.removeProperty('--page-max');
+    ui.pageBody.classList.remove('fill');
     try {
       dispose = view.render(ui.pageBody, { show, views: VIEWS, pageActions: ui.pageActions }) ?? null;
       fxEnter(ui.main);
@@ -241,6 +247,8 @@
       shellCleanup();
       shellCleanup = () => {};
       await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos()]);
+      // demo mode (Settings > Advanced): every Compass service answers with placeholders
+      if (settings.advanced?.demo) enableDemoMode();
 
       host = document.createElement('div');
       host.id = HOST_ID;
@@ -267,7 +275,7 @@
       // Home is a normal page here, but it can be hidden in Settings; the logo always leads to it.
       const groups = [
         ['Workspace', ['home', 'timetable', 'news', 'tasks', 'events']],
-        ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance']],
+        ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'docs', 'attendance']],
         ['BetterCompass', ['changelog', 'settings']],
       ];
       const navGroups = [];
@@ -557,6 +565,14 @@
             names.replaceChildren(
               el('strong', '', u.preferred || u.name || 'Your Compass'),
               el('span', '', bits.join(' · ') || location.hostname));
+            // the house, as its own pill with its colour, when Compass knows it
+            if (u.house) {
+              const pill = el('span', 'profile-house');
+              const dot = el('i', 'house-dot');
+              dot.style.background = u.houseColour || houseColourFor(u.house);
+              pill.append(dot, document.createTextNode(u.house));
+              names.append(pill);
+            }
             const url = photoFor(u.id) || u.photo;
             if (url) {
               const img = document.createElement('img');
@@ -668,7 +684,7 @@
       function onWindowResize() { if (ui?.moreMenu?.classList.contains('open')) moreMenuPlace(); }
       window.addEventListener('resize', onWindowResize);
       ui = {
-        shell: shellEl, bg: bgEl, appbar, nav, title, sub, main, pageHead, pageBody, pageActions,
+        shell: shellEl, bg: bgEl, appbar, nav, title, sub, main, page, pageHead, pageBody, pageActions,
         appToggle, search, navButtons, navToggle, navGroups, moreBtn, moreMenu, moreMenuIn, studioMenus,
         sessionSlot, appbarTitle, pageHeading,
       };

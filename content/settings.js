@@ -89,12 +89,15 @@ const SETTINGS_DEFAULT = {
     effects: { click: true, nav: true, window: true, toggle: true, expand: true, success: true, error: true, notify: true },
     custom: false,                                 // play the uploaded file instead of the synth for every effect
   },
+  advanced: {
+    demo: false,                                   // demo mode: every Compass service answers with placeholder data (see demo.js)
+  },
 };
 
 const clone = o => JSON.parse(JSON.stringify(o));
 const settings = clone(SETTINGS_DEFAULT);
 settings.onChange = null;      // set by main.js
-const NAV_VIEW_ORDER = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'changelog', 'settings'];
+const NAV_VIEW_ORDER = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'changelog', 'settings'];
 const NAV_VIEW_IDS = new Set(NAV_VIEW_ORDER);
 
 const SETTING_LIMITS = {
@@ -228,6 +231,7 @@ function sanitiseSettings(raw) {
   const savedOrder = Array.isArray(raw.nav?.order)
     ? raw.nav.order.filter(x => NAV_VIEW_IDS.has(x)) : [];
   out.nav.order = [...new Set([...savedOrder, ...NAV_VIEW_ORDER])];
+  out.advanced.demo = bool(raw.advanced?.demo, out.advanced.demo);
   return out;
 }
 
@@ -237,6 +241,7 @@ function replaceSettings(next) {
   settings.timetable = s.timetable;
   settings.nav = s.nav;
   settings.sound = s.sound;
+  settings.advanced = s.advanced;
 }
 
 // Migration flags share one storage object. Serialise read/merge/write cycles so independent

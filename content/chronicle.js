@@ -129,7 +129,7 @@ function renderChronicle(container) {
   let items = [], done = false, busy = false, gen = 0, lastDay = '';
   const open = new Set();
 
-  const pane = el('section', 'chronicle-pane');
+  const pane = el('section', 'chronicle-pane glass');   // glass, so the liquid-glass layer draws it like the feed's cards
   const head = el('header', 'chronicle-head');
   head.append(el('h2', 'chronicle-title', 'Chronicle'), el('span', 'muted', 'Entries about you'));
   const list = el('div', 'chronicle-list');

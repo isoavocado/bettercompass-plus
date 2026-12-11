@@ -185,6 +185,27 @@ merely in the wrong place:
    so the Chronicle is never far away.
 
 
+## Round six (the request list, sent 11 Dec 2026)
+
+| # | Area | Problem | Status |
+|---|------|---------|--------|
+| 1 | Chronicle | Card has no liquid glass blur. | Done |
+| 2 | Chronicle | Entries/dates need more separation, like the news feed. | Done |
+| 3 | App bar | Page title and date awkward on the top bar. | Done (v0.42.0) |
+| 4 | Tasks | Task cards don't show the custom accent colour on the left border. | Done |
+| 5 | Tasks | Average grade uses the subject card colour, not the accent colour. | Done |
+| 6 | Pages | Extra padding on top where the title used to be. | Done (v0.42.0) |
+| 7 | Calendar page | Hard to read against backgrounds; only uses the top half. Fill the viewport without scrolling. | Done |
+| 8 | Calendar / term | Term view shows colour pips only — show event/class names and let it scroll downward. | Done |
+| 9 | Events / reports | Date/year headers hard to read. | Done |
+| 10 | Events page | Preview cards don't show the number of students going. | Done |
+| 11 | Every page | Intermittent wide side margins that fix themselves after switching pages. | Done |
+| 12 | Settings | Demo mode option in advanced settings that replaces all data with placeholders. | Done |
+| 13 | Class resources | "Created by" shows the user ID, not the name (`createdByUsername`). | Done |
+| 14 | New page | "School Documentation": file tree left, preview right (POST `/Services/Wiki.svc/GetSchoolDocumentationNode`). | Done |
+| 15 | Attendance | "School approvals" section (POST `/Services/Attendance.svc/GetSchoolApprovals`). | Done |
+| 16 | Profile | Show the student's house colour/name. | Done |
+
 ## New Compass services captured (for reference)
 
 These were copied out of the browser's network log so they can be used later.

@@ -295,12 +295,16 @@ function subjectColourFor(name) {
 
 // The colours someone set for a subject by right-clicking a lesson on the timetable.
 // The key is the subject's name, but another page can spell that name a little
-// differently ("Mathematics" vs "Maths"), so the match ignores case and accents.
+// differently ("8A Mathematics" vs "Mathematics"), so the match is the same fuzzy
+// one subjectColourFor uses below, not just an exact one.
 function customSubjectColours(name) {
   const want = normKey(name);
   if (!want) return null;
-  for (const [k, v] of Object.entries(custom.subjects)) {
-    if (normKey(k) === want) return v;
+  const entries = Object.entries(custom.subjects);
+  for (const [k, v] of entries) if (normKey(k) === want) return v;
+  for (const [k, v] of entries) {
+    const n = normKey(k);
+    if (n && (n.includes(want) || want.includes(n))) return v;
   }
   return null;
 }

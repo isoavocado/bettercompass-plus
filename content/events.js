@@ -60,6 +60,8 @@ function evChips(e) {
   if (e.requiresPayment && e.cost > e.paid) add(`Payment due${e.payDue ? ` ${shortDate(e.payDue)}` : ''}`, '#d9a400');
   else if (e.cost > 0) add(evMoney(e.cost), '');
   if (e.optIn) add('Opt in');
+  // how many students are going, as its own pill on the right of the preview card
+  if (e.going != null) add(`${e.going} going`, 'var(--accent)');
   return row;
 }
 

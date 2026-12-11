@@ -125,9 +125,10 @@
 }
 /* the page title and date, when they live in the app bar (the classic layout) */
 .appbar-title { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
-.appbar-title .page-heading { min-width: 0; }
+/* the date sits on the same line as the title, to its right, not underneath it */
+.appbar-title .page-heading { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
 .appbar-title h1 { font-size: calc(17px * var(--fs, 14) / 14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.appbar-title .sub { font-size: calc(12px * var(--fs, 14) / 14); white-space: nowrap; }
+.appbar-title .sub { display: inline; margin-top: 0; font-size: calc(12px * var(--fs, 14) / 14); white-space: nowrap; color: var(--muted); }
 /* the other layouts keep the title in the page */
 :host([data-layout="studio"]) .appbar-title, :host([data-layout="dock"]) .appbar-title { display: none; }
 .brand { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 750; font-size: calc(15px * var(--fs, 14) / 14); }
@@ -149,7 +150,9 @@
 }
 .app-search {
   position: relative; display: flex; align-items: center; gap: 8px;
-  flex: 1 1 320px; max-width: 480px; min-width: 0; height: 36px; padding: 0 11px;
+  /* the search sits at the right of the bar, next to the actions, with the title
+     and date on the left */
+  flex: 0 1 380px; max-width: 380px; min-width: 180px; margin-left: auto; height: 36px; padding: 0 11px;
   border: 1px solid var(--line); border-radius: var(--control-radius);
   background: color-mix(in srgb, var(--card) 72%, transparent); color: var(--muted);
   transition: border-color .15s, box-shadow .15s;
@@ -175,7 +178,7 @@
 .search-result:hover, .search-result:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); outline: 0; }
 .search-result .ico { width: 1.4em; text-align: center; }
 .search-empty { padding: 14px 10px; color: var(--muted); font-size: 13px; }
-.app-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; margin-left: auto; }
+.app-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; }
 .app-actions .app-icon-btn, .bc-dialog .app-icon-btn {
   display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0;
   border: 1px solid transparent; border-radius: var(--control-radius);
@@ -217,10 +220,16 @@
   box-sizing: border-box; width: 100%; max-width: var(--page-max); min-height: 100%; margin: 0 auto;
   padding: var(--page-pad) var(--page-margin);
   container: main / inline-size;
+  display: flex; flex-direction: column;      /* so a page can fill the viewport exactly (the calendar does) */
   --gap: calc(clamp(10px, .7vw + 6px, 20px) * var(--pad));       /* one spacing rhythm */
   --col: clamp(16rem, 20vw, 26rem);                              /* one fluid column width */
 }
-.page-body { min-width: 0; }
+/* the classic layout has its title in the app bar, so the page does not need the
+   full gap at the top that used to sit above the old in-page title */
+:host([data-layout="classic"]) .page { padding-top: calc(var(--page-pad) * .45); }
+.page-body { flex: 1; min-width: 0; min-height: 0; }
+/* a page that fills the viewport (the timetable) opts in from its view */
+.page-body.fill { display: flex; flex-direction: column; }
 
 @media (max-width: 900px) {
   .shell {
@@ -923,7 +932,14 @@
 .news-switch { grid-column: 1 / -1; display: none; align-items: center; gap: 6px; margin-bottom: 2px; }
 .news-switch .btn { padding: 5px 12px; }
 .news-pane { min-width: 0; container: pane / inline-size; }
-.chronicle-pane { min-width: 0; container: pane / inline-size; }
+/* the Chronicle pane is a glass panel like the feed's cards, and its entries are
+   laid out the same way: a day heading, then the items with room between them */
+.chronicle-pane {
+  min-width: 0; container: pane / inline-size;
+  background: var(--surf); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line));
+  border-radius: var(--radius); padding: 12px 14px;
+}
+.chronicle-list { display: flex; flex-direction: column; gap: var(--gap); }
 /* a pane that is not wide enough for an index and a reader shows them one above the other */
 @container pane (max-width: 640px) {
   .news-pane .feed-split, .chronicle-pane .feed-split { grid-template-columns: minmax(0, 1fr); }
@@ -941,10 +957,7 @@
 .chronicle-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .chronicle-title { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); letter-spacing: .02em; }
 .chronicle-head .muted { font-size: calc(12px * var(--fs, 14) / 14); }
-.chronicle-list {
-  display: flex; flex-direction: column; gap: 2px;
-  background: var(--surf); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
-}
+.chronicle-list { display: flex; flex-direction: column; gap: var(--gap); }
 .chronicle-item-wrap { display: block; min-width: 0; }
 .chronicle-mini { display: flex; align-items: center; gap: 10px; width: 100%; border-left: 3px solid var(--tone, transparent); padding-left: 8px; }
 .chronicle-mini .feed-who { flex: 1; min-width: 0; }
@@ -1601,6 +1614,8 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .tg-head[aria-expanded="false"] .tg-chev { transform: rotate(-90deg); }
 .tg-head .chip { max-width: none; }
 .tg-body > .task, .task-group.flat > .task { border-top: 1px solid var(--line); background: transparent; border-radius: 0; }
+/* the subject's accent down the left edge of every task card, like the timetable cards */
+.tg-body > .task { border-left: 3px solid var(--spine, var(--line)); }
 .task-group.flat > .task:first-child { border-top: 0; }
 .task.task-row, .task { display: block; padding: 0; }
 .task:hover, .task:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: var(--line); }
@@ -1618,7 +1633,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 @container main (max-width: 700px) { .tw-win .win-body { grid-template-columns: minmax(0, 1fr); } }
 
 /* news: a heading per day */
-.feed > .day-head {
+.feed > .day-head, .chronicle-list > .day-head {
   align-self: flex-start; margin: 10px 0 -2px; padding: 3px 9px;
   font-size: calc(14px * var(--fs, 14) / 14); font-weight: 600; color: var(--bc-safe-text);
   /* the date can sit over a background image or a glass panel, so it gets its own
@@ -1630,21 +1645,31 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 
 /* ---------- timetable page ---------- */
 .tpg { display: flex; flex-direction: column; gap: 14px; }
+.tpg.fill { flex: 1; min-height: 0; }
 .tpg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 /* the mode's content (the week grid, the month grid or the term grid) */
 .tpg-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tpg-body.fill { flex: 1; min-height: 0; }
 .tpg-nav { display: flex; gap: 6px; }
 .tpg-label { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
 .tpg-label .wk { margin-right: 10px; font-size: calc(12px * var(--fs, 14) / 14); }
 .tpg-spacer { flex: 1; }
-.tpg-dow { padding: 6px 4px; text-align: center; font-size: calc(12px * var(--fs, 14) / 14); font-weight: 600; color: var(--muted); }
-.tpg-month { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 1px; overflow: hidden; background: var(--line);
+.tpg-dow { padding: 6px 4px; text-align: center; font-size: calc(12px * var(--fs, 14) / 14); font-weight: 700; color: color-mix(in srgb, var(--text) 78%, transparent); }
+/* the month: the grid lines are the gap showing the grid's own background, so they
+   need to read against both the cell surface and a busy page background */
+.tpg-month { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 1px; overflow: hidden;
+  background: color-mix(in srgb, var(--text) 15%, transparent);
   border-radius: var(--radius); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); }
-.tpg-month > .tpg-dow { background: var(--card); }
+/* when the page fills the viewport, the month grows to fill it: rows share the
+   height instead of the cells keeping a fixed minimum, so nothing needs scrolling */
+.tpg-month.fill { flex: 1; min-height: 0; grid-auto-rows: minmax(6.5rem, 1fr); }
+.tpg-month.fill .tpg-cell { min-height: 0; }
+.tpg-dowrow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 1px; background: inherit; }
+.tpg-month > .tpg-dowrow .tpg-dow { background: var(--card); }
 .tpg-cell { display: flex; flex-direction: column; gap: 3px; min-height: 7.5rem; padding: 6px 6px 8px; min-width: 0; background: var(--surf); }
 .tpg-cell.out { opacity: .5; }
 .tpg-cell.break { background: color-mix(in srgb, var(--text) 4%, var(--surf)); }
-.tpg-num { align-self: flex-start; min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font: inherit; font-size: calc(12px * var(--fs, 14) / 14); font-variant-numeric: tabular-nums; cursor: pointer; }
+.tpg-num { align-self: flex-start; min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 12px; background: transparent; color: color-mix(in srgb, var(--text) 72%, transparent); font: inherit; font-size: calc(12px * var(--fs, 14) / 14); font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
 .tpg-num:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 .tpg-cell.today .tpg-num { background: var(--accent); color: var(--on-accent, #fff); font-weight: 700; }
 .tpg-item { display: flex; align-items: baseline; gap: 6px; width: 100%; min-width: 0; padding: 2px 6px; border: 0; border-left: 3px solid var(--spine, var(--accent)); border-radius: 6px;
@@ -1654,18 +1679,22 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .tpg-t { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tpg-s { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tpg-more { align-self: flex-start; padding: 0 6px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: calc(12px * var(--fs, 14) / 14); cursor: pointer; }
-.tpg-term { display: grid; grid-template-columns: 6.5em repeat(5, minmax(0, 1fr)); gap: 6px 8px; }
+/* the term: one row per week, so it is always taller than the viewport and the
+   page scrolls; each day cell lists the classes on it, not just colour pips */
+.tpg-term { display: grid; grid-template-columns: 6.5em repeat(5, minmax(0, 1fr)); gap: 6px 8px; align-content: start; }
 .tpg-wk { display: flex; flex-direction: column; justify-content: center; font-size: calc(12px * var(--fs, 14) / 14); }
-.tpg-day { display: flex; flex-direction: column; gap: 5px; min-height: 3.6rem; padding: 6px 8px; border-radius: 8px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+.tpg-day { display: flex; flex-direction: column; gap: 4px; min-height: 3.6rem; padding: 6px 8px; border-radius: 8px; text-align: left; font: inherit; color: inherit; cursor: pointer;
   border: 1px solid var(--line); background: var(--surf); transition: border-color calc(.2s * var(--tk, 1)) var(--ease, ease); }
 .tpg-day:hover, .tpg-day:focus-visible { border-color: var(--accent); outline: none; }
 .tpg-day.empty { background: transparent; border-style: dashed; }
 .tpg-day.out { opacity: .35; }
 .tpg-day.today { box-shadow: 0 0 0 2px #e5484d; }
-.tpg-dn { font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tpg-dn { font-size: calc(11px * var(--fs, 14) / 14); font-weight: 600; color: color-mix(in srgb, var(--text) 72%, transparent); font-variant-numeric: tabular-nums; }
 .tpg-pips { display: flex; flex-direction: column; gap: 2px; }
 .tpg-pips i { height: 5px; border-radius: 3px; }
 .tpg-pips i.cancelled { opacity: .35; }
+.tpg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(11px * var(--fs, 14) / 14); color: var(--text); }
+.tpg-name.cancelled { opacity: .5; text-decoration: line-through; }
 .tpg-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .tpg-key { display: inline-flex; align-items: center; gap: 6px; font-size: calc(12px * var(--fs, 14) / 14); }
 .tpg-key i { width: 10px; height: 10px; border-radius: 3px; }
@@ -1673,9 +1702,16 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 
 /* ---------- events page ---------- */
 .ev-list { display: flex; flex-direction: column; gap: 8px; max-width: min(100%, 64rem); }
-.ev-month { margin: 14px 0 0; font-size: calc(15px * var(--fs, 14) / 14); font-weight: 600; }
+/* month / year headings on the events and reports pages: they can sit over a
+   background image or glass, so they get the same surface the news feed's
+   date headings have */
+.ev-month {
+  display: flow-root; align-self: flex-start; width: fit-content; margin: 14px 0 6px; padding: 3px 9px;
+  font-size: calc(15px * var(--fs, 14) / 14); font-weight: 600; color: var(--bc-safe-text);
+  background: var(--bc-safe-surface); border-radius: var(--bc-radius-sm); backdrop-filter: none;
+}
 .ev-month:first-child { margin-top: 0; }
-.ev-month .muted { font-weight: 400; font-size: calc(12px * var(--fs, 14) / 14); }
+.ev-month .muted { font-weight: 400; font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); }
 .ev-panel { overflow: hidden; border-radius: var(--radius); background: var(--surf); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); }
 .ev-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ev-row:first-child { border-top: 0; }
@@ -1693,8 +1729,8 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .ev-status { display: flex; flex-direction: column; gap: 4px; }
 
 /* task groups, event months, the month calendar and the settings rail are glass panels too (class "glass") */
-:host([data-liquid]) .tpg-month { background: transparent; }
-:host([data-liquid]) :is(.tpg-cell, .tpg-month > .tpg-dow) { background: transparent; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent); }
+:host([data-liquid]) .tpg-month { background: color-mix(in srgb, var(--text) 15%, transparent); }   /* keep the grid lines */
+:host([data-liquid]) :is(.tpg-cell, .tpg-dowrow .tpg-dow) { background: transparent; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent); }
 :host([data-liquid]) .task-group { border-left-color: var(--spine, var(--bc-glass, var(--lg-border))); }
 :host([data-liquid]) :is(.tg-body > .task, .ev-row) { border-top-color: color-mix(in srgb, var(--text) 12%, transparent); }
 
@@ -1863,6 +1899,10 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .profile-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .profile-names { min-width: 0; }
 .profile-names strong, .profile-names span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the student's house in the profile menu: a small pill with the house's colour dot */
+.profile-house { display: inline-flex !important; align-items: center; gap: 6px; width: fit-content; margin-top: 3px; padding: 1px 8px 1px 4px;
+  border-radius: 999px; background: color-mix(in srgb, var(--text) 7%, transparent); font-size: calc(11px * var(--fs, 14) / 14); }
+.profile-house .house-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .profile-names span { color: var(--muted); font-size: .85em; }
 .profile-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: var(--bc-radius-sm); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .profile-menu-item:hover, .profile-menu-item:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -1938,3 +1978,29 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 :host(:not([data-liquid])) :is(.bc-palette, .profile-popover, .bc-customise) {
   background: var(--bc-surface-solid); backdrop-filter: none;
 }
+
+/* ---------- School documentation page (item 14) ---------- */
+.doc-page { display: flex; flex-direction: column; gap: 10px; }
+.doc-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0 2px; }
+.doc-title { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
+.doc-search { flex: none; width: 260px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surf); color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); }
+.doc-body { display: flex; flex: 1; min-height: 0; gap: 8px; }
+.doc-tree-wrap { flex: none; width: min(26rem, 45%); display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
+.doc-tree { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
+.doc-node { margin-bottom: 4px; }
+.doc-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); text-align: left; cursor: pointer; }
+.doc-head:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.doc-head .doc-chev { flex: none; }
+.doc-preview-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
+.doc-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: 10px 12px; gap: 8px; }
+.doc-breadcrumb { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.doc-crumb { font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); }
+.doc-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.doc-preview-head h3 { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); font-weight: 600; }
+.doc-list { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.doc-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; text-decoration: none; color: inherit; font-size: calc(13px * var(--fs, 14) / 14); cursor: pointer; }
+.doc-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.doc-row.doc-file { cursor: pointer; }
+.doc-row.doc-file:hover { color: var(--accent); }
+.doc-row .doc-count, .doc-row .doc-meta { margin-left: auto; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); }
+.doc-group { margin: 8px 4px 2px; font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .04em; color: var(--muted); text-transform: uppercase; }

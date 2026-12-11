@@ -274,6 +274,46 @@ function renderAttendance(container) {
   const cal = card('Year calendar', 'calendar', true);
   // ---- activities ----
   const act = card('By class / activity', 'activities', true);
+
+  // ---- school approvals (item 15) ----
+  const ap = card('School approvals', 'approvals', true);
+  ap.body.append(el('p', 'status', 'Loading…'));
+
+  const parseWcf = v => { if (v == null) return null; const s = String(v); const a = s.indexOf('Date('); return a < 0 ? new Date(s) : new Date(s.slice(a + 5, s.indexOf(')', a))); };
+  const fmt = d => d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—';
+
+  const drawApprovals = async () => {
+    const userId = await resolveUserId();
+    if (!userId) { ap.body.replaceChildren(el('p', 'status', 'Could not determine your Compass user ID.')); return; }
+    const y = new Date().getFullYear();
+    const body = {
+      userId, activityNameFilter: null, extStatusIds: [], page: 1, start: 0, limit: 50,
+      filter: JSON.stringify([{ property: 'start', value: `${y}-01-01T00:00:00`, type: '>=' }, { property: 'finish', value: `${y}-12-31T00:00:00`, type: '<=' }]),
+    };
+    try {
+      const d = await postService('/Services/Attendance.svc/GetSchoolApprovals?sessionstate=readonly', body);
+      const list = (d && d.data) || [];
+      if (!list.length) { ap.body.replaceChildren(el('p', 'status', 'No school approvals this year.')); return; }
+      const t = el('table', 'diag att-table');
+      const hr = document.createElement('tr');
+      for (const h of ['Activity', 'Location', 'Start', 'Finish', 'Comment']) hr.append(Object.assign(document.createElement('th'), { textContent: h }));
+      t.append(hr);
+      for (const a of list) {
+        const tr = document.createElement('tr');
+        tr.append(
+          Object.assign(document.createElement('td'), { textContent: a.n || '—' }),
+          Object.assign(document.createElement('td'), { textContent: a.l || '—' }),
+          Object.assign(document.createElement('td'), { textContent: fmt(parseWcf(a.start)) }),
+          Object.assign(document.createElement('td'), { textContent: fmt(parseWcf(a.finish)) }),
+          Object.assign(document.createElement('td'), { textContent: a.comment || '—' }));
+        t.append(tr);
+      }
+      ap.body.replaceChildren(t, el('p', 'set-desc', `Showing ${list.length} approval${list.length === 1 ? '' : 's'} for ${y}.`));
+    } catch (err) { ap.body.replaceChildren(el('p', 'status error', `Could not load school approvals (${err.message}).`)); }
+  };
+
+  drawApprovals();
+
   makeArrangeable(page, { page: 'attendance' });
 
   const table = (head, rows, strongLast = false) => {
