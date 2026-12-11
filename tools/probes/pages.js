@@ -9,7 +9,14 @@
 const done = arguments[arguments.length - 1];
 
 const root = () => document.getElementById('cct-tt-host')?.shadowRoot || null;
+const host = () => document.getElementById('cct-tt-host');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// the alpha of a computed colour, in any of the shapes Firefox returns it in
+const alphaOf = c => {
+  if (!c) return 0;
+  const m = c.match(/\/\s*([\d.]+)%?\s*\)?\s*$/) || c.match(/,\s*([\d.]+)\s*\)\s*$/);
+  return m ? Math.min(1, parseFloat(m[1]) / (m[1].includes('%') ? 100 : 1)) : 1;
+};
 
 (async () => {
   const report = { ok: false, checks: [] };
@@ -62,6 +69,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       await sleep(600);
       // let the page entrance finish, so the card is not still moving
       await sleep(1200);
+      // where the card was when it was clicked is where the window has to grow from;
+      // the page can settle further afterwards (the timetable scrolls to "now")
+      const before = lesson2.getBoundingClientRect();
+      const main0 = root()?.querySelector('.main')?.scrollTop;
       lesson2.click();
       await sleep(300);
       const wins = [...(root()?.querySelectorAll('.win') || [])];
@@ -75,15 +86,14 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
                       w: parseFloat(win.style.width), h: parseFloat(win.style.height) };
         const cx = geo.x + parseFloat(grow) + geo.w * scale / 2;
         const cy = geo.y + parseFloat(wy) + geo.h * scale / 2;
-        const after = lesson2.getBoundingClientRect();
-        const wantX = after.left + after.width / 2;
-        const wantY = after.top + after.height / 2;
+        const wantX = before.left + before.width / 2;
+        const wantY = before.top + before.height / 2;
         const main = root()?.querySelector('.main');
         check('window grows out of the card', Math.abs(cx - wantX) < 14 && Math.abs(cy - wantY) < 14,
           { from: [Math.round(cx), Math.round(cy)], want: [Math.round(wantX), Math.round(wantY)],
-            grow, wy, scale,
-            scrollTop: main?.scrollTop, cardConnected: lesson2.isConnected,
-            cardLeft: Math.round(after.left), cardTop: Math.round(after.top) });
+            grow, wy, scale, scrollBefore: main0, scrollTop: main?.scrollTop,
+            cardConnected: lesson2.isConnected,
+            cardLeft: Math.round(before.left), cardTop: Math.round(before.top) });
         root()?.querySelector('.win-bar > button:last-child')?.click();
         await sleep(300);
       } else {
@@ -184,6 +194,95 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         { groups: studioBtn.length, active: active.length });
     } else {
       check('the studio bar highlights the current group', false, 'no studio groups (not in studio layout)');
+    }
+
+    /* 8. the classic layout puts the page title and the date in the app bar */
+    const hostEl = document.getElementById('cct-tt-host');
+    const layout = hostEl?.dataset.layout || '';
+    const barHeading = root()?.querySelector('.appbar-title .page-heading');
+    const headHeading = root()?.querySelector('.page-head .page-heading');
+    const barTitleEl = root()?.querySelector('.appbar-title');
+    const barShown = !!barHeading && !!barTitleEl && getComputedStyle(barTitleEl).display !== 'none';
+    check('the classic layout moves the title and date into the app bar',
+      layout !== 'studio' && layout !== 'dock' ? !!barShown && !headHeading : !barShown,
+      { layout, inBar: !!barShown, inPageHead: !!headHeading,
+        title: barHeading?.querySelector('h1')?.textContent || headHeading?.querySelector('h1')?.textContent || null,
+        date: barHeading?.querySelector('.sub')?.textContent || headHeading?.querySelector('.sub')?.textContent || null });
+
+    /* 9. there is no fade at the top of the page: the app bar covers that edge */
+    const main = root()?.querySelector('.main');
+    const topFade = main ? (getComputedStyle(main).webkitMaskImage || getComputedStyle(main).maskImage) : '';
+    check('the top of the page has no fade under the app bar',
+      !!main && !main.classList.contains('fade-top') && !/transparent 0(px)?[,)]/.test(topFade),
+      { fadeTopClass: main?.classList.contains('fade-top'), mask: topFade.slice(0, 90) });
+
+    /* 10. the Chronicle has a surface of its own */
+    await navTo('news');
+    await sleep(900);
+    const chronList = root()?.querySelector('.chronicle-list');
+    const chronBg = chronList ? getComputedStyle(chronList).backgroundColor : '';
+    check('the chronicle list has its own background', !!chronList && alphaOf(chronBg) > 0.5, { background: chronBg });
+
+    /* 11. the feed's date headers sit on a surface, so they stay readable */
+    const dayHeads = [...(root()?.querySelectorAll('.day-head') || [])];
+    const readable = dayHeads.length > 0 && dayHeads.every(h => {
+      if (alphaOf(getComputedStyle(h).backgroundColor) > 0.5) return true;
+      // in the split layout the dates live in the index panel, which has its own surface
+      const panel = h.closest('.feed-index, .card, .news-pane, .chronicle-list');
+      return !!panel && alphaOf(getComputedStyle(panel).backgroundColor) > 0.5;
+    });
+    check('the feed date headers have a background', readable,
+      { count: dayHeads.length,
+        heads: dayHeads.slice(0, 3).map(h => ({ text: h.textContent, bg: getComputedStyle(h).backgroundColor })) });
+
+    /* 12. the learning task cards and the grade bars use each subject's own colour */
+    await navTo('tasks');
+    await sleep(1400);
+    const accentVal = (host() ? getComputedStyle(host()).getPropertyValue('--accent') : '').trim();
+    const spines = [...(root()?.querySelectorAll('.tasks-list > .task-group') || [])]
+      .map(g => getComputedStyle(g).getPropertyValue('--spine').trim()).filter(Boolean);
+    const fills = [...(root()?.querySelectorAll('.grade-bar i') || [])]
+      .map(f => f.style.background || getComputedStyle(f).backgroundColor);
+    check('the task cards are striped in their subject colour, not the page accent',
+      spines.length > 0 && spines.some(s => s && s !== accentVal),
+      { accent: accentVal, spines: [...new Set(spines)].slice(0, 5) });
+    check('the grade bars are filled in their subject colour',
+      fills.length > 0 && fills.some(f => f && !/^rgba\(0, 0, 0, 0\)/.test(f)),
+      { accent: accentVal, fills: fills.slice(0, 5) });
+
+    /* 13. the lesson window: the plan's date is on the heading line, and the
+            class resources say who shared them and when */
+    await navTo('timetable');
+    await sleep(1500);
+    for (const w of [...(root()?.querySelectorAll('.win') || [])]) w.querySelector('.win-bar > .btn')?.click();
+    await sleep(500);
+    root()?.querySelector('.tt-card')?.click();
+    await sleep(2600);
+    const win = [...(root()?.querySelectorAll('.win') || [])].pop();
+    if (win) {
+      const bar = win.querySelector('.win-bar');
+      const barBg = bar ? getComputedStyle(bar).backgroundColor : '';
+      check('the window title bar has an opaque background', alphaOf(barBg) > 0.9, { background: barBg });
+
+      const planMeta = win.querySelector('.lw-plan .lw-card-h .lw-card-meta');
+      const planMetaText = planMeta?.textContent?.trim() || '';
+      check('the lesson plan heading carries its date on the same line',
+        !!planMeta && planMetaText.length > 0 && !/LP:/.test(planMetaText),
+        { meta: planMetaText, heading: win.querySelector('.lw-plan .lw-card-h h4')?.textContent || null });
+      const planLabels = [...(win.querySelectorAll('.plan-box > div') || [])]
+        .map(d => d.textContent.trim()).filter(t => t.startsWith('📄'));
+      check('the plan no longer repeats its label on a line of its own', planLabels.length === 0,
+        { labels: planLabels });
+
+      await sleep(1200);
+      const resMeta = [...(win.querySelectorAll('.res-file .res-meta') || [])].map(m => m.textContent.trim());
+      check('the class resources say who shared them and when',
+        resMeta.length > 0 && resMeta.some(t => /Shared by .+ · .+/.test(t)),
+        { meta: resMeta.slice(0, 4), files: win.querySelectorAll('.res-file').length });
+    } else {
+      check('the window title bar has an opaque background', false, 'the lesson window did not open');
+      check('the lesson plan heading carries its date on the same line', false, 'the lesson window did not open');
+      check('the class resources say who shared them and when', false, 'the lesson window did not open');
     }
 
     report.ok = report.checks.every(c => c.pass);

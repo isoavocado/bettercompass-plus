@@ -7,13 +7,14 @@ const noTilt = el => el.closest('.editing, .reordering, .arranging') || el.class
 const fx = () => settings.appearance.fx;
 const FX_STAGGER = '.widgets, .settings-page, .att-page, .feed, .tasks-list, .staff-list, .classes-grid';
 
-// Content fades out where it scrolls under the header (top) or off the bottom, instead of being cut by a hard line.
+// Content fades out where it scrolls off the bottom, instead of being cut by a hard line.
 // Only at the ends that actually have more content: at rest nothing is faded.
+// There is no fade at the top: the app bar sits over that edge, and a fade there
+// only made the first cards look half-transparent under it.
 const EDGE_FADE = 26;
 function updateEdgeFade(scroller) {
   if (!scroller) return;
   const on = settings.appearance.softEdges;
-  scroller.classList.toggle('fade-top', !!on && scroller.scrollTop > 2);
   scroller.classList.toggle('fade-bottom', !!on && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2);
 }
 

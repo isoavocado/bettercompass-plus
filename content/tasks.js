@@ -380,7 +380,9 @@ function buildTaskGroup(name, g, forceOpen) {
   sec.dataset.id = name || 'all';
   const rows = g.tasks;
   if (!name) { sec.classList.add('flat'); sec.append(...rows.map(buildTaskCard)); return sec; }
-  const colour = tasksUi.groupBy === 'due' ? (name === 'Overdue' ? '#d64545' : null) : subjectColourFor(g.subject || name);
+  // The accent a person set for the subject by right-clicking a lesson on the
+  // timetable follows the subject onto these cards, so the two pages match.
+  const colour = tasksUi.groupBy === 'due' ? (name === 'Overdue' ? '#d64545' : null) : subjectAccentFor(g.subject || name);
   if (colour) sec.style.setProperty('--spine', colour);
   const open = forceOpen || !tasksUi.closed.has(name);
 
@@ -501,6 +503,9 @@ function renderTasks(container) {
       const bar = el('span', 'grade-bar');
       const fill = el('i');
       if (g.avg != null) fill.style.width = `${Math.min(100, Math.max(0, g.avg))}%`;
+      // each bar is in the subject's own accent, the colour set on the timetable
+      const gc = subjectAccentFor(g.subject);
+      if (gc) fill.style.background = gc;
       bar.append(fill);
       r.append(el('span', 'grade-name', g.subject), bar,
         el('strong', 'grade-avg', g.avg != null ? `${g.avg.toFixed(1)}%` : '—'),

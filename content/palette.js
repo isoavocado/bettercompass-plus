@@ -289,6 +289,27 @@ function subjectColourFor(name) {
   let found = null;
   for (const [k, v] of subjectsSeen) { const n = normKey(k); if (want && (n === want || n.includes(want) || want.includes(n))) { found = [k, v]; break; } }
   const [k, v] = found ?? [key, { bg: palHex({ L: 0.62, C: 0.12, h: palHash(key) % 360 }) }];
-  const mine = custom.subjects[k] ?? {};
+  const mine = customSubjectColours(key) ?? custom.subjects[k] ?? {};
   return subjectColours(k, mine, v.bg, v.fg).bg ?? v.bg;
+}
+
+// The colours someone set for a subject by right-clicking a lesson on the timetable.
+// The key is the subject's name, but another page can spell that name a little
+// differently ("Mathematics" vs "Maths"), so the match ignores case and accents.
+function customSubjectColours(name) {
+  const want = normKey(name);
+  if (!want) return null;
+  for (const [k, v] of Object.entries(custom.subjects)) {
+    if (normKey(k) === want) return v;
+  }
+  return null;
+}
+
+// The accent for a subject: the "Accent colour" the person picked for it on the
+// timetable, falling back to its card colour. The learning tasks use this, so a
+// colour set on the timetable follows the subject onto them.
+function subjectAccentFor(name) {
+  const mine = customSubjectColours(name);
+  if (mine?.fg) return safeColour(mine.fg) ?? subjectColourFor(name);
+  return subjectColourFor(name);
 }

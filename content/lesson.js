@@ -71,16 +71,14 @@ function photoAvatar(name, path) {
 
 // The lesson plan is shown straight away (no click needed). Cached, so stepping back and forth is instant.
 function buildPlanBox(L) {
-  if (!L.plan) return el('div', 'status', 'No lesson plan for this lesson.');
-  const planLabel = L.plan.name && L.plan.name !== L.title ? L.plan.name : 'Lesson plan attached';
+  if (!L.plan) return el('div');                          // the heading already says there is no plan
   const box = el('div', 'plan-box');
-  const label = el('div', '', `📄 ${planLabel}`);
   if (!L.plan.fileAssetId) {
-    box.append(label, el('div', 'feed-meta', 'No readable file is attached to this plan.'));
+    box.append(el('div', 'feed-meta', 'No readable file is attached to this plan.'));
     return box;
   }
   const content = el('div', 'plan-slot');
-  box.append(label, content);
+  box.append(content);
   const load = async () => {
     content.replaceChildren(el('p', 'status', 'Loading lesson plan…'));
     try {
@@ -108,6 +106,13 @@ function lwCard(icon, title, ...nodes) {
   const head = el('header', 'lw-card-h');
   head.append(el('span', 'lw-ic', icon), el('h4', '', title));
   card.append(head, ...nodes);
+  return card;
+}
+
+// The same block, with a short note on the heading's own line ("Lesson plan — 10/12/2026").
+function lwCardMeta(icon, title, meta, ...nodes) {
+  const card = lwCard(icon, title, ...nodes);
+  card.querySelector('.lw-card-h').append(el('span', 'lw-card-meta', meta));
   return card;
 }
 
@@ -167,11 +172,44 @@ function buildLessonBody(L) {
   }
   if (cards.childNodes.length) body.append(cards);
 
-  const plan = lwCard('📄', 'Lesson plan', buildPlanBox(L));
+  // Compass names the plan after the lesson it belongs to ("LP: 10/12/2026 - 9:00 am").
+  // That belongs beside the heading, on the same line, rather than on a line of its own.
+  const plan = lwCardMeta('📄', 'Lesson plan', planMeta(L), buildPlanBox(L));
   plan.classList.add('lw-plan');
   body.append(plan);
   body.append(buildResourcesCard(L));
   return body;
+}
+
+// What to say beside the "Lesson plan" heading: the date Compass put on the plan,
+// or a note that there is not one.
+function planMeta(L) {
+  if (!L.plan) return 'No lesson plan attached';
+  const name = String(L.plan.name || '').replace(/^LP:\s*/i, '').trim();
+  if (!name || name === L.title) return 'Lesson plan attached';
+  return name;
+}
+
+// Compass says who put a file there and when, but it has moved these fields about
+// between versions, so look in the places it has used before.
+function resourceUploader(node) {
+  const c = node?.content ?? {};
+  const who = String(c.userNameCreated || c.createdUserName || c.userDisplayName || c.createdBy
+    || node?.userNameCreated || node?.createdUserName || node?.createdBy || node?.ownerName || '').trim();
+  const raw = c.createdTimestamp || c.createdDate || node?.createdTimestamp || node?.createdDate || '';
+  return { who, when: formatWhen(raw) };
+}
+
+// A date from the API, in the way the rest of the app writes dates.
+function formatWhen(raw) {
+  if (raw == null || raw === '') return '';
+  let d;
+  if (raw instanceof Date) d = raw;
+  else if (typeof raw === 'number') d = new Date(raw < 1e12 ? raw * 1000 : raw);
+  else if (/^\d+$/.test(String(raw).trim())) { const n = Number(raw); d = new Date(n < 1e12 ? n * 1000 : n); }
+  else d = new Date(raw);
+  if (isNaN(d)) return '';
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + hm(d);
 }
 
 // the folders and files the teacher has shared with the class
@@ -188,6 +226,10 @@ function buildResourceNode(node, depth) {
     row.append(iconNode(link ? 'link' : 'reports'), el('span', 'res-name', node.name || content.filename || 'File'));
     const ext = (content.filename || '').split('.').pop();
     if (!link && ext && ext.length <= 5) row.append(el('span', 'chip', ext.toUpperCase()));
+    // who shared it, and when, on the same line as the file
+    const up = resourceUploader(node);
+    const who = up.who ? `Shared by ${up.who}` : '';
+    if (who || up.when) row.append(el('span', 'res-meta', [who, up.when].filter(Boolean).join(' · ')));
     return row;
   }
   if (!kids.length) return null;                             // empty folders are noise

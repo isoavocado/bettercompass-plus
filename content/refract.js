@@ -86,14 +86,13 @@ function initRefraction(root, scroller) {
     const tx = Math.min(sl, Math.max(0, canvas.width / p.dpr - innerWidth));
     const ty = Math.min(st, Math.max(0, canvas.height / p.dpr - innerHeight));
     const soft = host.hasAttribute('data-softedges');
-    const ft = soft && scroller.classList.contains('fade-top') ? EDGE_FADE * p.z : 0;
-    const fb = soft && scroller.classList.contains('fade-bottom') ? EDGE_FADE * p.z : 0;
-    const key = `${Math.round(tx)}|${Math.round(ty)}|${Math.round(c.top)}|${Math.round(c.left)}|${Math.round(c.right)}|${Math.round(c.bottom)}|${ft}|${fb}`;
+    const fb = soft && scroller.classList.contains('fade-bottom') ? EDGE_FADE * p.z : 0;   // no top fade: the app bar covers that edge
+    const key = `${Math.round(tx)}|${Math.round(ty)}|${Math.round(c.top)}|${Math.round(c.left)}|${Math.round(c.right)}|${Math.round(c.bottom)}|${fb}`;
     if (key === lastChrome) return;
     lastChrome = key;
     canvas.style.transform = `translate3d(${-Math.round(tx)}px, ${-Math.round(ty)}px, 0)`;
     wrap.style.clipPath = `inset(${Math.round(c.top)}px ${Math.round(innerWidth - c.right)}px ${Math.round(innerHeight - c.bottom)}px ${Math.round(c.left)}px)`;
-    const mask = (ft || fb) ? `linear-gradient(to bottom, transparent 0, #000 ${ft}px, #000 calc(100% - ${fb}px), transparent 100%)` : 'none';
+    const mask = fb ? `linear-gradient(to bottom, transparent 0, #000 0px, #000 calc(100% - ${fb}px), transparent 100%)` : 'none';
     wrap.style.webkitMaskImage = mask;
     wrap.style.maskImage = mask;
   }

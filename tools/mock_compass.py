@@ -95,6 +95,10 @@ def calendar_events(days=14):
                 "textColor": fg,
                 "locations": [{"locationId": 40 + period, "locationName": rooms[period % len(rooms)]}],
                 "managers": [{"managerImportIdentifier": "SMI001", "managerUserId": 900 + period}],
+                # a lesson plan attached to most lessons, named the way Compass names them
+                "lp": ({"name": f"LP: {day.strftime('%d/%m/%Y')} - {start_hour}:00 am",
+                        "wnid": 4242, "fileAssetId": "asset-plan"}
+                       if period <= 3 else None),
             })
         events.append({
             "instanceId": f"mock-note-{day.isoformat()}",
@@ -173,6 +177,70 @@ def learning_tasks():
                           graded=(40 + (n * 7) % 60) if n % 3 else None,
                           submitted=bool(n % 4)))
     return tasks
+
+
+def class_resources():
+    """The wiki tree of files a class has been given, with who shared each one.
+
+    Compass has moved these fields around between versions, so the mock puts them
+    where the newest one does: on the node itself.
+    """
+    stamp = (dt.datetime.now() - dt.timedelta(days=2, hours=3)).isoformat()
+    stamp2 = (dt.datetime.now() - dt.timedelta(days=9)).isoformat()
+    return {
+        "id": 1, "name": "Class resources", "type": 0,
+        "children": [
+            {
+                "id": 11, "name": "Term 4", "type": 0, "children": [
+                    {"id": 111, "name": "Worksheet 7.pdf", "type": 4,
+                     "content": {"fileAssetId": "asset-111", "filename": "Worksheet 7.pdf"},
+                     "userNameCreated": "Mrs Patel", "createdTimestamp": stamp},
+                ],
+            },
+            {"id": 12, "name": "Reading list.docx", "type": 4,
+             "content": {"fileAssetId": "asset-12", "filename": "Reading list.docx"},
+             "userNameCreated": "Mr Nguyen", "createdTimestamp": stamp2},
+            {"id": 13, "name": "Excursion consent", "type": 5,
+             "content": {"url": "https://example.com/consent"},
+             "userNameCreated": "Mrs Patel", "createdTimestamp": stamp},
+        ],
+    }
+
+
+def lesson_plan_html():
+    return ("<div><h2>Lesson plan</h2><p>Today: fractions, then the worksheet on page 41.</p>"
+            "<ul><li>Warm-up: 5 questions</li><li>Work through the sheet</li></ul></div>").encode("utf-8")
+
+
+def lesson(instance_id, period=1):
+    """One lesson, in the shape Activity.svc/GetLessonsByInstanceIdQuick answers."""
+    today = dt.date.today()
+    day = today + dt.timedelta(days=(period - 1) % 5)
+    subject = ["Mathematics", "English", "Science", "History", "Physical Education"][period % 5]
+    start_hour = 8 + period
+    return {
+        "id": instance_id,
+        "ActivityImportIdentifier": f"{subject[:3].upper()}8A",
+        "ActivityDisplayName": f"8A {subject}",
+        "ActivitySingular": "Class",
+        "SubjectName": subject,
+        "name": f"{subject} lesson",
+        "st": _iso(day, start_hour),
+        "fn": _iso(day, start_hour + 1),
+        "RunningStatus": True,
+        "CurrentInstance": period == 1,
+        "AttendeeCount": 24,
+        "managers": [{"ManagerImportIdentifier": "SMI001", "ManagerUserId": 901,
+                      "ManagerTextReadable": "Mrs Patel", "ManagerPhotoPath": "/download/secure/cdn/photo-901?verify=abc"}],
+        "LocationDetails": {"longName": "Room 12", "building": "Main", "seatNumber": 30, "computerNumber": 0},
+        "lp": {"name": f"LP: {day.strftime('%d/%m/%Y')} - {start_hour}:00 am",
+               "wnid": 4242, "fileAssetId": "asset-plan"},
+    }
+
+
+def class_lessons(instance_id):
+    """The class's lessons, in the shape GetLessonsByInstanceId answers."""
+    return [lesson(f"mock-{i}", i) for i in range(1, 6)]
 
 
 def chronicle():
@@ -324,6 +392,15 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        # a lesson plan file (Services/FileAssets.svc/DownloadFile): a small HTML document
+        if path.startswith("/Services/FileAssets.svc/DownloadFile"):
+            body = lesson_plan_html()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         self._send({"d": []})
 
     def do_POST(self):
@@ -359,6 +436,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.endswith("GetUserChronicleFeedThin"):
             self._send({"d": chronicle()})
+            return
+        if path.endswith("GetActivityAndSubjectResourcesNode"):
+            self._send({"d": class_resources()})
+            return
+        if path.endswith("GetLessonsByInstanceIdQuick"):
+            self._send({"d": lesson(str(request.get("instanceId") or "mock-1"))})
+            return
+        if path.endswith("GetLessonsByInstanceId"):
+            self._send({"d": class_lessons(str(request.get("instanceId") or "mock-1"))})
             return
         if path.startswith("/Services/ActionCentre.svc/"):
             self._send({"d": action_centre()})
