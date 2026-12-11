@@ -85,6 +85,7 @@
     ui.title.append(iconNode(view.icon), document.createTextNode(' ' + view.label));
     ui.sub.textContent = new Date().toLocaleDateString(undefined,
       { weekday: 'long', day: 'numeric', month: 'long' });
+    placePageHeading();
     ui.main.scrollTop = 0;
     ui.pageHead.classList.remove('scrolled');
     ui.pageActions.replaceChildren();
@@ -92,6 +93,10 @@
     try {
       dispose = view.render(ui.pageBody, { show, views: VIEWS, pageActions: ui.pageActions }) ?? null;
       fxEnter(ui.main);
+      // the view may have added buttons to the page head, which decides whether the
+      // head is worth showing at all when the heading lives in the app bar
+      const headingInBar = settings.appearance.layout === 'classic';
+      ui.pageHead.classList.toggle('head-empty', headingInBar && !ui.pageActions.childElementCount);
       placeNavPill(ui.nav);
       refractCtl?.reset();      // the glass canvas still shows the old page: clear it
     } catch (err) {
@@ -154,12 +159,26 @@
     panel.style.overflowY = 'auto';
   }
 
+  // The classic layout shows the page title and the date in the app bar; the other
+  // layouts keep them at the top of the page. It is the same heading element either
+  // way, so there is only ever one title.
+  function placePageHeading() {
+    if (!ui?.pageHeading || !ui?.pageHead || !ui?.appbarTitle) return;
+    const inBar = settings.appearance.layout === 'classic';
+    if (inBar) ui.appbarTitle.append(ui.pageHeading);
+    else ui.pageHead.prepend(ui.pageHeading);
+    // with the heading in the bar, the page head only exists for the page's own
+    // buttons, and an empty one is just a blank strip above the content
+    ui.pageHead.classList.toggle('heading-in-bar', inBar);
+  }
+
   // ---- settings -> theme variables, background layer, sidebar ----
   function applyAll() {
     if (!host || !ui) return;
     applySettingsToHost(host);
     applyBackground(host.shadowRoot);
     updateEdgeFade(ui.main);
+    placePageHeading();
     const hiddenIds = settings.nav.hidden;
     const rank = id => { const i = settings.nav.order.indexOf(id); return i < 0 ? VIEWS.length : i; };
     for (const { ids, group } of ui.navGroups ?? []) group.append(...[...ids].sort((a, b) => rank(a) - rank(b)).map(id => ui.navButtons.find(b => b.dataset.id === id)));
@@ -327,6 +346,9 @@
       nav.append(navToggle);
 
       const appbar = el('header', 'appbar glass');
+      // In the classic layout the page title and the date live in the app bar, so the
+      // page itself starts with its content. The other layouts keep them in the page.
+      const appbarTitle = el('div', 'appbar-title');
       // The logo is the way home: it is the landing page, so it is not a separate navigation item.
       const brand = el('button', 'brand appbar-brand');
       brand.type = 'button';
@@ -586,7 +608,7 @@
         window.removeEventListener('resize', onWindowResize);
       };
 
-      appbar.append(brand, studioGroups, searchWrap, appActions);
+      appbar.append(brand, studioGroups, appbarTitle, searchWrap, appActions);
 
       const title = el('h1');
       const sub = el('span', 'sub');
@@ -648,7 +670,7 @@
       ui = {
         shell: shellEl, bg: bgEl, appbar, nav, title, sub, main, pageHead, pageBody, pageActions,
         appToggle, search, navButtons, navToggle, navGroups, moreBtn, moreMenu, moreMenuIn, studioMenus,
-        sessionSlot,
+        sessionSlot, appbarTitle, pageHeading,
       };
       root.append(style, bgEl, shellEl, fab, moreMenu);   // the dropdown lives outside the scaled .shell, so nothing clips it
       document.documentElement.append(host);   // outside <body>, so body can be made inert

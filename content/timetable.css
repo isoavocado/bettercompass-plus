@@ -119,11 +119,17 @@
 
 .appbar {
   position: relative; z-index: 30; grid-area: appbar; min-width: 0;
-  display: grid; grid-template-columns: minmax(190px, 1fr) minmax(220px, 480px) minmax(190px, 1fr);
-  align-items: center; gap: 16px; padding: 0 18px;
+  display: flex; align-items: center; gap: 14px; padding: 0 18px;
   background: var(--surf); backdrop-filter: blur(var(--panel-blur));
   border-bottom: 1px solid var(--line);
 }
+/* the page title and date, when they live in the app bar (the classic layout) */
+.appbar-title { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
+.appbar-title .page-heading { min-width: 0; }
+.appbar-title h1 { font-size: calc(17px * var(--fs, 14) / 14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar-title .sub { font-size: calc(12px * var(--fs, 14) / 14); white-space: nowrap; }
+/* the other layouts keep the title in the page */
+:host([data-layout="studio"]) .appbar-title, :host([data-layout="dock"]) .appbar-title { display: none; }
 .brand { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 750; font-size: calc(15px * var(--fs, 14) / 14); }
 /* the logo is the way home, so it behaves like a button */
 .appbar-brand {
@@ -143,7 +149,7 @@
 }
 .app-search {
   position: relative; display: flex; align-items: center; gap: 8px;
-  width: 100%; min-width: 0; height: 36px; padding: 0 11px;
+  flex: 1 1 320px; max-width: 480px; min-width: 0; height: 36px; padding: 0 11px;
   border: 1px solid var(--line); border-radius: var(--control-radius);
   background: color-mix(in srgb, var(--card) 72%, transparent); color: var(--muted);
   transition: border-color .15s, box-shadow .15s;
@@ -169,7 +175,7 @@
 .search-result:hover, .search-result:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); outline: 0; }
 .search-result .ico { width: 1.4em; text-align: center; }
 .search-empty { padding: 14px 10px; color: var(--muted); font-size: 13px; }
-.app-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.app-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; margin-left: auto; }
 .app-actions .app-icon-btn, .bc-dialog .app-icon-btn {
   display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0;
   border: 1px solid transparent; border-radius: var(--control-radius);
@@ -191,6 +197,9 @@
   border-bottom: 1px solid var(--page-line);
 }
 .page-heading { min-width: 0; }
+/* classic layout: the heading is in the app bar, so an empty page head (no buttons
+   of its own) is not shown at all rather than leaving a blank strip above the page */
+.page-head.heading-in-bar.head-empty { display: none; }
 .page-head h1 { margin: 0; font-size: calc(24px * var(--fs, 14) / 14); line-height: 1.2; letter-spacing: -.02em; }
 .page-head h1 .ico { vertical-align: -.2em; }
 .page-head .sub { display: block; margin-top: 4px; color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
@@ -513,7 +522,9 @@
 }
 .win-bar {
   display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex: none;
-  background: var(--surf2); border-bottom: 1px solid var(--line);
+  /* the bar carries the window's title, so it needs a surface of its own: over the
+     glass behind the window a translucent bar left the small text hard to read */
+  background: var(--bc-safe-surface); border-bottom: 1px solid var(--line);
   cursor: grab; user-select: none; touch-action: none;
 }
 .win-bar:active { cursor: grabbing; }
@@ -930,7 +941,10 @@
 .chronicle-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .chronicle-title { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); letter-spacing: .02em; }
 .chronicle-head .muted { font-size: calc(12px * var(--fs, 14) / 14); }
-.chronicle-list { display: flex; flex-direction: column; gap: 2px; }
+.chronicle-list {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--surf); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+}
 .chronicle-item-wrap { display: block; min-width: 0; }
 .chronicle-mini { display: flex; align-items: center; gap: 10px; width: 100%; border-left: 3px solid var(--tone, transparent); padding-left: 8px; }
 .chronicle-mini .feed-who { flex: 1; min-width: 0; }
@@ -1141,7 +1155,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
   grid-template-areas: "appbar" "body";
 }
 :host([data-layout="studio"]) .nav { display: none; }
-:host([data-layout="studio"]) .appbar { grid-template-columns: auto auto minmax(180px, 1fr) auto; gap: 12px; }
+:host([data-layout="studio"]) .appbar { gap: 12px; }
 :host([data-layout="studio"]) .page-head h1 { font-size: calc(26px * var(--fs, 14) / 14); }
 :host([data-layout="studio"]) .main { background: transparent; }
 :host([data-layout="studio"]) .page {
@@ -1184,12 +1198,13 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 @media (max-width: 760px) { :host([data-layout="studio"]) .studio-group-btn .lbl { display: none; } }
 
 /* ================= soft scroll edges ================= */
+/* The bottom edge fades out. The top does not: the app bar covers that edge, and a
+   fade there made the first cards look half-transparent under it. */
 :host([data-softedges]) .main {
-  --ft: 0px; --fb: 0px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%);
+  --fb: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fb)), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fb)), transparent 100%);
 }
-:host([data-softedges]) .main.fade-top { --ft: 26px; }
 :host([data-softedges]) .main.fade-bottom { --fb: 26px; }
 .set-adv { margin: 6px 0 2px; }
 .set-adv summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
@@ -1393,6 +1408,10 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
   border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); background: var(--card); min-width: 0; }
 .lw-card-h { display: flex; align-items: center; gap: 8px; }
 .lw-card-h h4 { margin: 0; font-size: calc(13px * var(--fs, 14) / 14); font-weight: 600; }
+/* the short note that sits on the heading's own line, such as the lesson plan's date */
+.lw-card-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: calc(12px * var(--fs, 14) / 14); font-weight: 500; color: var(--muted); }
+.lw-card-meta::before { content: '· '; }
 .lw-ic { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 7px; font-size: calc(13px * var(--fs, 14) / 14);
   background: color-mix(in srgb, var(--accent) 16%, transparent); flex: none; }
 .lw-plan .rich.plan-content { padding: 0; border: 0; background: none; }
@@ -1420,6 +1439,9 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .res-file:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .res-file .ico { flex: none; width: 1.1em; color: var(--muted); }
 .res-file .chip { flex: none; }
+/* who shared the file, and when, on the same line as the file */
+.res-meta { flex: none; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); white-space: nowrap; }
+@media (max-width: 640px) { .res-meta { display: none; } }
 .plan-slot { margin-top: 6px; }
 .plan-slot .plan-content { max-height: 60vh; overflow: auto; }
 
@@ -1596,7 +1618,14 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 @container main (max-width: 700px) { .tw-win .win-body { grid-template-columns: minmax(0, 1fr); } }
 
 /* news: a heading per day */
-.feed > .day-head { margin: 10px 0 -2px; font-size: calc(14px * var(--fs, 14) / 14); font-weight: 600; color: var(--muted); }
+.feed > .day-head {
+  align-self: flex-start; margin: 10px 0 -2px; padding: 3px 9px;
+  font-size: calc(14px * var(--fs, 14) / 14); font-weight: 600; color: var(--bc-safe-text);
+  /* the date can sit over a background image or a glass panel, so it gets its own
+     surface rather than relying on what happens to be behind it */
+  background: var(--bc-safe-surface); border-radius: var(--bc-radius-sm);
+  backdrop-filter: none;
+}
 .feed > .day-head:first-child { margin-top: 0; }
 
 /* ---------- timetable page ---------- */

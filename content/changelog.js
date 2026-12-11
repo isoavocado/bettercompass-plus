@@ -6,6 +6,22 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.42.0', groups: [
+    { h: 'Added', items: [
+      '**Class resources say who shared them.** Each file in a lesson\'s resource list now shows who uploaded it and when, on the same line as the file.',
+      '**The lesson plan\'s date is on its heading.** "Lesson plan · 11/12/2026 - 9:00 am" on one line, or "Lesson plan · No lesson plan attached", instead of the date sitting on a line of its own underneath.',
+    ] },
+    { h: 'Changed', items: [
+      '**The classic layout puts the page title and the date in the app bar.** The page itself starts with its content, and the other layouts keep the title at the top of the page as before.',
+      '**Your subject colours follow your subjects onto the Learning tasks page.** The accent colour you set for a class by right-clicking its lesson on the timetable is now the strip on its task cards and the fill of its average grade bar.',
+      '**The Chronicle has a panel of its own**, like the news feed beside it, instead of floating on the page background.',
+    ] },
+    { h: 'Fixed', items: [
+      '**No more fade at the top of the page.** The app bar covers that edge now, and the fade there only made the first cards look half-transparent under it. The bottom fade stays.',
+      '**The date headers on the news feed and the lesson window\'s title bar are readable again** — they now sit on a surface of their own instead of directly on the glass.',
+      '**Teacher photos that never appeared** now load: a failed lookup no longer leaves the initials there for good.',
+    ] },
+  ] },
   { v: '0.41.0', groups: [
     { h: 'Added', items: [
       '**The Chronicle entries open where they sit.** Clicking one now opens it in place, with the same smooth movement as a news item, instead of swapping the whole panel for a reader.',

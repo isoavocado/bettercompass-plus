@@ -51,6 +51,56 @@ Kept here so the list is not lost. Items are worked through in order; the status
 | 25 | Learning tasks | The grades and the tasks should scroll together. | Done |
 | 26 | Windows | Closing a window should shrink it back into the thing it was opened from. | Done |
 
+## Round five (the changes list)
+
+| # | Area | Problem | Status |
+|---|------|---------|--------|
+| 27 | Learning tasks | The colour set for a subject by right-clicking a lesson on the timetable (its "Accent colour") should follow the subject onto the task cards and the average grade bars. | Done |
+| 28 | Chronicle | The list had no background of its own, so it read as floating text. | Done |
+| 29 | Staff | Teacher photos sometimes never appeared. | Fixed |
+| 30 | Classic layout | The page title and the date should sit in the top app bar. | Done |
+| 31 | Every page | The soft fade at the top of the page looked upside down now the app bar covers that edge. | Removed |
+| 32 | News feed, lesson window | The date headers and the lesson window's title were hard to read. | Fixed |
+| 33 | Lesson window | The "LP: dd/mm/yyyy - hh:mm" line should sit on the "Lesson plan" heading line, not below it. | Done |
+| 34 | Lesson window, class resources | Each shared file should say who uploaded it and when, on the same line as the file. | Done |
+
+### What was wrong with the subject colour on the tasks (27)
+
+`subjectColourFor(name)` looked the custom colours up under the exact subject
+name, and only after matching the timetable's list of subjects. On the tasks
+page the name comes from the tasks service and can be spelled a little
+differently, so the custom entry was never found. The lookup now matches by a
+normalised name (`customSubjectColours`), and `subjectAccentFor` picks the
+subject's **accent** colour — the one the right-click menu calls "Accent
+colour" — falling back to its card colour. The task group's strip and each
+grade bar use it.
+
+### What was wrong with the staff photos (29)
+
+```js
+lookupDetails(userId).then(u => { ... });
+```
+
+There was no `catch`. When the details request failed (Compass does not share
+every account's details, and the call can simply fail), the `then` never ran
+and the avatar kept its initials for good — which is why it only happened to
+some people. The failure now falls back to the signed link the staff list
+already gave, and otherwise to the plain address.
+
+### What was wrong with the top fade (31)
+
+```css
+.main.fade-top { --ft: 26px; }
+/* mask: linear-gradient(to bottom, transparent 0, #000 var(--ft), ...) */
+```
+
+The mask made the content transparent at the very top and solid 26px down, so
+the first cards under the app bar looked half-faded — "clear to opaque, up to
+down". The app bar now sits over that edge, so the top fade is gone entirely
+(`updateEdgeFade` only toggles the bottom one, and the glass layer's mask
+follows it). The bottom fade stays.
+
+
 ### What was wrong with the photos (23)
 
 The feed built its picture like this:

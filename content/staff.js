@@ -207,6 +207,13 @@ function lazyAvatar(initials, photo, userId, name = '') {
         const url = u?.photo || photoFor(userId);
         if (url) show(url);
         else if (photo && !(barePhotos.fails >= 4 && !barePhotos.ok)) bareTry();
+      }).catch(() => {
+        // The lookup can fail (Compass does not share every account's details).
+        // Fall back to the signed link we already have, or the plain address,
+        // rather than giving up and leaving the initials there for good.
+        const url = photoFor(userId);
+        if (url) show(url);
+        else if (photo && !(barePhotos.fails >= 4 && !barePhotos.ok)) bareTry();
       });
       return;
     }
