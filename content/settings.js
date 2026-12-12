@@ -283,7 +283,7 @@ function saveSettings({ now = false } = {}) {
     const rev = Math.random().toString(36).slice(2);
     myRevs.add(rev);
     return Promise.resolve(browser.storage.local.set({
-      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, sound: settings.sound, rev },
+      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, sound: settings.sound, advanced: settings.advanced, rev },
     })).catch(() => {});
   };
   if (now) return write();

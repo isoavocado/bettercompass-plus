@@ -279,7 +279,7 @@ function renderAttendance(container) {
   const ap = card('School approvals', 'approvals', true);
   ap.body.append(el('p', 'status', 'Loading…'));
 
-  const parseWcf = v => { if (v == null) return null; const s = String(v); const a = s.indexOf('Date('); return a < 0 ? new Date(s) : new Date(s.slice(a + 5, s.indexOf(')', a))); };
+  const parseWcf = v => { if (v == null) return null; const s = String(v); const a = s.indexOf('Date('); return a < 0 ? new Date(s) : new Date(Number(s.slice(a + 5, s.indexOf(')', a)))); };
   const fmt = d => d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—';
 
   const drawApprovals = async () => {

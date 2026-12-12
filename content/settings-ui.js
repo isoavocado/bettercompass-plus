@@ -514,7 +514,7 @@ function renderSettings(container, ctx) {
   const demoWarn = el('p', 'status', 'Turn it on, reload Compass, then open any page — feeds, timetable, tasks, staff, reports, attendance and the documentation tree will all show sample data.');
   demoBox.onchange = async () => {
     settings.advanced.demo = demoBox.checked;
-    await browser.storage.local.set({ settings });
+    await saveSettings();
     demoWarn.textContent = demoBox.checked ? 'Demo mode is on — reload this Compass tab to see placeholder data.' : 'Demo mode is off — reload this Compass tab to see real data.';
   };
   dm.append(demoLbl, demoWarn);

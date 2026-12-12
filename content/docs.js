@@ -36,6 +36,10 @@ function renderSchoolDocs(container) {
 
   // one node at a time: fetch it fresh so permissions and the latest tree are always shown
   let dead = false, seq = 0;
+  let rootNode = null;           // cached root documentation node
+  let expanded = new Set();      // folder IDs currently expanded in the tree
+  let selectedId = null;         // the folder whose contents are shown in the preview
+
   const fetchNode = async id => {
     const res = checkAuth(await fetch('/Services/Wiki.svc/GetSchoolDocumentationNode?sessionstate=readonly', {
       method: 'POST', credentials: 'same-origin',
@@ -62,7 +66,7 @@ function renderSchoolDocs(container) {
         const row = el('button', 'doc-row');
         row.append(iconNode('folder'), el('span', '', f.name), el('span', 'doc-count', String((f.children ?? []).length)));
         row.title = `Open ${f.name}`;
-        row.onclick = () => { load(f.id); };
+        row.onclick = () => { selectFolder(f); };
         previewList.append(row);
       }
     }
@@ -80,15 +84,27 @@ function renderSchoolDocs(container) {
     if (!files.length && !folders.length) previewList.append(el('p', 'muted', 'This folder is empty.'));
   };
 
+  // Select a folder: show its contents in the preview, and expand it in the tree
+  const selectFolder = async f => {
+    selectedId = f.id;
+    expanded.add(f.id);
+    buildTree(tree, rootNode);
+    setPreview(f);
+  };
+
   const load = async id => {
     const mine = ++seq;
-    tree.replaceChildren(el('p', 'status', 'Loading…'));
+    if (id === 0 && !rootNode) {
+      tree.replaceChildren(el('p', 'status', 'Loading documentation…'));
+    }
     try {
-      const root = await fetchNode(id);
+      const node = id === 0 ? await fetchNode(0) : await fetchNode(id);
       if (dead || mine !== seq) return;
+      if (id === 0) { rootNode = node; expanded.clear(); selectedId = null; }
       breadcrumb.replaceChildren(el('span', 'doc-crumb', 'School documentation'));
-      buildTree(tree, root);
-      if (root.children?.length) setPreview(root.children[0]);   // show the first folder by default
+      buildTree(tree, rootNode);
+      const target = id === 0 ? (rootNode.children?.[0] ?? null) : node;
+      if (target) { selectedId = target.id; setPreview(target); }
       else previewList.replaceChildren(el('p', 'muted', 'No documentation folders.'));
     } catch (err) {
       if (dead || mine !== seq) return;
@@ -103,13 +119,22 @@ function renderSchoolDocs(container) {
       const box = el('div', 'doc-node');
       const head = el('button', 'doc-head');
       head.type = 'button';
-      const chev = el('span', 'doc-chev'); chev.append(iconNode('down'));
+      const isExpanded = expanded.has(f.id);
+      const chev = el('span', 'doc-chev'); chev.append(iconNode(isExpanded ? 'up' : 'down'));
+      const isSelected = selectedId === f.id;
       head.append(chev, el('span', '', f.name));
-      head.onclick = () => { load(f.id); };
+      if (isSelected) head.classList.add('active');
+      head.onclick = () => { selectFolder(f); };
       box.append(head);
       wrap.append(box);
+      if (isExpanded && f.children) {
+        const childrenWrap = el('div', 'doc-children');
+        childrenWrap.style.paddingLeft = '18px';
+        buildTree(childrenWrap, f);
+        box.append(childrenWrap);
+      }
     }
-    if (!kids.length) wrap.append(el('p', 'muted', 'No sub-folders.'));
+    if (!kids.length && wrap.children.length === 0) wrap.append(el('p', 'muted', 'No sub-folders.'));
   };
 
   load(0);           // 0 asks Compass for the root school documentation node

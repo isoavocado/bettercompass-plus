@@ -315,7 +315,7 @@ function openLesson(item, fromEl) {
 
   // both requests start together: the single lesson is quick, the class list is bigger
   const quick = getLesson(item.id).then(normaliseLesson);
-  const all = getClassLessons(item.id).then(d => asList(d).map(normaliseLesson).filter(Boolean));
+  const all = getClassLessons(item.id).then(d => classInstances(d).map(normaliseLesson).filter(Boolean));
   all.catch(() => {});                                   // handled below; avoids an unhandled rejection
 
   const first = token;

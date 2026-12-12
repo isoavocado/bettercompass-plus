@@ -12,6 +12,7 @@ function renderTimetablePage(container) {
   if (!ui.anchor) ui.anchor = startOfDay(new Date());
   let seq = 0, dead = false;
   container.classList.add('fill');            // the calendar fills the viewport instead of leaving a gap below
+  container.parentElement?.classList.add('page-fill');
 
   const page = el('div', 'tpg fill');
   const bar = el('div', 'tpg-bar');

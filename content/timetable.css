@@ -127,7 +127,8 @@
 .appbar-title { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
 /* the date sits on the same line as the title, to its right, not underneath it */
 .appbar-title .page-heading { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
-.appbar-title h1 { font-size: calc(17px * var(--fs, 14) / 14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar-title h1 { font-size: calc(20px * var(--fs, 14) / 14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar-title { padding-left: 6px; } /* shift the title/date section slightly right to line up with the page */
 .appbar-title .sub { display: inline; margin-top: 0; font-size: calc(12px * var(--fs, 14) / 14); white-space: nowrap; color: var(--muted); }
 /* the other layouts keep the title in the page */
 :host([data-layout="studio"]) .appbar-title, :host([data-layout="dock"]) .appbar-title { display: none; }
@@ -227,6 +228,9 @@
 /* the classic layout has its title in the app bar, so the page does not need the
    full gap at the top that used to sit above the old in-page title */
 :host([data-layout="classic"]) .page { padding-top: calc(var(--page-pad) * .45); }
+/* a page that fills the viewport (the calendar) drops the max-width constraint so it spans full width */
+.page.page-fill { max-width: none; width: 100%; margin: 0; padding: 0; }
+.page.page-fill .page-body { padding: 0; }
 .page-body { flex: 1; min-width: 0; min-height: 0; }
 /* a page that fills the viewport (the timetable) opts in from its view */
 .page-body.fill { display: flex; flex-direction: column; }
@@ -928,7 +932,7 @@
 /* the news page: the feed on the left, the chronicle on the right.
    The columns follow the width of the page, not of the window: the sidebar takes room away from the
    page, so a window-wide rule would push the chronicle below the feed on any normal screen. */
-.news-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.news-columns { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: var(--gap); align-items: start; }
 .news-switch { grid-column: 1 / -1; display: none; align-items: center; gap: 6px; margin-bottom: 2px; }
 .news-switch .btn { padding: 5px 12px; }
 .news-pane { min-width: 0; container: pane / inline-size; }
@@ -1615,7 +1619,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .tg-head .chip { max-width: none; }
 .tg-body > .task, .task-group.flat > .task { border-top: 1px solid var(--line); background: transparent; border-radius: 0; }
 /* the subject's accent down the left edge of every task card, like the timetable cards */
-.tg-body > .task { border-left: 3px solid var(--spine, var(--line)); }
+.tg-body > .task { border-left: 0; }
 .task-group.flat > .task:first-child { border-top: 0; }
 .task.task-row, .task { display: block; padding: 0; }
 .task:hover, .task:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: var(--line); }
@@ -1662,7 +1666,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
   border-radius: var(--radius); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); }
 /* when the page fills the viewport, the month grows to fill it: rows share the
    height instead of the cells keeping a fixed minimum, so nothing needs scrolling */
-.tpg-month.fill { flex: 1; min-height: 0; grid-auto-rows: minmax(6.5rem, 1fr); }
+.tpg-month.fill { flex: 1; min-height: 0; grid-template-rows: auto; grid-auto-rows: minmax(6.5rem, 1fr); }
 .tpg-month.fill .tpg-cell { min-height: 0; }
 .tpg-dowrow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 1px; background: inherit; }
 .tpg-month > .tpg-dowrow .tpg-dow { background: var(--card); }
@@ -1990,7 +1994,9 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .doc-node { margin-bottom: 4px; }
 .doc-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); text-align: left; cursor: pointer; }
 .doc-head:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.doc-head.active { background: color-mix(in srgb, var(--accent) 15%, transparent); border-left: 3px solid var(--accent); padding-left: 5px; }
 .doc-head .doc-chev { flex: none; }
+.doc-children { padding-left: 18px; }
 .doc-preview-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
 .doc-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: 10px 12px; gap: 8px; }
 .doc-breadcrumb { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
