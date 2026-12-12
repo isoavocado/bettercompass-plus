@@ -64,8 +64,9 @@
 
 /* ---------- toggle ---------- */
 .fab {
-  position: fixed; top: 12px; right: 12px; z-index: 2147483647;
+  position: fixed; top: 12px; right: 12px; z-index: 2147483647 !important;
   padding: 8px 14px; border: 0; border-radius: 999px; cursor: pointer;
+  pointer-events: auto;
   background: var(--accent); color: #fff; font: inherit; font-weight: 600;
   box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
 }

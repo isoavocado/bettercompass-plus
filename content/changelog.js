@@ -6,6 +6,14 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.43.3', groups: [
+    { h: 'Fixed', items: [
+      '**Demo mode freeze:** demo mode can no longer break Compass — every mocked fetch falls through to the real network request on any error, so Compass\'s own calls always work.',
+      '**Extension lockout:** pressing Escape with no menu or dropdown open now disables the extension, so you can always recover if the overlay covers the page.',
+      '**Custom view button:** the FAB now has forced z-index and pointer-events so it is always visible and clickable, even when the extension is active.',
+      '**Theme errors:** `applyAll` and `setActive` failures are caught so they can never leave Compass covered by a blank overlay.',
+    ] } ,
+  ] },
   { v: '0.43.2', groups: [
     { h: 'Fixed', items: [
       '**Demo mode freeze:** toggling demo mode and reloading no longer loses the setting or breaks the page — the setting saves immediately and demo mode is wrapped in error handling.',

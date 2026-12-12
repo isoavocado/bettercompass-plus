@@ -131,16 +131,18 @@ function enableDemoMode() {
   demoPatched = true;
   const origFetch = window.fetch;
   window.fetch = async (input, init) => {
-    const url = String(input);
-    const path = url.split('?')[0].replace(/\?_dc=.*$/, '');
-    const answer = PATH_ANSWERS[path] || (path.startsWith('/Services/ActionCentre.svc/') ? PATH_ANSWERS['/Services/ActionCentre.svc/GetActionCentre'] : null);
-    if (answer) {
-      try {
-        if (init && init.signal && init.signal.aborted) throw new Error('AbortError');
-      } catch { return origFetch(input, init); }
+    try {
+      const url = String(input);
+      const path = url.split('?')[0].replace(/\?_dc=.*$/, '');
+      const answer = PATH_ANSWERS[path] || (path.startsWith('/Services/ActionCentre.svc/') ? PATH_ANSWERS['/Services/ActionCentre.svc/GetActionCentre'] : null);
+      if (!answer) return origFetch(input, init);
+      if (init && init.signal && init.signal.aborted) throw new Error('AbortError');
       const payload = answer();
       return new Response(JSON.stringify({ d: payload.d ?? payload }), { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+    } catch (err) {
+      // Any problem with the mock (bad JSON, missing path, AbortError, ...) falls through to the real fetch
+      // so demo mode can never break Compass's own network requests.
+      return origFetch(input, init);
     }
-    return origFetch(input, init);
   };
 }

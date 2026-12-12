@@ -120,7 +120,7 @@
     host.style.cssText = on
       ? 'display:block;position:fixed;inset:0;z-index:2147483646'
       : 'display:block';
-    applyAll();                                   // cssText above wipes the theme variables set on the host
+    try { applyAll(); } catch (err) { console.error('[Compass Timetable] applyAll failed', err); }
     ui.shell.hidden = !on;
     ui.bg.hidden = !on;
     fab.hidden = on;                            // the app-bar button takes over while BetterCompass is visible
@@ -607,7 +607,14 @@
         if (!state.enabled || e.altKey) return;
         const key = e.key.toLowerCase();
         if (key === 'k' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openPalette(); return; }
-        if (e.key === 'Escape') { closeNotifications(); closeProfile?.(); moreMenuClose(); closeStudioMenus(); return; }
+        if (e.key === 'Escape') {
+          const hadOpen = !!notifyDropdown || !!closeProfile || moreMenu.classList.contains('open')
+            || (ui?.studioMenus ?? []).some(m => m.panel.classList.contains('open'));
+          closeNotifications(); closeProfile?.(); moreMenuClose(); closeStudioMenus();
+          // Escape with nothing open: disable the extension so the user can always recover
+          if (!hadOpen) { e.preventDefault(); try { setActive(false); } catch {} }
+          return;
+        }
         const target = e.composedPath?.()[0] ?? e.target;
         const editing = /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName || '') || target?.isContentEditable;
         if (key === '/' && !editing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openPalette(); }
@@ -710,7 +717,7 @@
       }, { passive: true });
 
       applied = false;
-      setActive(state.enabled);
+      try { setActive(state.enabled); } catch (err) { console.error('[Compass Timetable] setActive failed', err); }
     } finally {
       mounting = false;
     }
