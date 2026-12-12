@@ -7,3 +7,6 @@ tools/out/
 tools/out.log
 __pycache__/
 *.pyc
+
+# release archives are built, not committed
+*.zip
