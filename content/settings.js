@@ -106,6 +106,7 @@ const SETTING_LIMITS = {
   pxPerHour: [30, 240], minPxPerHour: [20, 120], startHour: [0, 23], endHour: [1, 24],
   minGapMin: [5, 60], tint: [0, 100],
   bgBlur: [0, 40], bgDim: [0, 80],
+  pageMargin: [0, 48], pageGap: [0, 48], pageMaxWidth: [0, 2000],
 };
 
 // Small declarative validator for the nested option groups: ['num', lo, hi] | ['enum', [...]] | ['bool'] | ['hex'] | {nested}
@@ -158,6 +159,7 @@ function sanitiseSettings(raw) {
   const out = clone(SETTINGS_DEFAULT);
   if (!raw || typeof raw !== 'object') return out;
   const num = (v, key, d) => {
+    if (v == null || v === '') return d;
     const n = Math.round(Number(v));
     const [lo, hi] = SETTING_LIMITS[key];
     return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
@@ -181,6 +183,10 @@ function sanitiseSettings(raw) {
   A.iconStyle = oneOf(String(a.iconStyle), (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : [['regular','Line'],['bold','Bold'],['fill','Solid'],['duotone','Two-tone'],['emoji','Emoji']]).map(x => x[0]), A.iconStyle);
   A.listColumns = oneOf(String(a.listColumns), ['auto', '1', '2', '3'], A.listColumns);
   A.rawMarkup = bool(a.rawMarkup, A.rawMarkup);
+  A.highlightSubject = typeof a.highlightSubject === 'string' ? a.highlightSubject.slice(0, 100) : A.highlightSubject;
+  A.pageMargin = num(a.pageMargin, 'pageMargin', A.pageMargin);
+  A.pageGap = num(a.pageGap, 'pageGap', A.pageGap);
+  A.pageMaxWidth = num(a.pageMaxWidth, 'pageMaxWidth', A.pageMaxWidth);
   sanitiseObj(a.font, A.font, FONT_SCHEMA);
   sanitiseObj(a.border, A.border, BORDER_SCHEMA);
   sanitiseObj(a.palette, A.palette, PALETTE_SCHEMA);

@@ -5,8 +5,13 @@ const custom = { subjects: {}, teachers: {}, teacherIds: {}, onChange: null };
 let closeMenu = null;
 
 function applyCustom(saved) {
-  custom.subjects = saved?.subjects ?? {};
-  custom.teachers = saved?.teachers ?? {};
+  // Stored/imported maps are local data, but keep them to plain objects so a
+  // special key such as "__proto__" can never become an inherited property.
+  const plainMap = v => v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== '__proto__' && k !== 'constructor' && k !== 'prototype'))
+    : {};
+  custom.subjects = plainMap(saved?.subjects);
+  custom.teachers = plainMap(saved?.teachers);
 }
 
 async function loadCustom() {
@@ -20,6 +25,7 @@ const saveCustom = () =>
 
 // merge a patch into map[key]; empty values are removed, empty entries deleted
 function put(map, key, patch) {
+  if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
   const next = { ...(map[key] ?? {}), ...patch };
   for (const k of Object.keys(next)) if (!next[k]) delete next[k];
   if (Object.keys(next).length) map[key] = next; else delete map[key];

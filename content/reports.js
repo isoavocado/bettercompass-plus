@@ -7,7 +7,11 @@ function postService(path, body, ttl = 5 * 60 * 1000) {
     method: 'POST', credentials: 'same-origin',
     headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify(body),
-  }).then(async r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); return j.d ?? j; });
+  }).then(async r => {
+    checkAuth(r);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json(); return j.d ?? j;
+  });
   svcCache.set(key, { at: Date.now(), promise });
   promise.catch(() => svcCache.delete(key));
   return promise;

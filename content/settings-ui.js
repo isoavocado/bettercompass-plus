@@ -177,8 +177,12 @@ function renderSettings(container, ctx) {
   slider(ap, 'Scale (whole interface)', A(), 'scale', [70, 150, 5], v => `${v}%`, () => {}, { onRelease: true });
   slider(ap, 'Corner roundness', A(), 'radius', [0, 24], v => `${v}px`);
   select(ap, 'Spacing', A(), 'density', [['compact', 'Compact'], ['normal', 'Normal'], ['relaxed', 'Relaxed']]);
-  row(ap, 'Highlight subject', el('input', '', A().highlightSubject)).firstChild.oninput = () => { A().highlightSubject = ap.lastChild.firstChild.value; apply(); };
-  ap.lastChild.firstChild.placeholder = 'e.g. PE, Music';
+  const highlightSubject = el('input', '', A().highlightSubject);
+  highlightSubject.placeholder = 'e.g. PE, Music';
+  highlightSubject.maxLength = 100;
+  highlightSubject.setAttribute('aria-label', 'Highlight subject');
+  highlightSubject.oninput = () => { A().highlightSubject = highlightSubject.value; apply(); };
+  row(ap, 'Highlight subject', highlightSubject);
 
   // ---- card borders ----
   const Bd = A().border;

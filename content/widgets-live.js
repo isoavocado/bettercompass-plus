@@ -217,14 +217,16 @@ Object.assign(WIDGETS, {
     render(body, cfg, ctx) {
       if (!Array.isArray(cfg.items)) cfg.items = [];
       const add = el('input', 'todo-add');
-      add.type = 'text'; add.placeholder = 'Add a task and press Enter'; add.maxLength = 140;
+      add.type = 'text'; add.placeholder = 'Add a task and press Enter…'; add.maxLength = 140;
+      add.setAttribute('aria-label', 'New to-do item'); add.autocomplete = 'off';
       const list = el('div', 'todo-list');
       const foot = el('div', 'todo-foot');
       body.append(add, list, foot);
       body.classList.add('todo-body');
 
       const draw = () => {
-        const open = cfg.items.filter(i => !i.done), done = cfg.items.filter(i => i.done);
+        const items = cfg.items.filter(i => i && typeof i === 'object');
+        const open = items.filter(i => !i.done), done = items.filter(i => i.done);
         const rows = [...open, ...(cfg.hideDone ? [] : done)].map(item => {
           const row = el('label', `todo-row${item.done ? ' done' : ''}`);
           const box = el('input'); box.type = 'checkbox'; box.checked = !!item.done;
@@ -233,13 +235,14 @@ Object.assign(WIDGETS, {
           del.type = 'button'; del.title = 'Delete';
           del.onclick = e => { e.preventDefault(); cfg.items.splice(cfg.items.indexOf(item), 1); ctx.save(); draw(); };
           row.append(box, el('span', 'todo-t', item.t), del);
+          box.setAttribute('aria-label', `Mark “${item.t}” as ${item.done ? 'not done' : 'done'}`);
           return row;
         });
         list.replaceChildren(...(rows.length ? rows : [el('p', 'status', cfg.items.length ? 'All done. 🎉' : 'Nothing to do yet.')]));
         foot.replaceChildren(el('span', 'status', `${open.length} to do`));
         if (done.length) {
           const clear = el('button', 'btn small', 'Clear completed');
-          clear.onclick = () => { cfg.items = cfg.items.filter(i => !i.done); ctx.save(); draw(); };
+          clear.onclick = () => { cfg.items = cfg.items.filter(i => i && typeof i === 'object' && !i.done); ctx.save(); draw(); };
           foot.append(clear);
         }
       };
@@ -266,6 +269,7 @@ Object.assign(WIDGETS, {
       const ta = el('textarea', 'notes-ta');
       ta.value = String(cfg.text ?? '');
       ta.placeholder = 'Type anything…';
+      ta.setAttribute('aria-label', 'Notes text');
       ta.maxLength = 20000;
       ta.spellcheck = true;
       stopKeys(ta);
@@ -284,17 +288,19 @@ Object.assign(WIDGETS, {
       const list = el('div', 'ql-list');
       const form = el('div', 'ql-form');
       const name = el('input'), url = el('input'), addBtn = el('button', 'btn small', 'Add');
-      name.type = 'text'; name.placeholder = 'Name'; name.maxLength = 40;
-      url.type = 'text'; url.placeholder = 'Link, e.g. classroom.google.com';
+      name.type = 'text'; name.placeholder = 'Name…'; name.maxLength = 40;
+      name.setAttribute('aria-label', 'Link name');
+      url.type = 'url'; url.placeholder = 'Link, e.g. classroom.google.com'; url.inputMode = 'url';
+      url.setAttribute('aria-label', 'Link address'); url.autocomplete = 'off';
       addBtn.type = 'button';
       form.append(name, url, addBtn);
       body.append(list, form);
 
       const draw = () => {
-        const rows = cfg.links.map(l => {
+        const rows = cfg.links.filter(l => l && typeof l === 'object').map(l => {
           const row = el('div', 'ql-row');
           const a = el('a', 'ql', l.label);
-          a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = l.url;
+          a.href = normaliseUrl(l.url) || '#'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = l.url;
           const del = el('button', 'todo-x', '✕');
           del.type = 'button'; del.title = 'Remove link';
           del.onclick = () => { cfg.links.splice(cfg.links.indexOf(l), 1); ctx.save(); draw(); };

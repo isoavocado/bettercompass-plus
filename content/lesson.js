@@ -220,7 +220,7 @@ function buildResourceNode(node, depth) {
   if (content?.fileAssetId || content?.url) {
     const row = el('a', 'res-file');
     const link = content.url && !content.fileAssetId;
-    row.href = link ? content.url : resourceFileUrl(content.fileAssetId, node.id);
+    row.href = link ? safeResourceUrl(content.url) : resourceFileUrl(content.fileAssetId, node.id);
     row.target = '_blank'; row.rel = 'noopener noreferrer';
     if (!link) row.setAttribute('download', content.filename || node.name || '');
     row.title = link ? 'Open the link' : 'Download ' + (content.filename || '').trim();

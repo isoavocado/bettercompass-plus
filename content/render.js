@@ -104,6 +104,8 @@ function buildCard(i) {
   const f = cfg.fields;
   const greyed = i.cancelled && cfg.cancelled === 'grey';
   const card = el('article', 'period' + (greyed ? ' cancelled' : '') + (i.allDay ? ' allday' : ''));
+  const highlight = settings.appearance.highlightSubject?.trim();
+  if (highlight && normKey(i.subject).includes(normKey(highlight))) card.classList.add('subject-highlight');
   if (i.bg) card.style.setProperty('--tint', i.bg);
   card.style.setProperty('--tint-pct', cfg.tint + '%');
   // A lesson is tinted with its subject's colour, so its text has to follow that colour: dark text on a

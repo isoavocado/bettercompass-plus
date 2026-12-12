@@ -519,6 +519,7 @@
 .rich td, .rich th { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; text-align: left; }
 
 /* ---------- locations ---------- */
+.staff-page { min-width: 0; }
 .room { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
 .room-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; }
 .room-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
@@ -614,6 +615,8 @@
 .lw-list .lesson-head { margin-bottom: 6px; }
 
 /* ---------- lessons: cancelled ---------- */
+.period.subject-highlight { outline: 2px solid var(--accent); outline-offset: 1px; animation: subject-highlight-in .24s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes subject-highlight-in { from { opacity: .65; transform: scale(.985); } to { opacity: 1; transform: none; } }
 .period.cancelled { opacity: .5; filter: grayscale(1); }
 .period.cancelled .title { text-decoration: line-through; }
 /* an all-day entry: no time, a quieter edge, and it sits at the top of its day */
@@ -964,8 +967,9 @@
 .chronicle-head .muted { font-size: calc(12px * var(--fs, 14) / 14); }
 .chronicle-list { display: flex; flex-direction: column; gap: var(--gap); }
 .chronicle-item-wrap { display: block; min-width: 0; }
-.chronicle-mini { display: flex; align-items: center; gap: 10px; width: 100%; border-left: 3px solid var(--tone, transparent); padding-left: 8px; }
-.chronicle-mini .feed-who { flex: 1; min-width: 0; }
+.chronicle-mini { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; max-width: 100%; min-width: 0; border-left: 3px solid var(--tone, transparent); padding-left: 8px; }
+.chronicle-mini .feed-who { flex: 1; min-width: 0; overflow: hidden; }
+.chronicle-mini .feed-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chronicle-mini .avatar { width: 30px; height: 30px; font-size: calc(11px * var(--fs, 14) / 14); }
 .chronicle-mini .expand-hint { flex: none; }
 .chronicle-points { --chip: var(--tone, var(--muted)); flex: none; font-weight: 600; }
@@ -1140,7 +1144,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .grade-row.current { outline: 1px solid var(--accent); }
 .grade-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grade-bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.grade-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width calc(.5s * var(--tk, 1)) var(--ease, ease); }
+.grade-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transform-origin: left center; transition: transform calc(.5s * var(--tk, 1)) var(--ease, ease); }
 .grade-avg { text-align: right; font-variant-numeric: tabular-nums; }
 .grade-meta { font-size: calc(12px * var(--fs, 14) / 14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grades-foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: calc(12px * var(--fs, 14) / 14); }

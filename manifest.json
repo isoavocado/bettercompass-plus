@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BetterCompass+",
-  "version": "0.43.5",
+  "version": "0.43.6",
   "description": "Replaces the Compass UI with a custom, modern layout built from Compass's own API.",
   "permissions": [
     "storage",

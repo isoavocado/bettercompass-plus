@@ -1,6 +1,15 @@
 // ---- School Documentation (item 14) ----
 // Left: the school's document tree. Right: the selected folder's contents / a file preview.
 // POST /Services/Wiki.svc/GetSchoolDocumentationNode?sessionstate=readonly  body "{}"
+
+// Service data may contain a shared web address. Only HTTP(S) links are safe to open.
+function safeResourceUrl(raw) {
+  try {
+    const u = new URL(String(raw ?? ''), location.origin);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : '';
+  } catch { return ''; }
+}
+
 function renderSchoolDocs(container) {
   const page = el('div', 'doc-page');
   container.append(page);
@@ -97,7 +106,7 @@ function renderSchoolDocs(container) {
           const row = el('a', 'doc-row doc-file');
           row.target = '_blank'; row.rel = 'noopener noreferrer';
           row.append(docFileIcon(f), el('span', '', f.name), el('span', 'doc-meta', f.content ? f.content.filename || '' : ''));
-          const href = f.content?.url ? f.content.url : (f.content?.fileAssetId ? resourceFileUrl(f.content.fileAssetId, f.id) : '#');
+          const href = safeResourceUrl(f.content?.url) || (f.content?.fileAssetId ? resourceFileUrl(f.content.fileAssetId, f.id) : '#');
           row.href = href;
           if (!f.content?.url) row.setAttribute('download', f.content?.filename || f.name || '');
           previewList.append(row);
@@ -123,7 +132,7 @@ function renderSchoolDocs(container) {
       const row = el('a', 'doc-row doc-file');
       row.target = '_blank'; row.rel = 'noopener noreferrer';
       row.append(docFileIcon(node), el('span', '', node.name));
-      const href = node.content?.url ? node.content.url : (node.content?.fileAssetId ? resourceFileUrl(node.content.fileAssetId, node.id) : '#');
+      const href = safeResourceUrl(node.content?.url) || (node.content?.fileAssetId ? resourceFileUrl(node.content.fileAssetId, node.id) : '#');
       row.href = href;
       if (!node.content?.url) row.setAttribute('download', node.content?.filename || node.name || '');
       previewActions.append(row);

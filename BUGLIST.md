@@ -206,6 +206,18 @@ merely in the wrong place:
 | 15 | Attendance | "School approvals" section (POST `/Services/Attendance.svc/GetSchoolApprovals`). | Done |
 | 16 | Profile | Show the student's house colour/name. | Done |
 
+## Full code audit (12 December 2026)
+
+| Area | Problem | Status |
+|---|---|---|
+| Settings | Page margins, page gaps, max page width and highlighted subject were not sanitised, so the values could be discarded on reload or restore. | Fixed (v0.43.6) |
+| Settings | The Highlight subject field read the label wrapper instead of the input, so the setting had no effect. | Fixed (v0.43.6) |
+| News | Long Chronicle titles made the page scroll horizontally. | Fixed (v0.43.6) |
+| Session | Reports, attendance and terms did not consistently pass through the signed-out response check. | Fixed (v0.43.6) |
+| Documentation | A URL returned by Compass was inserted into a link without restricting its protocol. | Fixed (v0.43.6) |
+| Backup / widgets | Stored and imported widget configuration was trusted without checking nested shapes or URLs. | Fixed (v0.43.6) |
+| Motion | The grade bar animated its width, causing layout work instead of a compositor-only transform. | Fixed (v0.43.6) |
+
 ## New Compass services captured (for reference)
 
 These were copied out of the browser's network log so they can be used later.

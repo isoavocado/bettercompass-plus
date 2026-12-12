@@ -505,7 +505,12 @@ function renderTasks(container) {
       r.title = 'Show only this subject';
       const bar = el('span', 'grade-bar');
       const fill = el('i');
-      if (g.avg != null) fill.style.width = `${Math.min(100, Math.max(0, g.avg))}%`;
+      fill.style.transform = 'scaleX(0)';
+      if (g.avg != null) {
+        requestAnimationFrame(() => {
+          if (fill.isConnected) fill.style.transform = `scaleX(${Math.min(1, Math.max(0, g.avg / 100))})`;
+        });
+      }
       // each bar is in the subject's own accent, the colour set on the timetable
       const gc = subjectAccentFor(g.subject);
       if (gc) fill.style.background = gc;

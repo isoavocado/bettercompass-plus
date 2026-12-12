@@ -23,6 +23,55 @@ function widgetStyleOf(raw) {
 
 const widgetConfig = (def, saved) => ({ ...cloneJson(def.defaults ?? {}), ...(saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}) });
 
+// Stored layouts and imported backups are untrusted local data. Keep each widget's
+// configuration to the shape its renderer expects, especially nested lists.
+function sanitiseWidgetConfig(type, saved) {
+  const def = WIDGETS[type];
+  const cfg = widgetConfig(def, saved);
+  const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+  switch (type) {
+    case 'todo':
+      cfg.items = Array.isArray(cfg.items) ? cfg.items
+        .filter(i => i && typeof i === 'object')
+        .slice(0, 200)
+        .map(i => ({ id: str(i.id, 40), t: str(i.t, 140), done: !!i.done })) : [];
+      cfg.hideDone = !!cfg.hideDone;
+      break;
+    case 'links':
+      cfg.links = Array.isArray(cfg.links) ? cfg.links
+        .filter(l => l && typeof l === 'object')
+        .slice(0, 40)
+        .map(l => ({ id: str(l.id, 40), label: str(l.label, 40) || 'Link', url: normaliseUrl(l.url) || '' }))
+        .filter(l => !!l.url) : [];
+      break;
+    case 'custom':
+      cfg.html = str(cfg.html, 40000);
+      cfg.css = str(cfg.css, 20000);
+      break;
+    case 'weather':
+      cfg.place = str(cfg.place, 120);
+      cfg.units = cfg.units === 'f' ? 'f' : 'c';
+      cfg.days = clamp(Math.round(Number(cfg.days)) || 0, 0, 7);
+      break;
+    case 'clock':
+      cfg.zone = str(cfg.zone, 80);
+      cfg.seconds = !!cfg.seconds;
+      cfg.weekNumber = ['off', 'term', 'year', 'custom'].includes(cfg.weekNumber) ? cfg.weekNumber : 'term';
+      cfg.weekOne = str(cfg.weekOne, 10);
+      break;
+    case 'countdown':
+      cfg.name = str(cfg.name, 120);
+      cfg.date = str(cfg.date, 10);
+      cfg.time = str(cfg.time, 5);
+      cfg.weekdaysOnly = !!cfg.weekdaysOnly;
+      cfg.showTime = !!cfg.showTime;
+      break;
+    default:
+      break;
+  }
+  return cfg;
+}
+
 function newWidget(type, x = 0, y = 0, w, h) {
   const def = WIDGETS[type];
   return { id: uid(), type, x, y, w: w ?? def.w, h: h ?? def.h ?? 8, title: '', config: widgetConfig(def) };
@@ -84,7 +133,7 @@ function sanitiseLayout(raw) {
     return {
       id: String(w.id || uid()), type: w.type, x, y, w: ww, h: hh,
       title: typeof w.title === 'string' ? w.title : '',
-      config: widgetConfig(def, w.config),
+      config: sanitiseWidgetConfig(w.type, w.config),
       style: widgetStyleOf(w.style),                    // B11: per-widget font/density/header/background/variant
     };
   });

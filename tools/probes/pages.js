@@ -220,10 +220,31 @@ const alphaOf = c => {
     await navTo('news');
     await sleep(900);
     const chronList = root()?.querySelector('.chronicle-list');
-    const chronBg = chronList ? getComputedStyle(chronList).backgroundColor : '';
-    check('the chronicle list has its own background', !!chronList && alphaOf(chronBg) > 0.5, { background: chronBg });
+    const chronPane = root()?.querySelector('.chronicle-pane');
+    const chronBg = chronPane ? getComputedStyle(chronPane).backgroundColor : '';
+    check('the chronicle list has its own background', !!chronList && !!chronPane && alphaOf(chronBg) > 0.5, { background: chronBg });
+
+    /* 10b. the Highlight subject setting is applied to matching lessons */
+    root()?.querySelector('.customise-btn')?.click();
+    await sleep(500);
+    const highlightLabel = [...root()?.querySelectorAll('.set-row') ?? []]
+      .find(r => r.firstElementChild?.textContent === 'Highlight subject');
+    const highlightField = highlightLabel?.querySelector('input');
+    if (highlightField) {
+      highlightField.value = 'Mathematics';
+      highlightField.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(150);
+    }
+    root()?.querySelector('.bc-customise .app-icon-btn')?.click();
+    await sleep(350);
+    await navTo('timetable');
+    await sleep(1000);
+    const highlighted = root()?.querySelectorAll('.tt-card.subject-highlight').length ?? 0;
+    check('the highlight subject setting marks matching lessons', !!highlightField && highlighted > 0, { highlighted });
 
     /* 11. the feed's date headers sit on a surface, so they stay readable */
+    await navTo('news');
+    await sleep(900);
     const dayHeads = [...(root()?.querySelectorAll('.day-head') || [])];
     const readable = dayHeads.length > 0 && dayHeads.every(h => {
       if (alphaOf(getComputedStyle(h).backgroundColor) > 0.5) return true;

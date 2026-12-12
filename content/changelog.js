@@ -6,6 +6,16 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.43.6', groups: [
+    { h: 'Fixed', items: [
+      '**Settings now survive a reload:** page margins, page gaps, max page width and the highlighted subject are validated and saved correctly.',
+      '**Highlight subject** now works: matching timetable lessons get a clear animated accent outline.',
+      '**News page overflow:** Chronicle entries no longer make the page scroll sideways.',
+      '**Signed-out detection** now covers reports, attendance and term requests as well as the other Compass pages.',
+      '**Safer shared links and backups:** documentation links are limited to web addresses, and imported widget data is cleaned before it is used.',
+      '**Smoother grade bars:** the fill now animates with a compositor-friendly transform instead of changing layout width.',
+    ] } ,
+  ] },
   { v: '0.43.5', groups: [
     { h: 'Fixed', items: [
       '**Calendar page margins:** the page-fill class is now removed when switching away from the calendar, so side margins no longer stay wide. Added a **Max page width** setting (Appearance > Pages) to control how wide page content can get on big screens.',

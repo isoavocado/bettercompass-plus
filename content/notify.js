@@ -2,6 +2,10 @@
 // new reports, and changes to your upcoming lessons (cancelled, a covering teacher, a different room). Checked when the page opens
 // and every 20 minutes. Kept in storage.local so they survive reloads; what was seen is remembered so nothing is announced twice.
 const NOTIFY_MAX = 120;
+const NOTIFY_EASE_OUT = 'cubic-bezier(.2, .8, .2, 1)';
+const NOTIFY_EASE_IN = 'cubic-bezier(.4, 0, 1, 1)';
+const notifyReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const notifyMotionMs = ms => ms * (100 / (settings.appearance?.fx?.speed ?? 100));
 const notifyState = { items: [], seen: {}, primed: false, loaded: false };
 const notifyBus = new Set();                                  // functions to call when the list changes
 let notifySaveTimer = 0;
@@ -103,14 +107,14 @@ function initNotifications({ top, root, show }) {
     t.append(ic, text, close);
     const out = () => {
       if (!t.isConnected) return;
-      const a = !reducedMotion() && t.animate ? t.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '24px 0' }], { duration: motionMs(200), easing: EASE_IN, fill: 'forwards' }) : null;
+      const a = !notifyReducedMotion() && t.animate ? t.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '24px 0' }], { duration: notifyMotionMs(200), easing: NOTIFY_EASE_IN, fill: 'forwards' }) : null;
       if (a) a.onfinish = () => t.remove(); else t.remove();
     };
     close.onclick = e => { e.stopPropagation(); out(); };
     t.onclick = () => { show('notifications'); out(); };
     toasts.append(t);
     while (toasts.children.length > 3) toasts.firstChild.remove();
-    if (!reducedMotion() && t.animate) t.animate([{ opacity: 0, translate: '32px 0' }, { opacity: 1, translate: '0 0' }], { duration: motionMs(320), easing: EASE_OUT });
+    if (!notifyReducedMotion() && t.animate) t.animate([{ opacity: 0, translate: '32px 0' }, { opacity: 1, translate: '0 0' }], { duration: notifyMotionMs(320), easing: NOTIFY_EASE_OUT });
     setTimeout(out, 8000);
   };
 
