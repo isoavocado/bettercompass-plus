@@ -6,16 +6,19 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
-  { v: '0.44.0', groups: [
+  { v: '0.44.1', groups: [
+    { h: 'Fixed', items: [
+      '**The extension now loads again:** the changelog text used unescaped apostrophes inside single-quoted strings, which broke extension startup so nothing appeared and the custom-view toggle never showed. Re-installing this version restores the interface.',
+    ] } ,
     { h: 'Added', items: [
-      '**School documentation:** the file tree is shared with the lesson window's resources tree, so folders open and close the same way in both places. Each file carries its own download button next to its name, and PDFs, images and text files preview right on the page instead of only offering a download.',
-      '**Class news:** the class window gets a news feed for that class, fed from Compass's class-activity endpoint. Items cannot be saved or marked read — they just show what the class has posted.',
-      '**Class banner:** the class window carries the class's banner image as a soft background behind its content.',
-      '**School favourites:** a new Favourites page lists the school's star links — library resources, forms, policies and handy tools — scraped from the school page.',
+      '**School documentation:** the file tree is shared with the lesson-window resources tree, so folders open and close the same way in both places. Each file carries its own download button next to its name, and PDFs, images and text files preview right on the page instead of only offering a download.',
+      '**Class news:** the class window gets a news feed for that class, fed from the Compass class-activity endpoint. Items cannot be saved or marked read — they just show what the class has posted.',
+      '**Class banner:** the class window carries a soft banner image behind its content.',
+      '**School favourites:** a new Favourites page lists star links on the school page — library resources, forms, policies and handy tools — scraped from the school page.',
     ] } ,
     { h: 'Fixed', items: [
       '**Page margins** now apply on the home page too, not just on pages that happened to cooperate.',
-      '**Chronicle redesign:** entries read as a clean timeline, with a dot on the rail in the rating's colour, the date and author legible, and each entry opening where it sits — in the news column and in the lesson window alike.',
+      '**Chronicle redesign:** entries read as a clean timeline, with a dot on the rail in the rating colour, the date and author legible, and each entry opening where it sits — in the news column and in the lesson window alike.',
     ] } ,
   ] },
   { v: '0.43.7', groups: [
