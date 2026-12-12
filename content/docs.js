@@ -56,38 +56,61 @@ function renderSchoolDocs(container) {
     openBtn.hidden = true;
     if (!node) { previewList.append(el('p', 'muted', 'Nothing here.')); return; }
     breadcrumb.append(el('span', 'doc-crumb', 'School documentation'));
+    const isFolder = node.type === 1;
     previewHead.replaceChildren(el('h3', '', node.name));
-    const kids = node.children ?? [];
-    const files = kids.filter(k => k.type !== 1);     // type 1 = folder per the request list
-    const folders = kids.filter(k => k.type === 1);
-    if (folders.length) {
-      previewList.append(el('h4', 'doc-group', 'Folders'));
-      for (const f of folders) {
-        const row = el('button', 'doc-row');
-        row.append(iconNode('folder'), el('span', '', f.name), el('span', 'doc-count', String((f.children ?? []).length)));
-        row.title = `Open ${f.name}`;
-        row.onclick = () => { selectFolder(f); };
-        previewList.append(row);
+    if (isFolder) {
+      const kids = node.children ?? [];
+      const files = kids.filter(k => k.type !== 1);     // type 1 = folder per the request list
+      const folders = kids.filter(k => k.type === 1);
+      if (folders.length) {
+        previewList.append(el('h4', 'doc-group', 'Folders'));
+        for (const f of folders) {
+          const row = el('button', 'doc-row');
+          row.append(iconNode('folder'), el('span', '', f.name), el('span', 'doc-count', String((f.children ?? []).length)));
+          row.title = `Open ${f.name}`;
+          row.onclick = () => { selectFolder(f); };
+          previewList.append(row);
+        }
       }
-    }
-    if (files.length) {
-      previewList.append(el('h4', 'doc-group', 'Files'));
-      for (const f of files) {
-        const row = el('a', 'doc-row doc-file');
-        row.target = '_blank'; row.rel = 'noopener noreferrer';
-        row.append(iconNode('link'), el('span', '', f.name), el('span', 'doc-meta', f.content ? f.content.filename || '' : ''));
-        row.href = f.content?.url ? f.content.url : (f.content?.fileAssetId ? resourceFileUrl(f.content.fileAssetId, f.id) : '#');
-        previewList.append(row);
-        if (f.content?.url) openBtn.hidden = false;
+      if (files.length) {
+        previewList.append(el('h4', 'doc-group', 'Files'));
+        for (const f of files) {
+          const row = el('a', 'doc-row doc-file');
+          row.target = '_blank'; row.rel = 'noopener noreferrer';
+          row.append(iconNode('link'), el('span', '', f.name), el('span', 'doc-meta', f.content ? f.content.filename || '' : ''));
+          row.href = f.content?.url ? f.content.url : (f.content?.fileAssetId ? resourceFileUrl(f.content.fileAssetId, f.id) : '#');
+          previewList.append(row);
+          if (f.content?.url) openBtn.hidden = false;
+        }
       }
+      if (!files.length && !folders.length) previewList.append(el('p', 'muted', 'This folder is empty.'));
+    } else {
+      // A file was selected: show who shared it and when, plus a download/open link
+      const up = resourceUploader(node);
+      const meta = [];
+      if (up.who) meta.push(`Shared by ${up.who}`);
+      if (up.when) meta.push(up.when);
+      if (meta.length) previewList.append(el('p', 'muted', meta.join(' · ')));
+      const row = el('a', 'doc-row doc-file');
+      row.target = '_blank'; row.rel = 'noopener noreferrer';
+      row.append(iconNode('link'), el('span', '', node.name));
+      row.href = node.content?.url ? node.content.url : (node.content?.fileAssetId ? resourceFileUrl(node.content.fileAssetId, node.id) : '#');
+      previewList.append(row);
+      if (node.content?.url) openBtn.hidden = false;
     }
-    if (!files.length && !folders.length) previewList.append(el('p', 'muted', 'This folder is empty.'));
   };
 
   // Select a folder: show its contents in the preview, and expand it in the tree
   const selectFolder = async f => {
     selectedId = f.id;
     expanded.add(f.id);
+    buildTree(tree, rootNode);
+    setPreview(f);
+  };
+
+  // Select a file: show its details in the preview, and highlight it in the tree
+  const selectFile = f => {
+    selectedId = f.id;
     buildTree(tree, rootNode);
     setPreview(f);
   };
@@ -114,20 +137,25 @@ function renderSchoolDocs(container) {
 
   const buildTree = (wrap, node) => {
     wrap.replaceChildren();
-    const kids = (node.children ?? []).filter(k => k.type === 1);
+    const kids = (node.children ?? []);
     for (const f of kids) {
       const box = el('div', 'doc-node');
       const head = el('button', 'doc-head');
       head.type = 'button';
+      const isFolder = f.type === 1;
       const isExpanded = expanded.has(f.id);
-      const chev = el('span', 'doc-chev'); chev.append(iconNode(isExpanded ? 'up' : 'down'));
+      const chev = el('span', 'doc-chev');
+      if (isFolder) chev.append(iconNode(isExpanded ? 'up' : 'down'));
       const isSelected = selectedId === f.id;
       head.append(chev, el('span', '', f.name));
       if (isSelected) head.classList.add('active');
-      head.onclick = () => { selectFolder(f); };
+      head.onclick = () => {
+        if (isFolder) selectFolder(f);
+        else selectFile(f);
+      };
       box.append(head);
       wrap.append(box);
-      if (isExpanded && f.children) {
+      if (isFolder && isExpanded && f.children) {
         const childrenWrap = el('div', 'doc-children');
         childrenWrap.style.paddingLeft = '18px';
         buildTree(childrenWrap, f);

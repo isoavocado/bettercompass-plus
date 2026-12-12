@@ -1998,13 +1998,13 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .doc-head .doc-chev { flex: none; }
 .doc-children { padding-left: 18px; }
 .doc-preview-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
-.doc-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: 10px 12px; gap: 8px; }
+.doc-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: 10px 12px; gap: 8px; color: var(--text); background: var(--surf); }
 .doc-breadcrumb { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .doc-crumb { font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); }
 .doc-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .doc-preview-head h3 { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); font-weight: 600; }
 .doc-list { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
-.doc-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; text-decoration: none; color: inherit; font-size: calc(13px * var(--fs, 14) / 14); cursor: pointer; }
+.doc-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; text-decoration: none; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); cursor: pointer; }
 .doc-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .doc-row.doc-file { cursor: pointer; }
 .doc-row.doc-file:hover { color: var(--accent); }

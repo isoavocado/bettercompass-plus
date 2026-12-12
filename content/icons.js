@@ -23,6 +23,7 @@ const ICON_EMOJI = {
   chart: '📈', grad: '🎓', book: '📖', star: '⭐', refresh: '↻', radar: '🕸️',
   more: '⋯', menu: '☰', filter: '🔽', external: '↗', globe: '🌐', sliders: '🎚️',
   folder: '📁', tag: '🏷️', trophy: '🏆', pencil: '✏️', swap: '⇄', hourglass: '⌛',
+  up: '▴',
   target: '🎯', heart: '❤️', music: '🎵', mail: '✉️', pin: '📌', shield: '🛡️', id: '🪪',
 };
 

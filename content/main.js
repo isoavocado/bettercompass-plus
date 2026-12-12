@@ -248,7 +248,9 @@
       shellCleanup = () => {};
       await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos()]);
       // demo mode (Settings > Advanced): every Compass service answers with placeholders
-      if (settings.advanced?.demo) enableDemoMode();
+      if (settings.advanced?.demo) {
+        try { enableDemoMode(); } catch (err) { console.warn('[Compass Timetable] demo mode failed to enable', err); }
+      }
 
       host = document.createElement('div');
       host.id = HOST_ID;
