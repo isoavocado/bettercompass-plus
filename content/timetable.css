@@ -648,7 +648,7 @@
 .tt-hour { position: absolute; right: 6px; transform: translateY(-50%); font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tt-lines { position: absolute; left: var(--axis-w, 3.4em); right: 0; top: 0; bottom: 0; pointer-events: none; }
 .tt-line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
-.tt-col { position: relative; border-left: 1px solid var(--line); }
+.tt-col { position: relative; border-left: 1px solid var(--line); height: 100%; }
 .tt-col.today { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .tt-empty { position: absolute; top: 8px; left: 0; right: 0; margin: 0; text-align: center; color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
 .tt-card {
@@ -1521,6 +1521,40 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .lw-date { font-weight: 600; }
 .lw-time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .lw-hero .chips { margin: 2px 0 0; }
+/* the class banner shows in the top section of the class window, beside the subject title */
+.lw-hero.has-banner {
+  background-image: var(--banner);
+  background-size: cover;
+  background-position: center;
+}
+.lw-hero.has-banner::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: color-mix(in srgb, #000 35%, transparent);
+  pointer-events: none;
+}
+.lw-hero.has-banner > * { position: relative; z-index: 1; }
+.lw-hero.has-banner { color: #fff; }
+.lw-hero.has-banner .lw-time, .lw-hero.has-banner .feed-meta { color: color-mix(in srgb, #fff 70%, transparent); }
+
+/* Class news in the class window: items cannot be saved or marked read, but can be opened to read in full */
+.class-news-list { display: flex; flex-direction: column; gap: 8px; }
+.class-news-item {
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
+  background: var(--card); color: var(--text); padding: 10px 12px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.class-news-item:hover { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.class-news-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.class-news-head .feed-title { font-weight: 700; overflow-wrap: anywhere; }
+.class-news-views { flex: none; color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.class-news-text {
+  margin-top: 6px; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.class-news-text.clamped {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.class-news-item.open .class-news-text.clamped { max-height: none; -webkit-line-clamp: unset; overflow: visible; }
 .lw-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .lw-card { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: calc(var(--radius) * .8);
   border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); background: var(--card); min-width: 0; }
@@ -1687,7 +1721,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .tasks-split.no-grades .tasks-side { display: none; }
 /* Both halves scroll with the page: the grades used to stick while the tasks
    scrolled past, which made the bottom of the grade list hard to reach. */
-.tasks-side { position: static; max-height: none; overflow: visible; }
+.tasks-side { position: sticky; top: var(--page-margin); max-height: none; overflow: visible; }
 .tasks-side .grades-card { margin: 0; }
 .tasks-split .tasks-list, .tasks-split .task-group { grid-template-columns: minmax(0, 1fr) !important; margin-top: 0; }
 .tasks-main > .status:first-child:empty { display: none; }

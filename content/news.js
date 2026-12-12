@@ -101,6 +101,7 @@ function normaliseFeedRaw(data) {
     title: htmlToText(it.title),
     html: it.itemContent ?? '',
     text: htmlToText(it.itemContent),
+    viewCount: it.viewCount,
     author: it.overrideCreatorName || it.createdUserName || '',
     creatorId: it.userIdCreator ?? null,
     creatorCode: it.createdUserImportIdentifier || it.creatorImportIdentifier || '',
@@ -401,7 +402,6 @@ function renderNews(container) {
   // It is a section of its own, so it is always here: the "News feed layout" setting
   // only decides how the feed itself is arranged.
   const pageEl = container.closest('.page');
-  if (pageEl) pageEl.style.setProperty('--page-max', '1560px');
   const columns = el('div', 'news-columns show-feed');
   // When the page is too narrow for two panels, the Chronicle gets a switch
   // rather than being pushed below the feed, where it would be miles away.

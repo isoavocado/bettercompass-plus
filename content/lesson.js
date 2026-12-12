@@ -179,29 +179,12 @@ function buildLessonBody(L) {
   body.append(plan);
   body.append(buildResourcesCard(L));
   body.append(buildClassNewsCard(L));
-  body.append(buildChronicleCard());
   return body;
 }
 
-// The school's entries about you, in a panel of their own in the lesson window,
-// on the same timeline the news page uses.
-function buildChronicleCard() {
-  const holder = el('div', 'chronicle-list-host');
-  holder.append(el('p', 'status', 'Loading the chronicle…'));
-  const card = lwCard('📜', 'Chronicle', holder);
-  card.classList.add('lw-chronicle');
-  getChronicleEntries({ count: 20 }).then(items => {
-    if (!items.length) {
-      holder.replaceChildren(el('p', 'status', 'No chronicle entries yet.'));
-      return;
-    }
-    holder.replaceChildren(buildChroniclePanel(items.slice(0, 5)));
-  }).catch(err => holder.replaceChildren(el('p', 'status', `Could not load the chronicle (${err.message}).`)));
-  return card;
-}
-
 // The class's own news feed. These items cannot be saved or marked read, so the card
-// shows them as they are, without the save and read controls.
+// shows them as they are, without the save and read controls. Each item can be clicked
+// to expand and read the full message in place, animated open.
 function buildClassNewsCard(L) {
   const holder = el('div', 'class-news');
   holder.append(el('p', 'status', 'Loading class news…'));
@@ -217,10 +200,27 @@ function buildClassNewsCard(L) {
     const list = el('div', 'class-news-list');
     for (const i of items) {
       const row = el('div', 'class-news-item');
-      row.append(el('div', 'feed-title', i.title || i.text.slice(0, 80) || '(untitled)'), buildMeta(i));
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      row.title = 'Click to read';
+      const head = el('div', 'class-news-head');
+      head.append(el('div', 'feed-title', i.title || i.text.slice(0, 80) || '(untitled)'), buildMeta(i));
+      if (i.viewCount != null) head.append(el('span', 'class-news-views', `👁 ${i.viewCount}`));
+      row.append(head);
       if (i.text) {
-        const p = el('div', 'class-news-text', i.text.slice(0, 400));
-        row.append(p);
+        const bodyText = el('div', 'class-news-text clamped');
+        bodyText.textContent = i.text;
+        const open = () => {
+          const showing = !row.classList.contains('open');
+          animateHeight(bodyText, () => {
+            row.classList.toggle('open');
+            bodyText.classList.toggle('clamped', !showing);
+            row.setAttribute('aria-expanded', String(showing));
+          });
+        };
+        row.onclick = open;
+        row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+        row.append(bodyText);
       }
       list.append(row);
     }
@@ -301,11 +301,20 @@ function openLesson(item, fromEl) {
   const w = makeWindow(root, { name: 'lesson', from: fromEl, onClose: () => { dead = true; closeLessonWindow = null; } });
   closeLessonWindow = w.close;
   w.setTitle(item.subject || item.code || 'Lesson', item.code && item.subject ? item.code : '');
-  // The class's own banner image, low in the background so it never gets in the way.
+  // The class's banner image, shown in the top section of the window with the subject title.
+  let bannerUrl = null;
+  const applyBanner = () => {
+    if (!bannerUrl) return;
+    const hero = detail.querySelector('.lw-hero');
+    if (!hero) return;
+    const clean = bannerUrl.replace(/"/g, '%22');
+    hero.classList.add('has-banner');
+    hero.style.setProperty('--banner', `url("${clean}")`);
+  };
   getActivityHeaderUrl(activityIdOf(item.id)).then(url => {
     if (dead || !url) return;
-    w.win.classList.add('has-banner');
-    w.win.style.setProperty('--banner', `url("${url.replace(/"/g, '%22')}")`);
+    bannerUrl = url;
+    applyBanner();
   }).catch(() => {});
   const spine = [item.fg, item.bg].find(c => /^#[0-9a-f]{6}$/i.test(String(c)));             // the subject's own colour
   if (spine) w.win.style.setProperty('--spine', spine);
@@ -326,6 +335,7 @@ function openLesson(item, fromEl) {
     w.setTitle(L.subject || item.subject || item.code || 'Lesson',
       [L.kind, L.code, L.state].filter(Boolean).join(' · '));
     detail.replaceChildren(buildLessonBody(L));
+    applyBanner();
   };
   const indexOfCurrent = () => sorted.findIndex(x => String(x.instanceId) === current);
   const sync = () => {

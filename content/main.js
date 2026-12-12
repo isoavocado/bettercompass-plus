@@ -95,6 +95,7 @@
 
   let showSeq = 0;                      // guards against two page changes overlapping
   let exitAnims = [];                   // the running exit animation(s), so a new one replaces them
+  let fxEntered = false;                // the page entrance has played at least once
 
   function show(id, allowHidden = false) {
     let view = VIEWS.find(v => v.id === id) ?? VIEWS[0];
@@ -135,7 +136,10 @@
       ui.page.classList.remove('page-fill');
       try {
         dispose = view.render(ui.pageBody, { show, views: VIEWS, pageActions: ui.pageActions }) ?? null;
-        fxEnter(ui.main);
+        // Only animate the entrance on a real page change: re-rendering the same page (a colour
+        // change, a re-fetch, stepping back to it) must not replay the entrance over and over.
+        // The very first show always animates.
+        if (!fxEntered || prevView !== view.id) { fxEnter(ui.main); fxEntered = true; }
         // the view may have added buttons to the page head, which decides whether the
         // head is worth showing at all when the heading lives in the app bar
         const headingInBar = settings.appearance.layout === 'classic';
@@ -566,7 +570,62 @@
       customiseBtn.setAttribute('aria-label', 'Customise BetterCompass');
       customiseBtn.append(iconNode('settings'));
 
-      appActions.append(notifyWrap, customiseBtn, profileWrap, appToggle);
+      // School favourites: a hover/click dropdown of the school's star links, in the top bar between search and notifications.
+      const favWrap = el('div', 'fav-wrap');
+      const favBtn = el('button', 'btn small app-icon-btn fav-btn');
+      favBtn.type = 'button';
+      favBtn.title = 'School favourites';
+      favBtn.setAttribute('aria-label', 'School favourites');
+      favBtn.setAttribute('aria-expanded', 'false');
+      favBtn.append(iconNode('star'));
+      favWrap.append(favBtn);
+      let favDropdown = null, favOutside = null, favOutsideTimer = 0;
+      const closeFavourites = () => {
+        clearTimeout(favOutsideTimer);
+        favOutsideTimer = 0;
+        if (favOutside) document.removeEventListener('click', favOutside);
+        favOutside = null;
+        favDropdown?.remove();
+        favDropdown = null;
+        favBtn.setAttribute('aria-expanded', 'false');
+      };
+      const openFavourites = () => {
+        if (favDropdown) { closeFavourites(); return; }
+        closeNotifications(); closePalette?.(); closeProfile?.(); moreMenuClose();
+        favBtn.setAttribute('aria-expanded', 'true');
+        favDropdown = el('div', 'fav-dropdown guard');
+        favDropdown.setAttribute('role', 'menu');
+        favDropdown.setAttribute('aria-label', 'School favourites');
+        const loading = el('p', 'fav-status', 'Loading favourites…');
+        favDropdown.append(loading);
+        favWrap.append(favDropdown);
+        (async () => {
+          try {
+            const links = await getSchoolFavourites();
+            favDropdown.replaceChildren(...(links.length
+              ? links.map(f => {
+                const b = el('a', 'fav-item');
+                b.href = safeResourceUrl(f.url) || '#';
+                b.target = '_blank'; b.rel = 'noopener noreferrer';
+                b.setAttribute('role', 'menuitem');
+                b.append(el('span', 'fav-item-title', f.title));
+                if (!safeResourceUrl(f.url)) b.style.color = 'var(--muted)';
+                return b;
+              })
+              : [el('div', 'fav-empty', 'No school favourites.')]));
+          } catch { favDropdown.replaceChildren(el('div', 'fav-empty', 'Could not load favourites.')); }
+        })();
+        favOutside = ev => {
+          const path = ev.composedPath?.() ?? [];
+          if (!path.includes(favWrap)) closeFavourites();
+        };
+        favOutsideTimer = setTimeout(() => {
+          favOutsideTimer = 0;
+          if (favOutside) document.addEventListener('click', favOutside);
+        }, 10);
+      };
+      favBtn.onclick = (e) => { e.stopPropagation(); openFavourites(); };
+      appActions.append(favWrap, notifyWrap, customiseBtn, profileWrap, appToggle);
 
       const updateNotifications = async () => {
         await loadNotify();

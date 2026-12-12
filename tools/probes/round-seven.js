@@ -96,14 +96,14 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         { items: items.length, status: news?.querySelector('.status')?.textContent || null });
       check('the class news items have no save control',
         win?.querySelectorAll('.lw-classnews [data-act="save"], .lw-classnews .save-btn').length === 0);
-      const banner = win?.classList.contains('has-banner');
-      const bannerVar = win ? getComputedStyle(win).getPropertyValue('--banner').trim() : '';
-      check('the class window has the class banner', !!banner && bannerVar.includes('Health.svg'),
-        { banner, bannerVar: bannerVar.slice(0, 80) });
-      // the banner is behind the content, at a low opacity
-      const before = getComputedStyle(win, '::before');
-      check('the banner sits behind the window content', before.opacity !== '' && parseFloat(before.opacity) <= 0.2,
-        { opacity: before.opacity, content: before.content });
+      // the class banner shows in the top section (the hero), beside the subject title
+      const winHero = win?.querySelector('.lw-hero');
+      const bannerOnHero = winHero?.classList.contains('has-banner');
+      const bannerVar = winHero ? getComputedStyle(winHero).getPropertyValue('--banner').trim() : '';
+      check('the class window shows the class banner in its top section',
+        !!bannerOnHero && bannerVar.includes('Health.svg'),
+        { bannerOnHero, bannerVar: bannerVar.slice(0, 80) });
+      check('the banner is visible in the top section', !!bannerOnHero && !!bannerVar);
       root()?.querySelector('.win-bar > button:last-child')?.click();
       await sleep(400);
     } else {

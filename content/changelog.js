@@ -6,6 +6,24 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.45.0', groups: [
+    { h: 'Added', items: [
+      '**Class banner:** the subject banner now shows in the top section of the class window, beside the title and date and time, instead of being hidden behind the window.',
+      '**Class news:** the class news feed shows the view count on each item, and clicking an item expands it to read the full message in place, animated, with multi-line paragraphs respected.',
+      '**School favourites:** a hover dropdown of the school’s star links sits in the top bar between search and notifications.',
+      '**Sounds settings:** sounds now has its own settings tab.',
+    ] } ,
+    { h: 'Fixed', items: [
+      '**News feed width:** the news feed page no longer forces its own max width, so the page margin and max width settings apply again.',
+      '**Calendar week view:** fills the whole page viewport instead of leaving the bottom half empty.',
+      '**Entrance animation:** plays once when you open a page instead of replaying on every re-render, which was most noticeable on the learning tasks page.',
+      '**Learning tasks:** the grades side stays visible while you scroll the tasks, so the left side is no longer left empty.',
+      '**Demo mode:** the class news and class banner endpoints are mocked, so demo mode no longer breaks the interface after a reload.',
+    ] } ,
+    { h: 'Removed', items: [
+      '**Chronicle in the class window:** the Chronicle no longer appears in the class window; it stays on the news page, where it reads as a clean timeline.',
+    ] } ,
+  ] },
   { v: '0.44.1', groups: [
     { h: 'Fixed', items: [
       '**The extension now loads again:** the changelog text used unescaped apostrophes inside single-quoted strings, which broke extension startup so nothing appeared and the custom-view toggle never showed. Re-installing this version restores the interface.',

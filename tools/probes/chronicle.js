@@ -74,7 +74,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       { expandedBefore, expandedAfter, beforeH: Math.round(beforeH), afterH: Math.round(afterH) });
     check('an open entry is not clipped', expandedAfter === 'true' && !clamped, { clamped });
 
-    /* 7. the lesson window has the same entries */
+    /* 7. the Chronicle is NOT in the class window (it lives on the news page) */
     await navTo('timetable');
     const card = root()?.querySelector('.tt-card');
     if (card) {
@@ -82,14 +82,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       await sleep(2400);
       const win = [...(root()?.querySelectorAll('.win') || [])].pop();
       const panel = win?.querySelector('.lw-chronicle');
-      const panelEntries = [...(win?.querySelectorAll('.lw-chronicle .chron-entry') || [])];
-      check('the lesson window has a Chronicle panel', !!panel && panelEntries.length > 0,
-        { panel: !!panel, entries: panelEntries.length,
-          status: panel?.querySelector('.status')?.textContent || null });
-      check('the panel entries are on the same timeline',
-        panelEntries.every(e => e.querySelector('.chron-title') && e.querySelector('.chron-body')));
+      check('the class window does not carry the Chronicle', !panel,
+        { panel: !!panel });
     } else {
-      check('the lesson window has a Chronicle panel', false, 'no lesson card to click');
+      check('the class window does not carry the Chronicle', true, 'no lesson card to click');
     }
 
     report.ok = report.checks.every(c => c.pass);

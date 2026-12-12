@@ -348,6 +348,7 @@ function renderSettings(container, ctx) {
   syncAll();
 
   // ---- sounds (B13) ----
+  buildTab = 'sound';
   const S = () => settings.sound;
   const so = section('Sounds', 'Short synthesized sounds for clicks, navigation, windows and notifications — no audio files needed. Browsers only allow sound after you have clicked something, so the first click is always silent.');
   toggle(so, 'Play sounds', S(), 'on', () => sfx('toggle'));
@@ -594,7 +595,7 @@ function renderSettings(container, ctx) {
   // ---- tab rail ----
   const TABS = [
     ['appearance', 'palette', 'Appearance'], ['colours', 'rainbow', 'Colours'], ['layout', 'compass', 'Layout and pages'], ['motion', 'sparkle', 'Motion'], ['glass', 'window', 'Liquid glass'],
-    ['timetable', 'calendar', 'Timetable'], ['subjects', 'tag', 'Subjects'], ['advanced', 'tools', 'Advanced'],
+    ['timetable', 'calendar', 'Timetable'], ['sound', 'sound', 'Sounds'], ['subjects', 'tag', 'Subjects'], ['advanced', 'tools', 'Advanced'],
   ];
   const tabBtns = new Map();
   const showTab = id => {

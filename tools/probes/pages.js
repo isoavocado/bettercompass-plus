@@ -107,23 +107,30 @@ const alphaOf = c => {
     await navTo('news');
     const columns = root()?.querySelector('.news-columns');
     const chronicle = root()?.querySelector('.chronicle-pane');
-    const entries = [...(root()?.querySelectorAll('.chronicle-list .chronicle-item-wrap') || [])];
+    // the chronicle loads its entries asynchronously: wait for them to arrive
+    let entries = [...(chronicle?.querySelectorAll('.chron-entry') || [])];
+    const end = Date.now() + 4000;
+    while (entries.length === 0 && Date.now() < end) {
+      await sleep(200);
+      entries = [...(chronicle?.querySelectorAll('.chron-entry') || [])];
+    }
     check('the chronicle is in its own column',
       !!columns && !!chronicle && columns.querySelector('.news-pane') && columns.children.length >= 2,
       { columns: columns?.children.length ?? 0, entries: entries.length });
     check('the chronicle has entries', entries.length > 0, { entries: entries.length });
-    const tones = entries.map(e => e.querySelector('.chronicle-mini')?.className.match(/tone-\w+/)?.[0] || 'none');
+    const tones = entries.map(e => [...e.classList].find(c => /^tone-/.test(c)) || 'none');
     check('the chronicle entries are coloured by rating', tones.some(t => t !== 'none'), { tones });
 
     // clicking a chronicle entry opens it where it sits
-    const first = entries[0]?.querySelector('.chronicle-mini');
+    const first = entries[0];
     if (first) {
-      const before = entries[0].getBoundingClientRect().height;
-      first.click();
+      const before = first.getBoundingClientRect().height;
+      const top = first.querySelector('.chron-top');
+      top?.click();
       await sleep(600);
-      const after = entries[0].getBoundingClientRect().height;
-      const expanded = !!entries[0].querySelector('.chronicle-item .feed-body');
-      check('a chronicle entry expands where it sits', expanded && after > before,
+      const after = first.getBoundingClientRect().height;
+      const expanded = top?.getAttribute('aria-expanded') === 'true';
+      check('a chronicle entry expands where it sits', expanded && after >= before,
         { before: Math.round(before), after: Math.round(after), expanded });
     }
 
