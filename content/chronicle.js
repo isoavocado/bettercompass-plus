@@ -1,6 +1,14 @@
 // The Chronicle: the school's record of commendations, detentions and other
-// entries about you. It sits beside the news feed and is built from the same
-// parts, so it looks and behaves like a news item.
+// entries about you.
+//
+// It used to be built out of the news feed's own parts, so every entry inherited
+// the news item's layout: an avatar, a title bar, a body that was clipped and
+// then opened in place. On its own, in a narrow column, that read as a wall of
+// near-identical cards.
+//
+// It is a timeline now. Each entry is a row on a rail, marked with a dot in the
+// rating's colour, with the date, the author and the category on one line under
+// the title and the points on the other side of it.
 //
 // A Compass service answers with one group per entry; each group holds the
 // entry itself, with the text in `inputFields` ("Overview" and "Details").
@@ -43,91 +51,85 @@ function normaliseChronicle(data) {
   return out;
 }
 
-// The entry itself: the same shape as a news item, with the rating in the colour.
-function buildChronicleCard(item, { expanded = false } = {}) {
-  const card = el('article', `card feed-item chronicle-item ${chronicleTone(item.rating)}`);
+// "2 points", "1 point", "-1 point": the sign is kept, because a negative number
+// of points is the point of some of these entries.
+function chroniclePoints(points) {
+  const n = Number(points) || 0;
+  if (!n) return '';
+  const sign = n > 0 ? '+' : '−';
+  return `${sign}${Math.abs(n)} point${Math.abs(n) === 1 ? '' : 's'}`;
+}
 
-  const head = el('div', 'feed-head');
-  const who = el('div', 'feed-who');
-  who.append(el('div', 'feed-title', item.title));
-  const meta = el('div', 'feed-meta');
-  if (item.author) meta.append(el('span', '', item.author));
+// One entry on the timeline: a dot on the rail, then the entry itself.
+function buildChronicleEntry(item, { expanded = false, onToggle = null } = {}) {
+  const entry = el('article', `chron-entry ${chronicleTone(item.rating)}`);
+
+  const dot = el('span', 'chron-dot');
+  dot.setAttribute('aria-hidden', 'true');
+  entry.append(dot);
+
+  const main = el('div', 'chron-main');
+
+  // the heading: the title, the points, the chevron that opens the entry, and
+  // under it the date, the author and the category. It is all one button, so
+  // the whole heading opens the entry.
+  const top = el('button', 'chron-top');
+  top.type = 'button';
+  top.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  const titleRow = el('span', 'chron-title-row');
+  titleRow.append(el('span', 'chron-title', item.title));
+  const points = chroniclePoints(item.points);
+  if (points) titleRow.append(el('span', 'chron-points', points));
+  top.append(titleRow);
+
+  const chev = el('span', 'chron-chev');
+  chev.setAttribute('aria-hidden', 'true');
+  chev.textContent = '▾';
+  top.append(chev);
+
+  // when it happened, who did it, and under what name
+  const meta = el('span', 'chron-meta');
   const when = fmtDate(item.date);
-  if (when) meta.append(document.createTextNode((item.author ? ' · ' : '') + when));
-  who.append(meta);
-  head.append(buildAvatar(item), who);
-  if (item.points) {
-    head.append(el('span', 'chip chronicle-points',
-      `${item.points} point${item.points === 1 ? '' : 's'}`));
-  }
-  card.append(head);
+  if (when) meta.append(el('span', 'chron-when', when));
+  if (item.author) meta.append(el('span', 'chron-author', item.author));
+  if (item.category) meta.append(el('span', 'chron-cat', item.category));
+  if (meta.childNodes.length) top.append(meta);
+  main.append(top);
 
-  const body = el('div', 'feed-body');
+  const body = el('div', 'chron-body');
   body.textContent = item.text || '(no details)';
-  body.classList.toggle('expanded', expanded);
+  main.append(body);
+
+  // the whole heading opens the entry, in place: the timeline keeps its shape
+  const setOpen = open => {
+    top.setAttribute('aria-expanded', open ? 'true' : 'false');
+    entry.classList.toggle('open', open);
+    onToggle?.(open, item);
+  };
+  top.onclick = e => {
+    if (e.target.closest('a')) return;
+    animateHeight(body, () => setOpen(!entry.classList.contains('open')));
+  };
+
+  // a long entry is clipped until it is opened
   if (!expanded) {
-    body.onclick = e => {
-      if (e.target.closest('a')) return;
-      animateHeight(body, () => body.classList.toggle('expanded'));
-    };
     requestAnimationFrame(() => {
       if (body.scrollHeight > body.clientHeight + 4) body.classList.add('clamped');
     });
+  } else {
+    entry.classList.add('open');
   }
-  card.append(body);
-
-  if (item.category) card.append(el('div', 'feed-meta chronicle-category', item.category));
-  return card;
-}
-
-// A chronicle entry in the list: it reads like a news item and opens where it
-// sits, instead of swapping the whole panel for a reader.
-function buildChronicleItem(item, { onToggle } = {}) {
-  const wrap = el('div', 'chronicle-item-wrap');
-  const draw = open => {
-    if (open) {
-      const card = buildChronicleCard(item, { expanded: true });
-      card.classList.add('in-widget');
-      const collapse = el('button', 'btn small', 'Collapse ▴');
-      collapse.onclick = () => { onToggle?.(false); animateHeight(wrap, () => draw(false)); };
-      const bar = el('div', 'feed-expand-bar');
-      bar.append(collapse);
-      wrap.replaceChildren(card, bar);
-    } else {
-      const row = el('div', `feed-mini expandable chronicle-mini ${chronicleTone(item.rating)}`);
-      row.tabIndex = 0;
-      row.setAttribute('role', 'button');
-      row.title = 'Click to read';
-      const who = el('div', 'feed-who');
-      who.append(el('div', 'feed-title', item.title));
-      const meta = el('div', 'feed-meta');
-      if (item.author) meta.append(el('span', '', item.author));
-      const when = fmtDate(item.date);
-      if (when) meta.append(document.createTextNode((item.author ? ' · ' : '') + when));
-      who.append(meta);
-      row.append(buildAvatar(item), who);
-      if (item.points) {
-        row.append(el('span', 'chip chronicle-points',
-          `${item.points} point${item.points === 1 ? '' : 's'}`));
-      }
-      row.append(el('span', 'expand-hint', 'Read ▾'));
-      const go = () => { onToggle?.(true); animateHeight(wrap, () => draw(true)); };
-      row.onclick = go;
-      row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
-      wrap.replaceChildren(row);
-    }
-  };
-  draw(false);
-  return wrap;
+  entry.append(main);
+  return entry;
 }
 
 // The panel: a list of entries, each of which opens where it sits, the same
-// way a news item does.
+// way a news item does. New entries are added to the end of the timeline as
+// they arrive, so an entry that was opened stays open.
 function renderChronicle(container) {
   const ac = new AbortController();
   const PAGE = 20;
-  let items = [], done = false, busy = false, gen = 0, lastDay = '';
-  const open = new Set();
+  let items = [], done = false, busy = false, gen = 0, lastLabel = null, currentGroup = null;
 
   const pane = el('section', 'chronicle-pane glass');   // glass, so the liquid-glass layer draws it like the feed's cards
   const head = el('header', 'chronicle-head');
@@ -142,7 +144,7 @@ function renderChronicle(container) {
 
   async function loadPage(reset) {
     if (reset) {
-      gen++; items = []; done = false; lastDay = ''; open.clear();
+      gen++; items = []; done = false; lastLabel = null; currentGroup = null;
       list.replaceChildren();
     } else if (busy || done) return;
     const my = gen;
@@ -156,13 +158,16 @@ function renderChronicle(container) {
       items.push(...got);
       for (const item of got) {
         const label = dayHeading(item.date);
-        if (label !== lastDay) { list.append(el('h3', 'day-head', label)); lastDay = label; }
-        const key = String(item.id ?? items.length);
-        const node = buildChronicleItem(item, {
-          onToggle: state => { if (state) open.add(key); else open.delete(key); },
-        });
-        if (open.has(key)) node.querySelector('.expandable')?.click();
-        list.append(node);
+        if (label !== lastLabel) {
+          const group = el('section', 'chron-day-group');
+          group.append(el('h3', 'chron-day', label));
+          const rows = el('div', 'chron-day-entries');
+          group.append(rows);
+          list.append(group);
+          currentGroup = rows;
+          lastLabel = label;
+        }
+        currentGroup.append(buildChronicleEntry(item));
       }
       done = got.length < PAGE;
       status.textContent = items.length ? '' : 'No chronicle entries.';
@@ -187,4 +192,24 @@ function renderChronicle(container) {
   loadPage(true);
 
   return () => { ac.abort(); };
+}
+
+// The same entries, for a panel inside a window: a plain list, no day headings.
+function buildChroniclePanel(items) {
+  const list = el('div', 'chronicle-list chronicle-list-compact');
+  list.setAttribute('aria-label', 'Chronicle entries');
+  for (const item of items) list.append(buildChronicleEntry(item));
+  return list;
+}
+
+// The chronicle, cached for a minute: the news page and every lesson window
+// ask for it, and Compass does not need to be asked twice at once.
+let chronicleCache = null;
+let chronicleCacheAt = 0;
+async function getChronicleEntries({ maxAge = 60000, count = 20 } = {}) {
+  if (chronicleCache && Date.now() - chronicleCacheAt < maxAge) return chronicleCache;
+  const data = await fetchChronicle({ start: 0, pageSize: count });
+  chronicleCache = normaliseChronicle(data);
+  chronicleCacheAt = Date.now();
+  return chronicleCache;
 }

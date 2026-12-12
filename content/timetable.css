@@ -800,6 +800,14 @@
 
 .win { animation: var(--win-in) calc(.3s * var(--tk)) var(--ease); }
 .win.closing { pointer-events: none; animation: fx-win-out calc(.2s * var(--tk)) var(--ease) forwards; }
+/* The class's banner image, behind the window's contents at a low opacity: there to be
+   noticed, not to be read over. */
+.win.has-banner::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background-image: var(--banner); background-size: cover; background-position: center;
+  opacity: .1;
+}
+.win.has-banner > * { position: relative; z-index: 1; }
 /* The window grows out of the thing that was clicked (like an app opening on a phone): it starts small over
    the source and expands into place. The offsets and the starting scale are set per window in window.js. */
 @keyframes fx-win-grow {
@@ -955,7 +963,7 @@
   background: var(--surf); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line));
   border-radius: var(--radius); padding: 12px 14px;
 }
-.chronicle-list { display: flex; flex-direction: column; gap: var(--gap); }
+.chronicle-list { display: flex; flex-direction: column; }
 /* a pane that is not wide enough for an index and a reader shows them one above the other */
 @container pane (max-width: 640px) {
   .news-pane .feed-split, .chronicle-pane .feed-split { grid-template-columns: minmax(0, 1fr); }
@@ -970,26 +978,80 @@
   .news-columns.show-feed .chronicle-pane { display: none; }
   .news-columns.show-chronicle .news-pane { display: none; }
 }
-.chronicle-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.chronicle-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
 .chronicle-title { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); letter-spacing: .02em; }
 .chronicle-head .muted { font-size: calc(12px * var(--fs, 14) / 14); }
-.chronicle-list { display: flex; flex-direction: column; gap: var(--gap); }
-.chronicle-item-wrap { display: block; min-width: 0; }
-.chronicle-mini { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; max-width: 100%; min-width: 0; border-left: 3px solid var(--tone, transparent); padding-left: 8px; }
-.chronicle-mini .feed-who { flex: 1; min-width: 0; overflow: hidden; }
-.chronicle-mini .feed-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chronicle-mini .avatar { width: 30px; height: 30px; font-size: calc(11px * var(--fs, 14) / 14); }
-.chronicle-mini .expand-hint { flex: none; }
-.chronicle-points { --chip: var(--tone, var(--muted)); flex: none; font-weight: 600; }
+
+/* the Chronicle is a timeline: a day, then its entries on a rail, each one
+   marked with a dot in the rating's colour. */
+.chronicle-list { display: flex; flex-direction: column; gap: 14px; }
+.chron-day-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chron-day {
+  margin: 0; padding: 0 0 0 22px;
+  font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted);
+}
+.chron-day-entries { position: relative; display: flex; flex-direction: column; gap: 8px; padding-left: 22px; }
+.chron-day-entries::before {
+  content: ''; position: absolute; left: 5px; top: 10px; bottom: 10px; width: 2px;
+  background: var(--line); border-radius: 2px;
+}
+.chron-entry {
+  position: relative; min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--tone, var(--muted)) 30%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone, var(--muted)) 8%, transparent);
+  padding: 9px 11px 10px;
+}
+/* the dot on the rail: the rating's colour, and the only strong mark */
+.chron-entry .chron-dot {
+  position: absolute; left: -20px; top: 14px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--tone, var(--muted));
+  box-shadow: 0 0 0 3px var(--surf, var(--bg));
+}
+.chron-main { min-width: 0; }
+.chron-top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%;
+  padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.chron-title-row { display: flex; align-items: baseline; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.chron-title { font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.chron-points {
+  flex: none; padding: 1px 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--tone, var(--muted)) 20%, transparent);
+  color: var(--text); font-size: calc(12px * var(--fs, 14) / 14); font-weight: 650; white-space: nowrap;
+}
+.chron-chev {
+  flex: none; margin-left: auto; color: var(--muted); font-size: calc(11px * var(--fs, 14) / 14);
+  transition: transform .18s ease;
+}
+.chron-entry.open .chron-chev { transform: rotate(180deg); }
+.chron-meta {
+  flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 3px 8px;
+  color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14);
+}
+.chron-cat { font-style: italic; }
+/* the date stays quiet, the author is worth reading */
+.chron-when { color: var(--muted); }
+.chron-author { color: var(--text); font-weight: 600; }
+.chron-body {
+  margin-top: 6px; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); line-height: 1.5;
+  white-space: pre-line; overflow-wrap: anywhere;
+}
+.chron-body.clamped {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.chron-entry.open .chron-body.clamped { display: block; -webkit-line-clamp: unset; }
 /* the rating gives the entry its colour: green, amber, red or grey */
-.chronicle-item.tone-ok { --tone: #2e9e5b; }
-.chronicle-item.tone-warn { --tone: #d9a400; }
-.chronicle-item.tone-bad { --tone: #d64545; }
-.chronicle-item.tone-none { --tone: #8a8f98; }
-.chronicle-item .feed-title { color: var(--text); }
-.chronicle-reader .chronicle-item { border-left: 4px solid var(--tone, transparent); }
-.chronicle-reader .chronicle-item .feed-body { white-space: pre-line; }
-.chronicle-category { margin-top: 8px; opacity: .8; }
+.chron-entry.tone-ok { --tone: #2e9e5b; }
+.chron-entry.tone-warn { --tone: #d9a400; }
+.chron-entry.tone-bad { --tone: #d64545; }
+.chron-entry.tone-none { --tone: #8a8f98; }
+/* a plain list, for a panel inside a window: no day headings, no rail */
+.chronicle-list-compact { gap: 8px; }
+.chronicle-list-compact .chron-entry { border-radius: 10px; }
+.chronicle-list-compact .chron-entry .chron-dot { display: none; }
 :host([data-listcols="1"]) :is(.tasks-list, .task-group, .staff-list) { grid-template-columns: minmax(0, 1fr); }
 :host([data-listcols="2"]) :is(.tasks-list, .task-group, .staff-list) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 :host([data-listcols="3"]) :is(.tasks-list, .task-group, .staff-list) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1475,6 +1537,14 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 
 /* ---------- class resources (the folder tree inside the lesson window) ---------- */
 .lw-res { min-width: 0; }
+/* the class's own news feed */
+.lw-classnews { min-width: 0; }
+.class-news { display: flex; flex-direction: column; gap: 8px; }
+.class-news-list { display: flex; flex-direction: column; gap: 10px; }
+.class-news-item { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 4%, transparent); border-left: 3px solid var(--accent); }
+.class-news-item .feed-title { font-weight: 600; }
+.class-news-text { font-size: calc(13px * var(--fs, 14) / 14); color: var(--muted); overflow-wrap: anywhere; }
 .res-tree { display: flex; flex-direction: column; gap: 6px; }
 .res-folder { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surf); }
 .res-head {
@@ -1676,7 +1746,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 @container main (max-width: 700px) { .tw-win .win-body { grid-template-columns: minmax(0, 1fr); } }
 
 /* news: a heading per day */
-.feed > .day-head, .chronicle-list > .day-head {
+.feed > .day-head {
   align-self: flex-start; margin: 10px 0 -2px; padding: 3px 9px;
   font-size: calc(14px * var(--fs, 14) / 14); font-weight: 600; color: var(--bc-safe-text);
   /* the date can sit over a background image or a glass panel, so it gets its own
@@ -2026,19 +2096,32 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 
 /* ---------- School documentation page (item 14) ---------- */
 .doc-page { display: flex; flex-direction: column; gap: 10px; }
+/* ---------- school favourites ---------- */
+.fav-page { display: flex; flex-direction: column; gap: 10px; }
+.fav-list { display: flex; flex-direction: column; gap: 4px; }
+.fav-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px;
+  color: var(--text); text-decoration: none; }
+.fav-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.fav-row .ico { flex: none; width: 1.1em; color: var(--muted); }
+.fav-name { font-weight: 600; }
+.fav-url { margin-left: auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); }
 .doc-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0 2px; }
 .doc-title { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
 .doc-search { flex: none; width: 260px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surf); color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); }
 .doc-body { display: flex; flex: 1; min-height: 0; gap: 8px; }
 .doc-tree-wrap { flex: none; width: min(26rem, 45%); display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
 .doc-tree { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
-.doc-node { margin-bottom: 4px; }
-.doc-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); text-align: left; cursor: pointer; }
-.doc-head:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.doc-head.active { background: color-mix(in srgb, var(--accent) 15%, transparent); border-left: 3px solid var(--accent); padding-left: 5px; }
-.doc-head .doc-chev { flex: none; display: inline-block; transition: transform 0.25s var(--ease, ease); }
-.doc-chev-open { transform: rotate(180deg); }
-.doc-children { padding-left: 18px; }
+/* The tree itself is the shared one (tree.js): the same folders, chevrons and animation the
+   class resources use in the lesson window. */
+.doc-tree .res-tree { gap: 4px; }
+.doc-tree .res-folder { background: transparent; border-color: transparent; }
+.doc-tree .res-folder:has(.res-head.active) { border-color: var(--line); background: var(--surf); }
+.doc-tree .res-head { padding: 5px 8px; font-size: calc(13px * var(--fs, 14) / 14); }
+.doc-tree .res-head.active { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.doc-tree .res-body { padding: 2px 4px 6px 10px; border-top: 0; }
+.doc-tree .res-file { padding: 4px 8px; font-size: calc(13px * var(--fs, 14) / 14); }
+.doc-tree .res-file.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .doc-preview-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
 .doc-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: 10px 12px; gap: 8px; color: var(--text); background: var(--surf); }
 .doc-breadcrumb { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
@@ -2050,14 +2133,17 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .doc-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .doc-row.doc-file { cursor: pointer; }
 .doc-row.doc-file:hover { color: var(--accent); }
-.doc-row .doc-count, .doc-row .doc-meta { margin-left: auto; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); }
-/* file/folder type icon in the tree */
-.doc-node .doc-chev { flex: none; display: inline-block; width: 1.4em; text-align: center; }
+/* the name takes the space, so the count, the meta and the button sit at the end */
+.doc-row .doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-row .doc-count, .doc-row .doc-meta { font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); white-space: nowrap; }
+.doc-row .btn { flex: none; }
 /* file preview meta info */
 .doc-preview-meta { font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); margin-bottom: 6px; }
-/* file preview action buttons and download link */
-.doc-preview-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; border-top: 1px solid var(--page-line); padding-top: 8px; }
-.doc-preview-actions .doc-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* the preview of a file that can be shown as it is */
+.doc-stage { display: flex; flex-direction: column; min-height: 0; }
+.doc-stage .doc-frame { width: 100%; height: min(60vh, 520px); border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.doc-stage .doc-image { max-width: 100%; max-height: min(60vh, 520px); object-fit: contain; align-self: center; border-radius: 8px; background: var(--card); }
+.doc-stage .doc-text { max-height: min(60vh, 520px); overflow: auto; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: calc(12px * var(--fs, 14) / 14) / 1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
 .doc-preview-actions .doc-row.doc-file { color: var(--accent); font-weight: 600; }
 .doc-preview-actions .doc-row.doc-file:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .doc-group { margin: 8px 4px 2px; font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .04em; color: var(--muted); text-transform: uppercase; }

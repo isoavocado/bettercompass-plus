@@ -52,6 +52,25 @@ PAGE = """<!doctype html>
   <p>Mock school portal (probe harness).</p>
   <div class="row"></div><div class="row"></div><div class="row"></div>
 </div>
+<!-- the school's favourites (the star menu), as the real Compass page carries it -->
+<nav id="mnuContainer">
+  <ul>
+    <li><span aria-label="Favourite" title="Favourite" class="fa-star">&#9733;</span>
+      <ul>
+        <li><a href="https://beyondblue.org.au">Beyond Blue</a></li>
+        <li><a href="https://boxofbooks.io">Box of Books</a></li>
+        <li><a href="https://clickviewapp.com">ClickView</a></li>
+        <li><a href="https://headspace.org.au">Headspace</a></li>
+        <li><a href="https://concordinfiniti.com">Library</a></li>
+        <li><a href="https://lifeline.org.au">Lifeline</a></li>
+        <li><a href="https://onguardv3.com.au">OnGuard</a></li>
+        <li><a href="https://educatorimpact.com">Pulse</a></li>
+        <li><a href="https://office.com">VCE - SAC Reschedule Form</a></li>
+        <li><a href="javascript:void(0)">More</a></li>
+      </ul>
+    </li>
+  </ul>
+</nav>
 </body>
 </html>
 """
@@ -135,6 +154,88 @@ def feed_items():
             "userIdCreator": 902, "createdUserImportIdentifier": "SMI002",
         },
     ]
+
+
+def class_feed_items():
+    """A class's own news feed: the same shape as the main feed, but the items cannot be saved."""
+    now = dt.datetime.now()
+    return [
+        {
+            "feedItemId": 67120, "newsFeedItemId": 5983, "title": "Science fair on Friday",
+            "itemContent": "<p>Bring your project along. Parents are welcome from 4pm.</p>",
+            "createdTimestamp": now.isoformat(), "start": now.isoformat(),
+            "userIdCreator": 7785, "userPhotoPath": "",
+            "overrideCreatorName": None, "tags": [{"name": "Class News"}],
+            "isRead": True, "isSaved": False, "isPriority": False, "isViewed": True,
+            "canComment": False, "canReact": False, "commentCount": 0, "comments": [],
+            "reactionCount": [], "viewCount": 57, "attachments": [], "poll": None,
+            "chronicleEntryId": None, "feedItemIdParent": None, "feedItems": None,
+            "sourceSchoolId": None,
+        },
+        {
+            "feedItemId": 67121, "newsFeedItemId": 5984, "title": "Homework reminder",
+            "itemContent": "<p>Chapter 4 questions are due Monday.</p>",
+            "createdTimestamp": (now - dt.timedelta(days=1)).isoformat(),
+            "start": (now - dt.timedelta(days=1)).isoformat(),
+            "userIdCreator": 7786, "userPhotoPath": "",
+            "overrideCreatorName": None, "tags": [{"name": "Class News"}],
+            "isRead": True, "isSaved": False, "isPriority": False, "isViewed": True,
+            "canComment": False, "canReact": False, "commentCount": 0, "comments": [],
+            "reactionCount": [], "viewCount": 12, "attachments": [], "poll": None,
+            "chronicleEntryId": None, "feedItemIdParent": None, "feedItems": None,
+            "sourceSchoolId": None,
+        },
+    ]
+
+
+def school_favourites():
+    """The links the school has favourited, as the star menu on the Compass home page."""
+    return [
+        {"title": "Beyond Blue", "url": "https://beyondblue.org.au"},
+        {"title": "Box of Books", "url": "https://boxofbooks.io"},
+        {"title": "ClickView", "url": "https://clickviewapp.com"},
+        {"title": "Headspace", "url": "https://headspace.org.au"},
+        {"title": "Library", "url": "https://concordinfiniti.com"},
+        {"title": "Lifeline", "url": "https://lifeline.org.au"},
+        {"title": "OnGuard", "url": "https://onguardv3.com.au"},
+        {"title": "Pulse", "url": "https://educatorimpact.com"},
+        {"title": "VCE - SAC Reschedule Form", "url": "https://office.com"},
+    ]
+
+
+def school_documentation():
+    """The school's documentation tree, in the shape Wiki.svc/GetSchoolDocumentationNode answers."""
+    now = dt.datetime.now()
+    stamp = now.isoformat()
+    return {
+        "id": 1, "name": "School documents", "type": 0,
+        "children": [
+            {"id": 11, "name": "Policies", "type": 1, "children": [
+                {"id": 111, "name": "Attendance policy.pdf", "type": 4,
+                 "content": {"fileAssetId": "asset-pol1", "filename": "Attendance policy.pdf"},
+                 "createdByUsername": "Mrs Patel", "createdTimestamp": stamp},
+                {"id": 112, "name": "Behaviour code.docx", "type": 4,
+                 "content": {"fileAssetId": "asset-pol2", "filename": "Behaviour code.docx"},
+                 "createdByUsername": "Mr Nguyen",
+                 "createdTimestamp": (now - dt.timedelta(days=1)).isoformat()},
+            ]},
+            {"id": 12, "name": "Curriculum", "type": 1, "children": [
+                {"id": 121, "name": "Year 8 overview.txt", "type": 4,
+                 "content": {"fileAssetId": "asset-cur1", "filename": "Year 8 overview.txt"},
+                 "createdByUsername": "Head of Learning",
+                 "createdTimestamp": (now - dt.timedelta(days=20)).isoformat()},
+                {"id": 122, "name": "Science program.pdf", "type": 4,
+                 "content": {"url": "https://example.com/science.pdf"},
+                 "createdByUsername": "Head of Learning",
+                 "createdTimestamp": (now - dt.timedelta(days=20)).isoformat()},
+            ]},
+            {"id": 13, "name": "Forms", "type": 1, "children": [
+                {"id": 131, "name": "Excursion consent.pdf", "type": 4,
+                 "content": {"fileAssetId": "asset-form1", "filename": "Excursion consent.pdf"},
+                 "createdByUsername": "Office", "createdTimestamp": stamp},
+            ]},
+        ],
+    }
 
 
 def learning_tasks():
@@ -392,11 +493,24 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        # a lesson plan file (Services/FileAssets.svc/DownloadFile): a small HTML document
+        # a shared file (Services/FileAssets.svc/DownloadFile): the lesson plan, a PDF or a text file
         if path.startswith("/Services/FileAssets.svc/DownloadFile"):
-            body = lesson_plan_html()
+            file_id = ""
+            if "?" in self.path:
+                for pair in self.path.split("?", 1)[1].split("&"):
+                    if pair.startswith("id="):
+                        file_id = pair[3:]
+            if file_id == "asset-cur1":
+                body = b"Year 8 overview\n\nTerm 1 topics, assessment dates and the reading list."
+                ctype = "text/plain; charset=utf-8"
+            elif file_id in ("asset-pol1", "asset-form1"):
+                body = b"%PDF-1.4\n% mock pdf for " + file_id.encode() + b"\n"
+                ctype = "application/pdf"
+            else:
+                body = lesson_plan_html()
+                ctype = "text/html; charset=utf-8"
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -454,6 +568,15 @@ class Handler(BaseHTTPRequestHandler):
                               "userPreferredName": "Test", "userDisplayCode": "139995",
                               "userYearLevel": "Year 9", "userYearLevelId": 9,
                               "userFormGroup": "9A", "userCampus": "Main campus"}})
+            return
+        if path.endswith("GetFeedItemsByActivityId"):
+            self._send({"d": class_feed_items()})
+            return
+        if path.endswith("GetHeaderImageUrlByActivityId"):
+            self._send({"d": "assetPath/Pix/ActivityHeader/Health.svg"})
+            return
+        if path.endswith("GetSchoolDocumentationNode"):
+            self._send({"d": school_documentation()})
             return
         self._send({"d": []})
 

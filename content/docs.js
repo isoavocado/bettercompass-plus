@@ -1,13 +1,17 @@
 // ---- School Documentation (item 14) ----
 // Left: the school's document tree. Right: the selected folder's contents / a file preview.
 // POST /Services/Wiki.svc/GetSchoolDocumentationNode?sessionstate=readonly  body "{}"
+//
+// The tree is the shared one (see tree.js) — the same tree the class resources use in the
+// lesson window, so it behaves and animates the same way in both places.
 
-// Service data may contain a shared web address. Only HTTP(S) links are safe to open.
-function safeResourceUrl(raw) {
-  try {
-    const u = new URL(String(raw ?? ''), location.origin);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : '';
-  } catch { return ''; }
+// A file that can be shown in the browser as it is: a PDF, an image or plain text.
+function docPreviewKind(node) {
+  const name = String(node?.content?.filename || node?.name || '').toLowerCase();
+  if (/\.pdf$/.test(name)) return 'pdf';
+  if (/\.(png|jpe?g|gif|webp|bmp|svg)$/.test(name)) return 'image';
+  if (/\.(txt|md|csv|json|xml|log)$/.test(name)) return 'text';
+  return '';
 }
 
 function renderSchoolDocs(container) {
@@ -25,34 +29,28 @@ function renderSchoolDocs(container) {
   page.append(body);
 
   const treeWrap = el('div', 'doc-tree-wrap');
-  const tree = el('div', 'doc-tree');
-  tree.append(el('p', 'status', 'Loading documentation…'));
-  treeWrap.append(tree);
+  const treeHost = el('div', 'doc-tree');
+  treeHost.append(el('p', 'status', 'Loading documentation…'));
+  treeWrap.append(treeHost);
   const previewWrap = el('div', 'doc-preview-wrap');
   const preview = el('div', 'doc-preview');
-  // No placeholder text: the preview fills in when you select something
   previewWrap.append(preview);
   body.append(treeWrap, previewWrap);
 
   const breadcrumb = el('div', 'doc-breadcrumb');
-  preview.append(breadcrumb);
   const previewHead = el('header', 'doc-preview-head');
-  previewHead.append(el('h3', '', 'Select a folder or file.'));
-  preview.append(previewHead);
   const previewMeta = el('div', 'doc-preview-meta');
-  preview.append(previewMeta);
-  const previewActions = el('div', 'doc-preview-actions');
-  preview.append(previewActions);
+  const previewStage = el('div', 'doc-stage');
   const previewList = el('div', 'doc-list');
-  preview.append(previewList);
+  preview.append(breadcrumb, previewHead, previewMeta, previewStage, previewList);
 
   // one node at a time: fetch it fresh so permissions and the latest tree are always shown
   let dead = false, seq = 0;
   let rootNode = null;           // cached root documentation node
-  let expanded = new Set();      // folder IDs currently expanded in the tree
-  let selectedId = null;         // the folder whose contents are shown in the preview
+  let selectedId = null;         // the node whose details are shown on the right
+  let treeCtl = null;            // the shared tree
 
-  const fetchNode = async id => {
+  const fetchNode = async () => {
     const res = checkAuth(await fetch('/Services/Wiki.svc/GetSchoolDocumentationNode?sessionstate=readonly', {
       method: 'POST', credentials: 'same-origin',
       headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
@@ -62,30 +60,75 @@ function renderSchoolDocs(container) {
     return res.json().then(j => j.d ?? j);
   };
 
-  // Return an icon showing what kind of file/folder this is
-  function docFileIcon(node) {
-    if (node.type === 1) return iconNode('folder');
-    const name = String(node.name || '').toLowerCase();
-    const content = node.content ?? {};
-    if (content?.url) return iconNode('link');
-    if (/\.pdf$/i.test(name)) return iconNode('reports');
-    if (/\.(docx?|odt)$/i.test(name)) return iconNode('book');
-    if (/\.(xlsx?|ods|csv)$/i.test(name)) return iconNode('chart');
-    if (/\.(pptx?|odp)$/i.test(name)) return iconNode('window');
-    if (/\.(png|jpe?g|gif|webp|svg)$/i.test(name)) return iconNode('image');
-    if (/\.(mp3|wav|ogg)$/i.test(name)) return iconNode('music');
-    return iconNode('download');
-  }
+  // The preview of a file that can be shown as it is: a PDF, an image or text.
+  const showFilePreview = async (node, kind) => {
+    if (!kind) { previewStage.replaceChildren(); return; }
+    previewStage.replaceChildren(el('p', 'status', 'Loading preview…'));
+    const c = node.content ?? {};
+    if (!c.fileAssetId) { previewStage.replaceChildren(el('p', 'muted', 'This file is a link, so there is nothing to preview here.')); return; }
+    try {
+      if (kind === 'text') {
+        const { blob } = await fetchResourceFile(c.fileAssetId, node.id);
+        const text = await blob.text();
+        const pre = el('pre', 'doc-text', text.slice(0, 200000));
+        previewStage.replaceChildren(pre);
+        return;
+      }
+      const { url } = await getResourceFileUrl(c.fileAssetId, node.id);
+      if (dead) return;
+      if (kind === 'pdf') {
+        const frame = el('iframe', 'doc-frame');
+        frame.src = url;
+        frame.title = node.name || 'Preview';
+        previewStage.replaceChildren(frame);
+      } else {
+        const img = el('img', 'doc-image');
+        img.src = url;
+        img.alt = node.name || '';
+        previewStage.replaceChildren(img);
+      }
+    } catch (err) {
+      if (dead) return;
+      previewStage.replaceChildren(el('p', 'status error', `Could not preview this file (${err.message}).`));
+    }
+  };
+
+  // A row for one file: the name, and its own download button next to it, so it is clear
+  // which button belongs to which file.
+  const fileRow = (f, opts = {}) => {
+    const row = el('div', 'doc-row doc-file');
+    const link = !!(f.content?.url && !f.content?.fileAssetId);
+    row.append(treeFileIcon(f), el('span', 'doc-name', f.name || f.content?.filename || 'File'));
+    const ext = treeFileExt(f);
+    if (ext) row.append(el('span', 'chip', ext));
+    const up = resourceUploader(f);
+    const meta = [up.who ? `Shared by ${up.who}` : '', up.when].filter(Boolean).join(' · ');
+    if (meta) row.append(el('span', 'doc-meta', meta));
+    if (link) {
+      const btn = el('button', 'btn small', 'Follow link');
+      btn.onclick = e => { e.preventDefault(); window.open(safeResourceUrl(f.content.url), '_blank', 'noopener'); };
+      row.append(btn);
+    } else {
+      const btn = el('button', 'btn small primary', 'Download');
+      btn.onclick = e => { e.preventDefault(); const href = treeFileHref(f); if (href) window.open(href, '_blank', 'noopener'); };
+      row.append(btn);
+    }
+    if (opts.onPick) row.onclick = opts.onPick;
+    return row;
+  };
 
   const setPreview = node => {
     breadcrumb.replaceChildren();
     previewMeta.replaceChildren();
-    previewActions.replaceChildren();
     previewList.replaceChildren();
-    if (!node) { previewHead.replaceChildren(el('h3', '', 'Select a folder or file.')); return; }
+    previewStage.replaceChildren();
+    if (!node) {
+      previewHead.replaceChildren(el('h3', '', 'Select a folder or file.'));
+      return;
+    }
     breadcrumb.append(el('span', 'doc-crumb', 'School documentation'));
     const isFolder = node.type === 1;
-    previewHead.replaceChildren(el('h3', '', node.name));
+    previewHead.replaceChildren(el('h3', '', node.name || 'Untitled'));
     if (isFolder) {
       const kids = node.children ?? [];
       const files = kids.filter(k => k.type !== 1);     // type 1 = folder per the request list
@@ -96,159 +139,79 @@ function renderSchoolDocs(container) {
           const row = el('button', 'doc-row');
           row.append(iconNode('folder'), el('span', '', f.name), el('span', 'doc-count', String((f.children ?? []).length)));
           row.title = `Open ${f.name}`;
-          row.onclick = () => { selectFolder(f); };
+          row.onclick = () => { treeCtl?.select(f.id); const n = tree.querySelector(`[data-id="${f.id}"]`); n?.click(); };
           previewList.append(row);
         }
       }
       if (files.length) {
         previewList.append(el('h4', 'doc-group', 'Files'));
-        for (const f of files) {
-          const row = el('a', 'doc-row doc-file');
-          row.target = '_blank'; row.rel = 'noopener noreferrer';
-          row.append(docFileIcon(f), el('span', '', f.name), el('span', 'doc-meta', f.content ? f.content.filename || '' : ''));
-          const href = safeResourceUrl(f.content?.url) || (f.content?.fileAssetId ? resourceFileUrl(f.content.fileAssetId, f.id) : '#');
-          row.href = href;
-          if (!f.content?.url) row.setAttribute('download', f.content?.filename || f.name || '');
-          previewList.append(row);
-          if (f.content?.url) {
-            const btn = el('button', 'btn small', 'Follow link');
-            btn.onclick = e => { e.preventDefault(); window.open(href, '_blank'); };
-            previewActions.append(btn);
-          } else {
-            const btn = el('button', 'btn small primary', 'Download');
-            btn.onclick = e => { e.preventDefault(); row.click(); };
-            previewActions.append(btn);
-          }
-        }
+        for (const f of files) previewList.append(fileRow(f, { onPick: () => selectFile(f) }));
       }
       if (!files.length && !folders.length) previewList.append(el('p', 'muted', 'This folder is empty.'));
     } else {
-      // A file was selected: show who shared it and when, plus clear download/follow actions
+      // A file was selected: show who shared it and when, plus a preview where the browser can show it
       const up = resourceUploader(node);
       const meta = [];
       if (up.who) meta.push(`Shared by ${up.who}`);
       if (up.when) meta.push(up.when);
       if (meta.length) previewMeta.append(el('p', 'muted', meta.join(' · ')));
-      const row = el('a', 'doc-row doc-file');
-      row.target = '_blank'; row.rel = 'noopener noreferrer';
-      row.append(docFileIcon(node), el('span', '', node.name));
-      const href = safeResourceUrl(node.content?.url) || (node.content?.fileAssetId ? resourceFileUrl(node.content.fileAssetId, node.id) : '#');
-      row.href = href;
-      if (!node.content?.url) row.setAttribute('download', node.content?.filename || node.name || '');
-      previewActions.append(row);
-      if (node.content?.url) {
-        const btn = el('button', 'btn small', 'Follow link');
-        btn.onclick = e => { e.preventDefault(); window.open(href, '_blank'); };
-        previewActions.append(btn);
-      } else {
-        const btn = el('button', 'btn small primary', 'Download');
-        btn.onclick = e => { e.preventDefault(); row.click(); };
-        previewActions.append(btn);
-      }
+      previewList.append(fileRow(node));
+      showFilePreview(node, docPreviewKind(node));
     }
   };
 
-  // Select a folder: toggle it open/closed, animate the children sliding open/closed, show its contents in the preview
-  const selectFolder = async f => {
-    const wasExpanded = expanded.has(f.id);
-    if (wasExpanded) expanded.delete(f.id); else expanded.add(f.id);
-    // if collapsing, animate the retract first, then rebuild the tree
-    if (wasExpanded) {
-      const n = tree.querySelector(`[data-id="${f.id}"]`);
-      if (n) {
-        const ch = n.querySelector('.doc-children');
-        if (ch) {
-          await new Promise(r => { slideToggle(ch, false, r); });
-        }
-      }
-    }
-    buildTree(tree, rootNode);
+  // Select a folder: show its contents on the right (the tree opens it on its own).
+  const selectFolder = f => {
+    selectedId = f.id;
+    treeCtl?.select(f.id);
     setPreview(f);
-    // if expanding, animate the children sliding open
-    if (!wasExpanded) {
-      const n = tree.querySelector(`[data-id="${f.id}"]`);
-      if (n) {
-        const ch = n.querySelector('.doc-children');
-        if (ch) {
-          ch.hidden = true;
-          ch.offsetHeight; // force reflow so slideToggle starts from 0
-          slideToggle(ch, true);
-        }
-      }
-    }
   };
 
-  // Select a file: show its details in the preview, and highlight it in the tree
+  // Select a file: show its details on the right, and highlight it in the tree.
   const selectFile = f => {
     selectedId = f.id;
-    buildTree(tree, rootNode);
+    treeCtl?.select(f.id);
     setPreview(f);
   };
 
-  const load = async id => {
+  const tree = el('div', 'doc-tree');
+  treeHost.replaceChildren(tree);
+
+  const load = async () => {
     const mine = ++seq;
-    if (id === 0 && !rootNode) {
-      tree.replaceChildren(el('p', 'status', 'Loading documentation…'));
-    }
     try {
-      const node = id === 0 ? await fetchNode(0) : await fetchNode(id);
+      const node = await fetchNode();
       if (dead || mine !== seq) return;
-      if (id === 0) { rootNode = node; expanded.clear(); selectedId = null; }
-      breadcrumb.replaceChildren(el('span', 'doc-crumb', 'School documentation'));
-      buildTree(tree, rootNode);
-      const target = id === 0 ? (rootNode.children?.[0] ?? null) : node;
-      if (target) { selectedId = target.id; setPreview(target); }
+      rootNode = node;
+      const kids = rootNode?.children ?? [];
+      treeCtl = buildFileTree({
+        nodes: kids,
+        fileUrl: treeFileHref,
+        fileMeta: node => {
+          const up = resourceUploader(node);
+          const who = up.who ? `Shared by ${up.who}` : '';
+          return [who, up.when].filter(Boolean).join(' · ');
+        },
+        onPick: (node, kind, ev) => {
+          if (kind === 'folder') { selectFolder(node); return true; }
+          selectFile(node);
+          return false;                          // the right panel shows it instead of opening
+        },
+        emptyText: 'No documentation folders.',
+      });
+      tree.replaceChildren(treeCtl.tree);
+      const first = kids.find(k => k?.type === 1) ?? kids[0] ?? null;
+      if (first) { selectedId = first.id; treeCtl.select(first.id); setPreview(first); }
       else previewList.replaceChildren(el('p', 'muted', 'No documentation folders.'));
     } catch (err) {
       if (dead || mine !== seq) return;
-      tree.replaceChildren(el('p', 'status error', `Could not load the documentation tree (${err.message}).`));
+      treeHost.replaceChildren(el('p', 'status error', `Could not load the documentation tree (${err.message}).`));
     }
   };
 
-  const buildTree = (wrap, node) => {
-    wrap.replaceChildren();
-    const kids = (node.children ?? []);
-    for (const f of kids) {
-      const box = el('div', 'doc-node');
-      const head = el('button', 'doc-head');
-      head.type = 'button';
-      const isFolder = f.type === 1;
-      const isExpanded = expanded.has(f.id);
-      const chev = el('span', 'doc-chev');
-      if (isFolder) {
-        chev.append(iconNode('down'));           // same V glyph for both states
-        if (!isExpanded) chev.classList.add('doc-chev-open'); // closed: rotated up, open: normal down
-      } else {
-        chev.append(docFileIcon(f));             // file type icon for files
-      }
-      const isSelected = selectedId === f.id;
-      head.append(chev, el('span', '', f.name));
-      if (isSelected) head.classList.add('active');
-      head.onclick = () => {
-        if (isFolder) selectFolder(f);
-        else selectFile(f);
-      };
-      box.append(head);
-      box.dataset.id = f.id;                    // so selectFolder can find this node after rebuild
-      wrap.append(box);
-      if (isFolder && f.children) {
-        const childrenWrap = el('div', 'doc-children');
-        childrenWrap.style.paddingLeft = '18px';
-        childrenWrap.hidden = !isExpanded;      // hidden until expanded
-        buildTree(childrenWrap, f);
-        box.append(childrenWrap);
-      }
-    }
-    if (!kids.length && wrap.children.length === 0) wrap.append(el('p', 'muted', 'No sub-folders.'));
-  };
-
-  load(0);           // 0 asks Compass for the root school documentation node
-  search.oninput = e => {   // client-side filter of whatever tree we have loaded
-    const q = e.target.value.toLowerCase();
-    for (const row of [...previewWrap.querySelectorAll('.doc-row')]) row.hidden = !row.textContent.toLowerCase().includes(q);
-    for (const head of [...tree.querySelectorAll('.doc-head')]) head.hidden = !head.textContent.toLowerCase().includes(q);
-  };
-  return () => { dead = true; };
+  load();
+  search.oninput = e => { treeCtl?.filter(e.target.value); };   // filter the tree as you type
+  return () => { dead = true; releaseResourceFiles(); };
 }
 
 // placeholder data so demo mode can answer this service too (item 12)

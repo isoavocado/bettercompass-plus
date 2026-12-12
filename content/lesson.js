@@ -178,7 +178,55 @@ function buildLessonBody(L) {
   plan.classList.add('lw-plan');
   body.append(plan);
   body.append(buildResourcesCard(L));
+  body.append(buildClassNewsCard(L));
+  body.append(buildChronicleCard());
   return body;
+}
+
+// The school's entries about you, in a panel of their own in the lesson window,
+// on the same timeline the news page uses.
+function buildChronicleCard() {
+  const holder = el('div', 'chronicle-list-host');
+  holder.append(el('p', 'status', 'Loading the chronicle…'));
+  const card = lwCard('📜', 'Chronicle', holder);
+  card.classList.add('lw-chronicle');
+  getChronicleEntries({ count: 20 }).then(items => {
+    if (!items.length) {
+      holder.replaceChildren(el('p', 'status', 'No chronicle entries yet.'));
+      return;
+    }
+    holder.replaceChildren(buildChroniclePanel(items.slice(0, 5)));
+  }).catch(err => holder.replaceChildren(el('p', 'status', `Could not load the chronicle (${err.message}).`)));
+  return card;
+}
+
+// The class's own news feed. These items cannot be saved or marked read, so the card
+// shows them as they are, without the save and read controls.
+function buildClassNewsCard(L) {
+  const holder = el('div', 'class-news');
+  holder.append(el('p', 'status', 'Loading class news…'));
+  const card = lwCard('📰', 'Class news', holder);
+  card.classList.add('lw-classnews');
+  const activityId = activityIdOf(L.instanceId);
+  getClassFeed(activityId, 10).then(raw => {
+    const items = normaliseFeedRaw(raw);
+    if (!items.length) {
+      holder.replaceChildren(el('p', 'status', 'No class news yet.'));
+      return;
+    }
+    const list = el('div', 'class-news-list');
+    for (const i of items) {
+      const row = el('div', 'class-news-item');
+      row.append(el('div', 'feed-title', i.title || i.text.slice(0, 80) || '(untitled)'), buildMeta(i));
+      if (i.text) {
+        const p = el('div', 'class-news-text', i.text.slice(0, 400));
+        row.append(p);
+      }
+      list.append(row);
+    }
+    holder.replaceChildren(list);
+  }).catch(err => holder.replaceChildren(el('p', 'status', `Could not load the class news (${err.message}).`)));
+  return card;
 }
 
 // What to say beside the "Lesson plan" heading: the date Compass put on the plan,
@@ -213,51 +261,29 @@ function formatWhen(raw) {
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + hm(d);
 }
 
-// the folders and files the teacher has shared with the class
-function buildResourceNode(node, depth) {
-  const kids = (node.children ?? []).map(c => buildResourceNode(c, depth + 1)).filter(Boolean);
-  const content = node.content;
-  if (content?.fileAssetId || content?.url) {
-    const row = el('a', 'res-file');
-    const link = content.url && !content.fileAssetId;
-    row.href = link ? safeResourceUrl(content.url) : resourceFileUrl(content.fileAssetId, node.id);
-    row.target = '_blank'; row.rel = 'noopener noreferrer';
-    if (!link) row.setAttribute('download', content.filename || node.name || '');
-    row.title = link ? 'Open the link' : 'Download ' + (content.filename || '').trim();
-    row.append(iconNode(link ? 'link' : 'reports'), el('span', 'res-name', node.name || content.filename || 'File'));
-    const ext = (content.filename || '').split('.').pop();
-    if (!link && ext && ext.length <= 5) row.append(el('span', 'chip', ext.toUpperCase()));
-    // who shared it, and when, on the same line as the file
-    const up = resourceUploader(node);
-    const who = up.who ? `Shared by ${up.who}` : '';
-    if (who || up.when) row.append(el('span', 'res-meta', [who, up.when].filter(Boolean).join(' · ')));
-    return row;
-  }
-  if (!kids.length) return null;                             // empty folders are noise
-  const box = el('div', 'res-folder');
-  const head = el('button', 'res-head');
-  head.type = 'button';
-  const chev = el('span', 'tg-chev');
-  chev.append(iconNode('down'));
-  head.append(chev, el('span', 'res-name', (node.name || '').replace(/^Class:\s*/i, '') || 'Resources'), el('span', 'muted res-count', String(kids.length)));
-  const inner = el('div', 'res-body');
-  inner.append(...kids);
-  const open = depth <= 1;
-  inner.hidden = !open;
-  head.setAttribute('aria-expanded', String(open));
-  head.onclick = () => { const show = inner.hidden; head.setAttribute('aria-expanded', String(show)); slideToggle(inner, show); };
-  box.append(head, inner);
-  return box;
-}
-
+// The folders and files the teacher has shared with the class.
+// The tree itself is the shared one (see tree.js), the same as the School Documentation page.
 function buildResourcesCard(L) {
   const holder = el('div', 'res-tree');
   holder.append(el('p', 'status', 'Loading resources…'));
   const card = lwCard('📁', 'Class resources', holder);
   card.classList.add('lw-res');
   getClassResources(activityIdOf(L.instanceId)).then(root => {
-    const nodes = (root?.children ?? []).map(c => buildResourceNode(c, 1)).filter(Boolean);
-    holder.replaceChildren(...(nodes.length ? nodes : [el('p', 'status', 'No resources have been shared for this class.')]));
+    const nodes = (root?.children ?? []).map(c => ({
+      ...c,
+      name: String(c?.name || '').replace(/^Class:\s*/i, '') || 'Resources',
+    }));
+    const t = buildFileTree({
+      nodes,
+      fileUrl: treeFileHref,
+      fileMeta: node => {
+        const up = resourceUploader(node);
+        const who = up.who ? `Shared by ${up.who}` : '';
+        return [who, up.when].filter(Boolean).join(' · ');
+      },
+      emptyText: 'No resources have been shared for this class.',
+    });
+    holder.replaceChildren(t.tree);
   }).catch(err => holder.replaceChildren(el('p', 'status', `Could not load the class resources (${err.message}).`)));
   return card;
 }
@@ -275,6 +301,12 @@ function openLesson(item, fromEl) {
   const w = makeWindow(root, { name: 'lesson', from: fromEl, onClose: () => { dead = true; closeLessonWindow = null; } });
   closeLessonWindow = w.close;
   w.setTitle(item.subject || item.code || 'Lesson', item.code && item.subject ? item.code : '');
+  // The class's own banner image, low in the background so it never gets in the way.
+  getActivityHeaderUrl(activityIdOf(item.id)).then(url => {
+    if (dead || !url) return;
+    w.win.classList.add('has-banner');
+    w.win.style.setProperty('--banner', `url("${url.replace(/"/g, '%22')}")`);
+  }).catch(() => {});
   const spine = [item.fg, item.bg].find(c => /^#[0-9a-f]{6}$/i.test(String(c)));             // the subject's own colour
   if (spine) w.win.style.setProperty('--spine', spine);
 

@@ -63,6 +63,7 @@
     { id: 'classes', icon: 'classes',   label: 'Classes',        render: renderClasses },
     { id: 'attendance', icon: 'attendance', label: 'Attendance', render: renderAttendance },
     { id: 'docs', icon: 'book', label: 'School docs', render: renderSchoolDocs },
+    { id: 'favourites', icon: 'star', label: 'Favourites', render: renderFavourites },
     { id: 'changelog', icon: 'whatsnew', label: "What's new",    render: renderChangelog },
     { id: 'settings', icon: 'settings', label: 'Settings',       render: renderSettings },
   ];
@@ -344,7 +345,7 @@
       // Home is a normal page here, but it can be hidden in Settings; the logo always leads to it.
       const groups = [
         ['Workspace', ['home', 'timetable', 'news', 'tasks', 'events']],
-        ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'docs', 'attendance']],
+        ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'docs', 'attendance', 'favourites']],
         ['BetterCompass', ['changelog', 'settings']],
       ];
       const navGroups = [];

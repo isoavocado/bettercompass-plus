@@ -182,6 +182,32 @@ function getFeed(savedOnly = false) {
 const setFeedRead = (feedItemId, isRead) => feedPost('SetRead', { feedItemId, isRead });
 const setFeedSaved = async (feedItemId, isSaved) =>
   feedPost('SaveToUser', { feedItemId, isSaved, userId: await resolveUserId() });
+
+// ---- a class's own news feed ----
+// Feed.svc/GetFeedItemsByActivityId answers with the same item shape as the main feed.
+// These items cannot be saved or marked read, so there are no write calls for them.
+async function fetchClassFeed(activityId, count = 10, signal) {
+  const res = checkAuth(await fetch('/Services/Feed.svc/GetFeedItemsByActivityId', {
+    method: 'POST', signal, credentials: 'same-origin',
+    headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ count, activityId: String(activityId) }),
+  }));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json().then(j => j.d ?? j);
+}
+
+const classFeedCache = new Map();         // activity id -> { at, promise }
+const CLASS_FEED_TTL = 2 * 60 * 1000;
+function getClassFeed(activityId, count = 10) {
+  const key = String(activityId);
+  const hit = classFeedCache.get(key);
+  if (hit && Date.now() - hit.at < CLASS_FEED_TTL) return hit.promise;
+  const promise = fetchClassFeed(key, count);
+  classFeedCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => classFeedCache.delete(key));
+  return promise;
+}
+
 const reactToFeedItem = (feedItemId, reactionType = 1) =>
   feedPost('ReactToItem', { feedItemId, reactionType });
 
@@ -546,6 +572,108 @@ function getPlanHtml(fileAssetId, nodeId) {
   planCache.set(key, { at: Date.now(), promise });
   promise.catch(() => planCache.delete(key));
   return promise;
+}
+
+// ---- the school's favourites ----
+// There is no service for these: they live in the star menu on the Compass home page,
+// so they are read out of the page's own HTML.
+async function fetchSchoolFavourites(signal) {
+  const res = checkAuth(await fetch('/', { signal, credentials: 'same-origin', headers: { Accept: 'text/html' } }));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const html = await res.text();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  // the star icon, then every link in the menu it sits in
+  const star = doc.querySelector('#mnuContainer [aria-label*="Favourite" i], #mnuContainer [title*="Favourite" i], #mnuContainer .fa-star, #mnuContainer [class*="star"]')
+    || doc.querySelector('[aria-label*="Favourite" i], [title*="Favourite" i], .fa-star, [class*="star"]');
+  const menu = star?.closest('li, div, nav') || doc.querySelector('#mnuContainer');
+  if (!menu) return [];
+  const out = [];
+  for (const a of menu.querySelectorAll('a[href]')) {
+    const title = (a.textContent || '').trim();
+    const url = (a.getAttribute('href') || '').trim();
+    if (!title || !url) continue;
+    // the star's own toggle is a javascript: link, not a favourite
+    if (/^javascript:/i.test(url)) continue;
+    out.push({ title, url });
+  }
+  return out;
+}
+
+const favouritesCache = { at: 0, promise: null };
+const FAVOURITES_TTL = 30 * 60 * 1000;
+function getSchoolFavourites() {
+  if (favouritesCache.promise && Date.now() - favouritesCache.at < FAVOURITES_TTL) return favouritesCache.promise;
+  const promise = fetchSchoolFavourites();
+  favouritesCache.at = Date.now();
+  favouritesCache.promise = promise;
+  promise.catch(() => { favouritesCache.promise = null; });
+  return promise;
+}
+
+// ---- a class's header image ----
+// Activity.svc/GetHeaderImageUrlByActivityId answers with a path, not a URL:
+// "assetPath/Pix/ActivityHeader/Health.svg". The full address is that path under the
+// site's Assets folder.
+async function fetchActivityHeaderPath(activityId, signal) {
+  const res = checkAuth(await fetch('/Services/Activity.svc/GetHeaderImageUrlByActivityId', {
+    method: 'POST', signal, credentials: 'same-origin',
+    headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
+    body: JSON.stringify({ activityId: String(activityId) }),
+  }));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json().then(j => j.d ?? j);
+}
+
+// The path is relative to the site's Assets folder, whose name carries the build number.
+const ACTIVITY_ASSETS_DIR = '/Assets12.9.44.10/';
+function activityHeaderUrl(path) {
+  const p = String(path ?? '').trim();
+  if (!p) return '';
+  if (/^https?:/i.test(p)) return p;
+  return new URL(ACTIVITY_ASSETS_DIR + p.replace(/^\/+/, ''), location.origin).href;
+}
+
+const activityHeaderCache = new Map();     // activity id -> { at, url }
+const HEADER_TTL = 30 * 60 * 1000;
+async function getActivityHeaderUrl(activityId, signal) {
+  const key = String(activityId);
+  const hit = activityHeaderCache.get(key);
+  if (hit && Date.now() - hit.at < HEADER_TTL) return hit.url;
+  const url = activityHeaderUrl(await fetchActivityHeaderPath(key, signal));
+  activityHeaderCache.set(key, { at: Date.now(), url });
+  return url;
+}
+
+// ---- a shared file's bytes, for the preview on the documentation page ----
+// The same signed download the lesson plan uses, but kept as a Blob so the page can
+// show a PDF or an image without going through the HTML sanitiser.
+const fileCache = new Map();              // 'id|nodeId' -> { at, url }
+const FILE_TTL = 10 * 60 * 1000;
+async function fetchResourceFile(fileAssetId, nodeId, signal) {
+  const params = new URLSearchParams({ sessionstate: 'readonly', id: String(fileAssetId) });
+  if (nodeId != null && nodeId !== '') params.set('nodeId', String(nodeId));
+  const res = checkAuth(await fetch(`/Services/FileAssets.svc/DownloadFile?${params}`, {
+    signal,
+    credentials: 'same-origin',
+    headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' },
+  }));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return { blob: await res.blob(), type: (res.headers.get('content-type') || '').toLowerCase() };
+}
+
+// The preview's object URL, kept so it can be revoked when the page goes away.
+async function getResourceFileUrl(fileAssetId, nodeId, signal) {
+  const key = `${fileAssetId}|${nodeId ?? ''}`;
+  const hit = fileCache.get(key);
+  if (hit && Date.now() - hit.at < FILE_TTL) return hit;
+  const { blob, type } = await fetchResourceFile(fileAssetId, nodeId, signal);
+  const entry = { at: Date.now(), url: URL.createObjectURL(blob), type, size: blob.size };
+  fileCache.set(key, entry);
+  return entry;
+}
+function releaseResourceFiles() {
+  for (const e of fileCache.values()) URL.revokeObjectURL(e.url);
+  fileCache.clear();
 }
 
 // ---- attendance (AttendanceV2.svc, Attendance.svc, ReferenceData.svc) ----
