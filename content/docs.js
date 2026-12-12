@@ -79,6 +79,7 @@ function renderSchoolDocs(container) {
           row.target = '_blank'; row.rel = 'noopener noreferrer';
           row.append(iconNode('link'), el('span', '', f.name), el('span', 'doc-meta', f.content ? f.content.filename || '' : ''));
           row.href = f.content?.url ? f.content.url : (f.content?.fileAssetId ? resourceFileUrl(f.content.fileAssetId, f.id) : '#');
+          if (!f.content?.url) row.setAttribute('download', f.content?.filename || f.name || '');
           previewList.append(row);
           if (f.content?.url) openBtn.hidden = false;
         }
@@ -95,17 +96,28 @@ function renderSchoolDocs(container) {
       row.target = '_blank'; row.rel = 'noopener noreferrer';
       row.append(iconNode('link'), el('span', '', node.name));
       row.href = node.content?.url ? node.content.url : (node.content?.fileAssetId ? resourceFileUrl(node.content.fileAssetId, node.id) : '#');
+      if (!node.content?.url) row.setAttribute('download', node.content?.filename || node.name || '');
       previewList.append(row);
       if (node.content?.url) openBtn.hidden = false;
     }
   };
 
-  // Select a folder: show its contents in the preview, and expand it in the tree
+  // Select a folder: toggle it open/closed, animate the children, show its contents in the preview
   const selectFolder = async f => {
-    selectedId = f.id;
-    expanded.add(f.id);
+    const wasExpanded = expanded.has(f.id);
+    if (wasExpanded) expanded.delete(f.id); else expanded.add(f.id);
     buildTree(tree, rootNode);
     setPreview(f);
+    // animate the clicked folder's children sliding open/closed
+    const n = tree.querySelector(`[data-id="${f.id}"]`);
+    if (n) {
+      const ch = n.querySelector('.doc-children');
+      if (ch && expanded.has(f.id)) {
+        ch.hidden = true;
+        ch.offsetHeight; // force reflow so slideToggle starts from 0
+        slideToggle(ch, true);
+      }
+    }
   };
 
   // Select a file: show its details in the preview, and highlight it in the tree
@@ -145,7 +157,10 @@ function renderSchoolDocs(container) {
       const isFolder = f.type === 1;
       const isExpanded = expanded.has(f.id);
       const chev = el('span', 'doc-chev');
-      if (isFolder) chev.append(iconNode(isExpanded ? 'up' : 'down'));
+      if (isFolder) {
+        chev.append(iconNode('down'));           // same V glyph for both states
+        if (isExpanded) chev.classList.add('doc-chev-open'); // rotated open via CSS
+      }
       const isSelected = selectedId === f.id;
       head.append(chev, el('span', '', f.name));
       if (isSelected) head.classList.add('active');
@@ -154,10 +169,12 @@ function renderSchoolDocs(container) {
         else selectFile(f);
       };
       box.append(head);
+      box.dataset.id = f.id;                    // so selectFolder can find this node after rebuild
       wrap.append(box);
-      if (isFolder && isExpanded && f.children) {
+      if (isFolder && f.children) {
         const childrenWrap = el('div', 'doc-children');
         childrenWrap.style.paddingLeft = '18px';
+        childrenWrap.hidden = !isExpanded;      // hidden until expanded
         buildTree(childrenWrap, f);
         box.append(childrenWrap);
       }

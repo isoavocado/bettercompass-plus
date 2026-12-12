@@ -1996,7 +1996,8 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .doc-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); text-align: left; cursor: pointer; }
 .doc-head:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .doc-head.active { background: color-mix(in srgb, var(--accent) 15%, transparent); border-left: 3px solid var(--accent); padding-left: 5px; }
-.doc-head .doc-chev { flex: none; }
+.doc-head .doc-chev { flex: none; display: inline-block; transition: transform 0.25s var(--ease, ease); }
+.doc-chev-open { transform: rotate(180deg); }
 .doc-children { padding-left: 18px; }
 .doc-preview-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
 .doc-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: 10px 12px; gap: 8px; color: var(--text); background: var(--surf); }

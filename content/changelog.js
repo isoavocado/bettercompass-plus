@@ -6,6 +6,11 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.43.4', groups: [
+    { h: 'Fixed', items: [
+      '**School documentation tree:** folders now slide open and closed with animation, the chevron uses the same V-shape glyph for both states and rotates on open, and file downloads keep their proper filenames instead of a generic name.',
+    ] } ,
+  ] },
   { v: '0.43.3', groups: [
     { h: 'Fixed', items: [
       '**Demo mode freeze:** demo mode can no longer break Compass — every mocked fetch falls through to the real network request on any error, so Compass\'s own calls always work.',
