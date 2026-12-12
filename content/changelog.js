@@ -6,6 +6,19 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.43.1', groups: [
+    { h: 'Fixed', items: [
+      '**Page title / icon / date** in the app bar: bigger title font, shifted slightly right to line up with the page below.',
+      '**School documentation:** the left file tree now expands folders in place (nested sub-folders show under their parent) instead of replacing the whole tree; the right preview shows the selected folder\'s contents without going blank.',
+      '**Class lesson instances:** the lesson window\'s class list now shows every lesson in the class, not just the first one.',
+      '**Calendar Month view:** the day-name row (Mon–Fri) is now much shorter than the date rows below it.',
+      '**Demo mode:** the checkbox now saves and survives a reload.',
+      '**Calendar Week view** fills the whole viewport instead of staying centred with wide side margins.',
+      '**Attendance > School approvals** dates no longer show \"invalid date\".',
+      '**News feed:** the Chronicle panel on the right is narrower so it doesn\'t crowd the feed.',
+      '**Learning tasks:** removed the duplicate left accent strip on individual task cards — the group\'s single accent strip remains.',
+    ] } ,
+  ] },
   { v: '0.43.0', groups: [
     { h: 'Added', items: [
       '**Demo mode** (Settings > Advanced): replace every Compass answer with placeholder data, so you can debug or take screenshots without real student data. Reload Compass after switching it.',
