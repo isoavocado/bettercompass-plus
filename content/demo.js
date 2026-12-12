@@ -55,7 +55,7 @@ const demoTasks = () => {
       gradingItems: [{ id: 1, name: 'Mark', max: 100, ordinal: 1, isPrimaryGrade: true }],
       submissionItems: [{ id: 1, name: 'Your work' }],
       securityOptions: [{ userBaseRole: 1, allowSubmission: true }],
-      results: graded != null ? [{ id: graded, taskGradingItemId: 1, result: graded, ordinal: 1 }] : [],
+      results: graded != null ? [{ id: (700 + n) * 100 + 1, taskGradingItemId: 1, result: graded, ordinal: 1 }] : [],
     });
   }
   return out;
@@ -109,6 +109,111 @@ const demoUserDetails = () => ({ userId: 1, userFirstName: 'Demo', userLastName:
 const demoApprovals = () => ({ total: 0, data: [] });
 const demoReports = () => [];
 
+// ---- attendance (shapes mirror attendance.js's normalisers) ----
+const demoPeriods = () => {
+  const out = [];
+  for (let p = 1; p <= 6; p++) {
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 8 + p - 1);
+    const finish = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 9 + p - 1);
+    const late = p === 3, absent = p === 5;
+    const ext = absent
+      ? { periodCalc_Present: false, periodCalc_NotPresentUnapproved: true, periodCalc_LateUnapproved: false, periodCalc_LateParentApproved: false, periodCalc_NotMarked: false, n: 'Absent', d: 'Absent (unapproved)', shortCode: 'A' }
+      : late
+        ? { periodCalc_Present: false, periodCalc_NotPresentUnapproved: false, periodCalc_LateUnapproved: false, periodCalc_LateParentApproved: true, periodCalc_NotMarked: false, n: 'Late', d: 'Late (parent approved)', shortCode: 'L' }
+        : { periodCalc_Present: true, periodCalc_NotPresentUnapproved: false, periodCalc_LateUnapproved: false, periodCalc_LateParentApproved: false, periodCalc_NotMarked: false, n: 'Present', d: 'Present at school', shortCode: 'P' };
+    out.push({
+      periodId: p, name: `Period ${p}`, importIdentifier: `P${p}`,
+      start: start.toISOString(), finish: finish.toISOString(),
+      status: absent ? 4 : late ? 3 : 1, statusName: ext.n, extendedStatus: ext,
+      teachingTime: true, onCampus: true,
+    });
+  }
+  return out;
+};
+
+const demoDayOverview = () => [{
+  start: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 8).toISOString(),
+  finish: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 15).toISOString(),
+  status: 1, statusName: 'Present at school', onCampus: true,
+}];
+
+const demoTermDays = () => {
+  const y = today.getFullYear();
+  return [
+    { termName: 'Term 1', attendanceRatePercent: 97, wholePresent: 38, wholeCounted: 1, wholeNotCounted: 0, partialPresent: 7, partialCounted: 0, partialNotCounted: 0, fullDayAbsence: 1, halfDayAbsence: 0 },
+    { termName: 'Term 2', attendanceRatePercent: 95, wholePresent: 41, wholeCounted: 2, wholeNotCounted: 0, partialPresent: 6, partialCounted: 1, partialNotCounted: 0, fullDayAbsence: 2, halfDayAbsence: 1 },
+    { termName: 'Term 3', attendanceRatePercent: 96, wholePresent: 30, wholeCounted: 1, wholeNotCounted: 1, partialPresent: 5, partialCounted: 0, partialNotCounted: 0, fullDayAbsence: 1, halfDayAbsence: 1 },
+  ];
+};
+
+const demoHalfDays = () => {
+  const out = [];
+  const y = today.getFullYear();
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  for (let d = new Date(y, 0, 1); d <= end; d.setDate(d.getDate() + 1)) {
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    const key = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const half = d.getDate() % 11 === 0;
+    out.push({
+      dateEqualityProperty: key, date: d.toISOString(),
+      amStatus: 1, amStatusName: 'Present', amStatusDesc: 'Present at school',
+      pmStatus: half ? 4 : 1, pmStatusName: half ? 'Absent' : 'Present', pmStatusDesc: half ? 'Absent (unapproved)' : 'Present at school',
+      countedAbsence: half, wholeDayAbsence: false, partialAbsence: half,
+    });
+  }
+  return out;
+};
+
+const demoAttendanceSummary = () => [
+  { an: 'Mathematics', fg: '8A', ta: 24, p: 23, pa: '96', authorizedabsence: 0, unauthorizedabsence: 1, l: 0 },
+  { an: 'English', fg: '8B', ta: 22, p: 22, pa: '100', authorizedabsence: 0, unauthorizedabsence: 0, l: 0 },
+  { an: 'Science', fg: '8C', ta: 23, p: 21, pa: '91', authorizedabsence: 1, unauthorizedabsence: 1, l: 1 },
+  { an: 'History', fg: '8D', ta: 20, p: 20, pa: '100', authorizedabsence: 0, unauthorizedabsence: 0, l: 0 },
+  { an: 'Physical Education', fg: '8E', ta: 18, p: 17, pa: '94', authorizedabsence: 1, unauthorizedabsence: 0, l: 0 },
+];
+
+// ---- analytics (shape mirrors reports.js normaliseGraphs) ----
+const demoGraphs = () => {
+  const build = (title, points) => ({
+    Value: [{
+      type: 'radar', title,
+      graphData: points.map(([name, value]) => [{ key: 'measureName', value: name }, { key: 'value', value }]),
+      graphSeries: [{ yField: ['value'] }],
+      graphAxes: [{ maximum: 100, minimum: 0 }],
+    }],
+  });
+  return [
+    build('NAPLAN progression', [['Reading', 72], ['Writing', 68], ['Spelling', 81], ['Grammar', 75], ['Numeracy', 70]]),
+    build('Achievement by strand', [['Understanding', 66], ['Applying', 71], ['Analysing', 63], ['Evaluating', 69], ['Creating', 74]]),
+  ];
+};
+
+// ---- lesson detail (shape mirrors lesson.js normaliseLessonRaw) ----
+const demoLesson = () => ({
+  id: `demo-lesson-${dayKey(today)}`, ActivityImportIdentifier: 'MAT8A', ActivityDisplayName: 'MAT8A',
+  SubjectName: 'Mathematics', ActivitySingular: 'Class', name: 'Mathematics',
+  st: iso(today, 9), fn: iso(today, 10), RunningStatus: true,
+  CurrentInstance: false, PastInstance: true, FutureInstance: false, UpcomingInstance: false,
+  AttendeeCount: 24,
+  managers: [{ ManagerUserId: 900, ManagerImportIdentifier: 'SMI001', ManagerName: 'Teacher1 Surname1', ManagerTextReadable: 'Teacher1 Surname1', ManagerPhotoPath: '' }],
+  LocationDetails: { longName: 'Room 41', building: 'Main', seatNumber: 28, computerNumber: 1, hasSmartboard: true, hasWhiteboard: true, hasProjector: false },
+  lp: { name: `LP: ${dayKey(today)} - 09:00`, wnid: 4242, fileAssetId: 'asset-plan' },
+});
+
+const demoClassInstances = () => {
+  const out = [];
+  for (let n = 0; n < 5; n++) {
+    const day = addDays(today, n);
+    out.push({
+      id: `demo-instance-${n}`, st: iso(day, 9), fn: iso(day, 10), RunningStatus: true,
+      LocationDetails: { longName: 'Room 41', building: 'Main' },
+      locations: [{ LocationDetails: { longName: 'Room 41', building: 'Main' } }],
+      managers: [{ ManagerUserId: 900, ManagerImportIdentifier: 'SMI001', ManagerName: 'Teacher1 Surname1', ManagerTextReadable: 'Teacher1 Surname1', CoveringName: '' }],
+    });
+  }
+  return out;
+};
+
 const PATH_ANSWERS = {
   '/Services/Calendar.svc/GetCalendarEventsByUser': () => ({ d: demoEvents() }),
   '/Services/Feed.svc/GetFeedItems': () => ({ d: demoFeed() }),
@@ -123,7 +228,25 @@ const PATH_ANSWERS = {
   '/Services/User.svc/GetUserDetailsBlobByUserId': () => ({ d: demoUserDetails() }),
   '/Services/Attendance.svc/GetSchoolApprovals': () => ({ d: demoApprovals() }),
   '/Services/Reports.svc/GetMyReportsList': () => ({ d: demoReports() }),
+  // attendance
+  '/Services/AttendanceV2.svc/GetPeriodsForTimeline': () => ({ d: demoPeriods() }),
+  '/Services/AttendanceV2.svc/GetDayOverviewForTimeline': () => ({ d: demoDayOverview() }),
+  '/Services/AttendanceV2.svc/GetHalfDaySummaryGridLines': () => ({ d: demoHalfDays() }),
+  '/Services/ReferenceData.svc/GetTermAttendanceDays': () => ({ d: demoTermDays() }),
+  '/Services/Attendance.svc/GetAttendanceSummary': () => ({ d: demoAttendanceSummary() }),
+  // analytics + lessons
+  '/Services/AnalyticsV2.svc/GetLatestGraphsByUserIds': () => ({ d: demoGraphs() }),
+  '/Services/Activity.svc/GetLessonsByInstanceIdQuick': () => ({ d: demoLesson() }),
+  '/Services/Activity.svc/GetLessonsByInstanceId': () => ({ d: { Instances: demoClassInstances() } }),
+  // feed write actions: nothing to return, the callers only need it not to fail
+  '/Services/Feed.svc/SetRead': () => ({ d: {} }),
+  '/Services/Feed.svc/SaveToUser': () => ({ d: {} }),
+  '/Services/Feed.svc/ReactToItem': () => ({ d: {} }),
 };
+
+// A lesson plan is an HTML document, not a service answer, so it gets its own mock.
+const demoPlanHtml = () => `<div><h2>Lesson plan</h2><p>Today: fractions, then the worksheet on page 41.</p>
+<ul><li>Warm-up: 5 questions</li><li>Work through the sheet</li></ul></div>`;
 
 let demoPatched = false;
 function enableDemoMode() {
@@ -138,10 +261,17 @@ function enableDemoMode() {
       return origFetch(input, init);
     }
     try {
-      const url = String(input);
-      // Only intercept same-origin Compass service calls
-      if (!url.startsWith(location.origin)) return origFetch(input, init);
-      const path = url.split('?')[0].replace(/\?_dc=.*$/, '');
+      // Compass service calls use relative paths ("/Services/..."), so resolve against the page
+      // origin first and match on the pathname. Absolute URLs to other sites are left alone.
+      const raw = input instanceof Request ? input.url : String(input);
+      const url = new URL(raw, location.origin);
+      if (url.origin !== location.origin) return origFetch(input, init);
+      const path = url.pathname;
+      // a lesson plan is downloaded as a document, not as a service answer
+      if (path.startsWith('/Services/FileAssets.svc/DownloadFile')) {
+        if (init && init.signal && init.signal.aborted) throw new Error('AbortError');
+        return new Response(demoPlanHtml(), { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
       const answer = PATH_ANSWERS[path] || (path.startsWith('/Services/ActionCentre.svc/') ? PATH_ANSWERS['/Services/ActionCentre.svc/GetActionCentre'] : null);
       if (!answer) return origFetch(input, init);
       if (init && init.signal && init.signal.aborted) throw new Error('AbortError');

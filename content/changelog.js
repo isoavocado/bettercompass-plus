@@ -6,6 +6,22 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.43.7', groups: [
+    { h: 'Fixed', items: [
+      '**Demo mode works again:** the mock data was never reached, because every Compass call uses a relative path and the patch only matched absolute ones. Demo mode now answers the timetable, news, tasks, chronicle, attendance, reports, lesson details and the feed, and falls back to the real request for anything it does not mock.',
+      '**Backup restore keeps everything:** importing a backup no longer drops your sound and advanced settings.',
+      '**A failed start now says so:** if the extension cannot mount, a banner explains why instead of the page simply never appearing.',
+      '**Signing back in clears the notice:** the signed-out banner now goes away once Compass answers normally again.',
+      '**Documentation folders no longer get stuck:** a cancelled slide animation now finishes the action it was asked for, so the tree cannot stop responding.',
+      '**Chronicle error colours** are cleared when the page loads successfully again.',
+    ] } ,
+    { h: 'Changed', items: [
+      '**Page changes now animate:** the page you are leaving fades out before the next one appears, instead of vanishing.',
+      '**Smoother on slower machines:** the sidebar highlight, the header and the glass panels no longer animate properties that make the browser re-lay-out the page on every frame.',
+      '**Less glass stacking:** buttons, menus and form fields no longer add a second blur layer on top of the panel they sit on, which is what made the liquid glass slow.',
+      '**Reduced transparency** now covers the buttons, form fields, the dialog overlay and the photo viewer as well.',
+    ] } ,
+  ] },
   { v: '0.43.6', groups: [
     { h: 'Fixed', items: [
       '**Settings now survive a reload:** page margins, page gaps, max page width and the highlighted subject are validated and saved correctly.',

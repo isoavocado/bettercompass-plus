@@ -258,8 +258,10 @@ function initFx(root, scroller) {
   const edge = () => { if (!edgeRaf) edgeRaf = requestAnimationFrame(() => { edgeRaf = 0; updateEdgeFade(scroller); }); };
   scroller.addEventListener('scroll', edge, { passive: true });
   addEventListener('resize', edge);
-  new MutationObserver(edge).observe(scroller, { childList: true, subtree: true });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(edge).observe(scroller);
+  const edgeWatcher = new MutationObserver(edge);
+  edgeWatcher.observe(scroller, { childList: true, subtree: true });
+  const edgeResize = typeof ResizeObserver === 'function' ? new ResizeObserver(edge) : null;
+  edgeResize?.observe(scroller);
   edge();
 
   root.addEventListener('pointerout', onOut);
@@ -275,6 +277,12 @@ function initFx(root, scroller) {
     watcher.disconnect();
     stopSquish();
     cancelAnimationFrame(raf); cancelAnimationFrame(praf);
+    // the edge fade listens on the window and watches the scroller: those must go too
+    scroller.removeEventListener('scroll', edge);
+    removeEventListener('resize', edge);
+    edgeWatcher.disconnect();
+    edgeResize?.disconnect();
+    cancelAnimationFrame(edgeRaf);
   };
 }
 
@@ -322,6 +330,9 @@ function fxEnter(main) {
 }
 
 // Slides the accent highlight to the active sidebar item.
+// The pill's size is written straight away (it follows the item), but only its position
+// is animated: width and height are layout, so transitioning them re-laid-out the sidebar
+// on every nav change. The pill slides with transform, which is compositor-only.
 function placeNavPill(nav) {
   const pill = nav?.querySelector('.nav-pill'), item = nav?.querySelector('.nav-item.active');
   if (!pill) return;

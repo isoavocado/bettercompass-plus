@@ -11,6 +11,30 @@
   let closeStudioMenus = () => {};    // set in mount(): closes the Studio app-bar dropdowns
   let dispose = null, mounting = false, applied = false, prevOverflow = '';
   let shellCleanup = () => {};
+  let fxCleanup = null;          // the disposer initFx() hands back (see shellCleanup)
+
+  // A plain banner on the page (outside the shadow root, so it survives a broken shell).
+  function showMountError(err) {
+    try {
+      document.getElementById('cct-tt-error')?.remove();
+      const box = document.createElement('div');
+      box.id = 'cct-tt-error';
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);bottom:16px;'
+        + 'max-width:min(560px,92vw);padding:12px 16px;border-radius:12px;background:#3a0d10;color:#ffe4e6;'
+        + 'font:13px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);';
+      box.textContent = `BetterCompass+ could not start: ${err?.message || err}`;
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.textContent = '×';
+      close.setAttribute('aria-label', 'Dismiss');
+      close.style.cssText = 'margin-left:12px;background:none;border:0;color:inherit;font-size:16px;cursor:pointer;';
+      close.onclick = () => box.remove();
+      box.append(close);
+      document.body.append(box);
+      setTimeout(() => box.remove(), 20000);
+    } catch {}
+  }
 
   const comingSoon = name => container => {
     const card = el('section', 'card');
@@ -68,11 +92,15 @@
     }
   }
 
+  let showSeq = 0;                      // guards against two page changes overlapping
+  let exitAnims = [];                   // the running exit animation(s), so a new one replaces them
+
   function show(id, allowHidden = false) {
     let view = VIEWS.find(v => v.id === id) ?? VIEWS[0];
     // Settings lives in the Customise drawer (the button in the app bar), not in a page of its own.
     if (view.id === 'settings') { openCustomise?.(); return; }
     if (!allowHidden && settings.nav.hidden.includes(view.id)) view = VIEWS[0];   // hidden pages fall back to Home (unless opened via More)
+    const prevView = state.view;
     state.view = view.id;
     saveState();
     dispose?.();
@@ -87,30 +115,63 @@
     ui.sub.textContent = new Date().toLocaleDateString(undefined,
       { weekday: 'long', day: 'numeric', month: 'long' });
     placePageHeading();
-    ui.main.scrollTop = 0;
     ui.pageHead.classList.remove('scrolled');
     ui.pageActions.replaceChildren();
-    ui.pageBody.replaceChildren();
-    // the .page element is shared by every view, so a view that set an inline custom
-    // property on it (the feed widens --page-max) must not leave it behind: that is
-    // what made some pages keep wide side margins until another page reset them
-    ui.page.style.removeProperty('--page-max');
-    ui.pageBody.classList.remove('fill');
-    ui.page.classList.remove('page-fill');
-    try {
-      dispose = view.render(ui.pageBody, { show, views: VIEWS, pageActions: ui.pageActions }) ?? null;
-      fxEnter(ui.main);
-      // the view may have added buttons to the page head, which decides whether the
-      // head is worth showing at all when the heading lives in the app bar
-      const headingInBar = settings.appearance.layout === 'classic';
-      ui.pageHead.classList.toggle('head-empty', headingInBar && !ui.pageActions.childElementCount);
-      placeNavPill(ui.nav);
-      refractCtl?.reset();      // the glass canvas still shows the old page: clear it
-    } catch (err) {
-      console.error('[Compass Timetable]', err);
-      sfx('error');
-      ui.pageBody.replaceChildren(el('p', 'status', `This page failed to render (${err.message}).`));
-    }
+
+    // Mounts the new page. The outgoing one stays in the DOM until its exit animation
+    // has finished, so the swap reads as a transition instead of a jump cut (see the
+    // Page Transition playbook: an exit animation only runs while the element is mounted).
+    const seq = ++showSeq;
+    const paint = () => {
+      if (seq !== showSeq) return;                  // a newer navigation already took over
+      ui.main.scrollTop = 0;
+      ui.pageBody.replaceChildren();
+      // the .page element is shared by every view, so a view that set an inline custom
+      // property on it (the feed widens --page-max) must not leave it behind: that is
+      // what made some pages keep wide side margins until another page reset them
+      ui.page.style.removeProperty('--page-max');
+      ui.pageBody.classList.remove('fill');
+      ui.page.classList.remove('page-fill');
+      try {
+        dispose = view.render(ui.pageBody, { show, views: VIEWS, pageActions: ui.pageActions }) ?? null;
+        fxEnter(ui.main);
+        // the view may have added buttons to the page head, which decides whether the
+        // head is worth showing at all when the heading lives in the app bar
+        const headingInBar = settings.appearance.layout === 'classic';
+        ui.pageHead.classList.toggle('head-empty', headingInBar && !ui.pageActions.childElementCount);
+        placeNavPill(ui.nav);
+        refractCtl?.reset();      // the glass canvas still shows the old page: clear it
+      } catch (err) {
+        console.error('[Compass Timetable]', err);
+        sfx('error');
+        ui.pageBody.replaceChildren(el('p', 'status', `This page failed to render (${err.message}).`));
+      }
+    };
+
+    // Only a change of page gets an exit animation: re-rendering the same page (a colour
+    // change, say) swaps straight away, the way it always did.
+    const outgoing = prevView === view.id ? [] : [...ui.pageBody.children];
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // a navigation that is already on its way out stops here; the new one takes over
+    for (const a of exitAnims) a.cancel();
+    exitAnims = [];
+    if (!outgoing.length || reduce || !outgoing[0].animate) { paint(); return; }
+    const F = settings.appearance.fx;
+    const dur = 130 * (100 / F.speed);
+    const anims = outgoing.map(n => n.animate(
+      [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }],
+      { duration: dur, easing: 'cubic-bezier(.4,0,1,1)' }));
+    exitAnims = anims;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      exitAnims = [];
+      for (const a of anims) a.cancel();
+      paint();
+    };
+    anims[0].addEventListener('finish', finish, { once: true });
+    setTimeout(finish, dur + 150);       // in case the animation never reports finishing
   }
 
   // ---- toggle: cover the page, make it inert, keep ExtJS untouched underneath ----
@@ -134,7 +195,12 @@
     applied = on;
 
     if (on) show(state.view);
-    else { dispose?.(); dispose = null; closeLessonWindow?.(); closePalette?.(); closeProfile?.(); }
+    else {
+      showSeq++;
+      for (const a of exitAnims) a.cancel();
+      exitAnims = [];
+      dispose?.(); dispose = null; closeLessonWindow?.(); closePalette?.(); closeProfile?.();
+    }
   }
 
   // ---- More dropdown: hang it under its button, in viewport coordinates ----
@@ -518,7 +584,12 @@
         customiseBtn.setAttribute('aria-expanded', 'true');
         ctl.overlay.addEventListener('animationend', () => customiseBtn.setAttribute('aria-expanded', 'false'), { once: true });
         const observer = new MutationObserver(() => {
-          if (!ctl.overlay.isConnected) { observer.disconnect(); customiseBtn.setAttribute('aria-expanded', 'false'); }
+          if (!ctl.overlay.isConnected) {
+            observer.disconnect();
+            customiseBtn.setAttribute('aria-expanded', 'false');
+            // the settings inside the drawer own a timeout and a palette hook: let them go
+            ctl.dispose?.();
+          }
         });
         observer.observe(root, { childList: true, subtree: true });
       };
@@ -632,6 +703,11 @@
         document.removeEventListener('click', onSearchOutside);
         document.removeEventListener('click', onStudioOutside);
         window.removeEventListener('resize', onWindowResize);
+        // the effects and the refraction canvas outlive the shell unless they are told to stop
+        fxCleanup?.();
+        fxCleanup = null;
+        refractCtl?.dispose();
+        refractCtl = null;
       };
 
       appbar.append(brand, studioGroups, appbarTitle, searchWrap, appActions);
@@ -701,7 +777,7 @@
       root.append(style, bgEl, shellEl, fab, moreMenu);   // the dropdown lives outside the scaled .shell, so nothing clips it
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();
-      initFx(root, main);
+      fxCleanup = initFx(root, main);
       // Compass redirects a page with no session to its sign-in page: say so straight away.
       if (/\/login(?:\.aspx)?(?:[/?#]|$)/i.test(location.pathname + location.search)) {
         markSignedOut('Compass sent you to its sign-in page.');
@@ -719,6 +795,13 @@
 
       applied = false;
       try { setActive(state.enabled); } catch (err) { console.error('[Compass Timetable] setActive failed', err); }
+    } catch (err) {
+      // A failed mount used to leave an unhandled rejection: the extension simply never appeared,
+      // with nothing on the page to say why. Say it instead, and tidy up so a later mount can retry.
+      console.error('[Compass Timetable] mount failed', err);
+      try { host?.remove(); } catch {}
+      host = null; ui = null; fab = null;
+      showMountError(err);
     } finally {
       mounting = false;
     }
@@ -752,9 +835,9 @@
 
   // Compass re-renders a lot: re-mount if our host disappears
   let t;
-  const ensure = () => { clearTimeout(t); t = setTimeout(mount, 200); };
+  const ensure = () => { clearTimeout(t); t = setTimeout(() => { mount().catch(err => console.error('[Compass Timetable] mount failed', err)); }, 200); };
   new MutationObserver(ensure).observe(document.body, { childList: true, subtree: true });
   addEventListener('popstate', ensure);
   addEventListener('hashchange', ensure);
-  mount();
+  mount().catch(err => console.error('[Compass Timetable] mount failed', err));
 })();

@@ -68,6 +68,7 @@ function normalise(e) {
   const origBg = safeColour(e.backgroundColor);
   const origFg = safeColour(e.textColor);
   const start = new Date(e.start);
+  if (isNaN(start)) start.setTime(Date.now());   // a malformed date must not become an Invalid Date cell
 
   if (!e._sample) {                                    // the Settings preview uses made-up events
     const sk = `${e.activityTypeName}: ${e.runningStatus ?? 'none'}`;
@@ -398,7 +399,14 @@ function slideToggle(node, show, done) {
     refractPoke(150);
   };
   anim.onfinish = finish;
-  anim.oncancel = () => { [node.style.overflow, node.style.boxSizing] = prev; };
+  // A cancelled animation must still settle the node and let the caller continue,
+  // otherwise anything awaiting `done` (e.g. the docs tree) waits forever.
+  anim.oncancel = () => {
+    [node.style.overflow, node.style.boxSizing] = prev;
+    if (node._slide === anim) node._slide = null;
+    if (!show) node.hidden = true;
+    done?.();
+  };
   refractPoke(300 * (100 / F.speed) + 100);
 }
 
@@ -422,6 +430,7 @@ function animateHeight(node, mutate, done) {
     { duration: dur, easing: EASE[F.feel] ?? 'ease' });
   const end = () => { node.style.overflow = prev; if (node._ah === anim) node._ah = null; done?.(); refractPoke(150); };
   anim.onfinish = end;
-  anim.oncancel = () => { node.style.overflow = prev; };
+  // Cancelling must still finish the caller's work, same as onfinish (see slideToggle).
+  anim.oncancel = () => { node.style.overflow = prev; if (node._ah === anim) node._ah = null; done?.(); };
   refractPoke(dur + 100);
 }

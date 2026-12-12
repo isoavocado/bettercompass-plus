@@ -166,6 +166,7 @@ function renderChronicle(container) {
       }
       done = got.length < PAGE;
       status.textContent = items.length ? '' : 'No chronicle entries.';
+      status.classList.remove('error');      // a successful load must not keep the error colour
       more.hidden = done || !got.length;
     } catch (err) {
       if (ac.signal.aborted || my !== gen) return;

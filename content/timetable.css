@@ -769,7 +769,11 @@
 @keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fx-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes fx-scale { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-@keyframes fx-blur { from { opacity: 0; filter: blur(10px); } to { opacity: 1; filter: none; } }
+/* A blur is a paint, and animating it on every card of a list is the most expensive
+   thing the entrance can do. It is kept for the page panel itself (one element) and
+   the list items get a cheap opacity + scale instead (see .fx-in-s below). */
+@keyframes fx-blur { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: none; } }
+@keyframes fx-soft { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes fx-slide { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @keyframes fx-win-pop { from { opacity: 0; scale: .94; } to { opacity: 1; scale: 1; } }
 @keyframes fx-win-slide { from { opacity: 0; translate: 40px 0; } to { opacity: 1; translate: 0 0; } }
@@ -791,6 +795,8 @@
 .main.fx-enter .fx-in-s {
   animation: var(--enter) calc(.6s * var(--tk)) var(--ease) both; animation-delay: calc(var(--i, 0) * var(--stagger));
 }
+/* The blur entrance paints every frame, so the list items use the cheap version of it. */
+:host([data-enter="blur"]) .main.fx-enter .fx-in-s { animation-name: fx-soft; }
 
 .win { animation: var(--win-in) calc(.3s * var(--tk)) var(--ease); }
 .win.closing { pointer-events: none; animation: fx-win-out calc(.2s * var(--tk)) var(--ease) forwards; }
@@ -830,8 +836,10 @@
 /* sliding highlight behind the active sidebar page */
 .nav { position: relative; }
 .nav-item { position: relative; z-index: 1; }
+/* The pill moves with transform only. Its size is written inline (see placeNavPill), and
+   transitioning width/height re-ran layout on every nav change, so only the position slides. */
 .nav-pill { display: none; position: absolute; left: 0; top: 0; z-index: 0; border-radius: 10px; background: var(--accent); pointer-events: none;
-  transition: transform calc(.4s * var(--tk)) var(--ease), width calc(.4s * var(--tk)) var(--ease), height calc(.4s * var(--tk)) var(--ease), opacity .2s; }
+  transition: transform calc(.4s * var(--tk)) var(--ease), opacity .2s; }
 :host([data-navpill]) .nav-pill { display: block; }
 :host([data-navpill]) .nav-item.active { background: transparent; color: var(--on-accent, #fff); }
 
@@ -1014,8 +1022,12 @@
 :host([data-liquid]) .main { background: transparent; }
 :host([data-liquid]) :is(.card:not(.in-widget), .nav, .win, .glass) { background: var(--surf); backdrop-filter: blur(var(--lg-blur)) saturate(130%); }
 :host([data-liquid]) :is(.card:not(.in-widget), .nav, .win, .menu, .glass) { border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow); }
-:host([data-liquid]) .menu { background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(var(--lg-blur)) saturate(130%); }
-:host([data-liquid]) .btn { backdrop-filter: blur(10px); box-shadow: 0 4px 12px rgba(31, 38, 135, .18); }
+/* A menu floats above the page, so it must not blur the page that is already frosted:
+   a second blur layer re-blurs the first. It keeps a nearly-opaque surface instead. */
+:host([data-liquid]) .menu { background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: none; }
+/* Buttons sit inside frosted cards. Their own blur would stack on the card's, so they
+   keep the card's surface (the button background is already opaque) and only add depth. */
+:host([data-liquid]) .btn { backdrop-filter: none; box-shadow: 0 4px 12px rgba(31, 38, 135, .18); }
 
 /* glass on more surfaces (Settings > Liquid glass > "Also give the glass look to") */
 :host([data-glass-lessons]) :is(.period, .tt-card) {
@@ -1038,11 +1050,11 @@
 }
 :host([data-glass-inner]) .lw-hero { background-image: linear-gradient(color-mix(in srgb, var(--spine, var(--accent)) 18%, transparent), transparent); }
 :host([data-glass-controls]) :is(input[type="text"], input[type="number"], input[type="date"], input[type="time"], select, textarea, .btn:not(.primary):not(.active)) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * 1.1)); border-color: var(--bc-glass, var(--lg-border)); backdrop-filter: blur(10px);
+  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * 1.1)); border-color: var(--bc-glass, var(--lg-border));
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :host * , :host *::after { animation: none !important; }
+  :host *, :host *::before, :host *::after { animation: none !important; }
   :host *, :host *::before, :host *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
@@ -1060,12 +1072,32 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
   :host([data-liquid]) :is(.card:not(.in-widget), .nav, .appbar, .win, .menu, .glass, .notify-dropdown, .search-results, .bc-dialog) {
     background: var(--bc-surface-solid) !important; backdrop-filter: none !important;
   }
+  /* The buttons and inputs that sit on a glass panel need an opaque surface of their own,
+     because the panel underneath will not be frosted either. */
+  :host([data-liquid]) :is(.btn, [data-glass-controls] :is(input, select, textarea)) {
+    background: var(--bc-surface-solid) !important; backdrop-filter: none !important;
+  }
+  /* The overlay is a full-screen scrim: without backdrop-filter it must be opaque enough
+     to separate the dialog from the page. */
+  :host([data-liquid]) .bc-overlay { background: color-mix(in srgb, #000 72%, transparent); backdrop-filter: none !important; }
+  /* The photo viewer's backdrop is not a glass panel, but it blurs too. */
+  .pv-backdrop { backdrop-filter: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
   :host([data-liquid]) :is(.card:not(.in-widget), .nav, .appbar, .win, .menu, .glass, .notify-dropdown, .search-results, .bc-dialog),
   :host([data-refract-live]) :is(.card:not(.in-widget), .nav, .appbar, .win, .menu, .glass, .notify-dropdown, .search-results, .bc-dialog) {
     background: var(--bc-surface-solid) !important; backdrop-filter: none !important;
   }
+  :host([data-liquid]) :is(.btn, [data-glass-controls] :is(input, select, textarea)),
+  :host([data-refract-live]) :is(.btn, [data-glass-controls] :is(input, select, textarea)) {
+    background: var(--bc-surface-solid) !important; backdrop-filter: none !important;
+  }
+  :host([data-liquid]) .bc-overlay,
+  :host([data-refract-live]) .bc-overlay {
+    background: color-mix(in srgb, #000 72%, transparent); backdrop-filter: none !important;
+  }
+  /* The photo viewer's backdrop is not a glass panel, but it blurs too. */
+  .pv-backdrop { backdrop-filter: none !important; }
 }
 
 /* ---------- signed-out notice ---------- */
@@ -1384,7 +1416,9 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .sh-r-in { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .tp-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .tp-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
-.tp-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width calc(.6s * var(--tk, 1)) var(--ease, ease); }
+/* The fill's width is layout, so it is not transitioned: the bar is redrawn from scratch every
+   minute anyway, so there was never a width to animate from. */
+.tp-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
 .ts { position: relative; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .ts-seg { position: absolute; top: 3px; bottom: 3px; box-sizing: border-box; border-radius: 6px; display: flex; align-items: center; justify-content: center;
   font-size: calc(11px * var(--fs, 14) / 14); font-weight: 600; overflow: hidden;
@@ -1784,9 +1818,11 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .lw-top .lw-card { margin: 0; }
 .lw-hero { margin-top: 8px; }
 
-/* B9: the page title shrinks and the date tucks away once the page scrolls */
-.top { transition: padding .18s ease; }
-.top h1 { transition: font-size .18s ease; }
+/* B9: the page title shrinks and the date tucks away once the page scrolls.
+   The header's padding, the title's font-size and the date's height are layout, so none of
+   them are transitioned: crossing the scroll threshold costs one layout pass instead of
+   re-laying-out the page on every frame of an animation. The date's fade and slide are
+   opacity and transform, so they still run on the compositor. */
 .top .sub { transition: opacity .18s ease, transform .18s ease; }
 .top.scrolled {
   padding-top: 8px; padding-bottom: 8px;

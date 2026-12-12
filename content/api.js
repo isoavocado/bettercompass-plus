@@ -142,17 +142,27 @@ async function feedPost(method, body, signal) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = await res.text();
   if (!text) return null;
-  try { const j = JSON.parse(text); return j.d ?? j; } catch { return text; }
+  try { const j = JSON.parse(text); return j.d ?? j; }
+  catch {
+    // Not JSON. The write actions (SetRead, SaveToUser, ReactToItem) only care that the
+    // call went through, so they get the raw text back; fetchFeed turns it into an error.
+    return text;
+  }
 }
 
 // cursor = id of the last item you already have (as a string); omit for the first page
-const fetchFeed = ({ count = 20, cursor = null, savedOnly = false } = {}, signal) =>
-  feedPost('GetFeedItems', {
+const fetchFeed = async ({ count = 20, cursor = null, savedOnly = false } = {}, signal) => {
+  const raw = await feedPost('GetFeedItems', {
     ...(cursor != null && { cursor: String(cursor) }),
     count,
     sortBy: 2,
     filterOptions: { isSavedOnly: savedOnly, readFilter: 1, tags: [] },
   }, signal);
+  // feedPost hands back the raw text when the answer was not JSON: that is a broken
+  // reply, not an empty feed, so say so rather than showing "no items".
+  if (typeof raw === 'string') throw new Error('the feed service answered with something unreadable');
+  return raw;
+};
 
 const feedCache = new Map();            // 'all' | 'saved' -> { at, promise } (first page only)
 const FEED_TTL = 2 * 60 * 1000;

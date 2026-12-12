@@ -15,8 +15,10 @@ function checkBackup(obj) {
   if (!isPlainObject(obj) || obj.app !== 'compass-timetable' || !isPlainObject(obj.data)) throw new Error("this file isn't a Compass Timetable backup");
   const d = obj.data, out = {};
   if (d.settings != null) {
+    // Keep every section sanitiseSettings knows about (appearance, timetable, nav, sound, advanced, ...),
+    // otherwise restoring a backup silently drops the settings it didn't list.
     const s = sanitiseSettings(d.settings);
-    out.settings = { appearance: s.appearance, timetable: s.timetable, nav: s.nav, rev: `import-${Date.now()}` };
+    out.settings = { ...s, rev: `import-${Date.now()}` };
   }
   if (Array.isArray(d.layout)) out.layout = sanitiseLayout(d.layout) ?? [];
   for (const k of ['custom', 'arrange', 'windowGeo', 'prefs', 'migrations']) {

@@ -22,6 +22,17 @@ function markSignedOut(reason) {
   }
 }
 
+// The other direction: a service answered normally, so the session works again.
+// Without this the sign-out notice stayed up for the rest of the page's life.
+function markSignedIn() {
+  if (sessionState.signedIn) return;
+  sessionState.signedIn = true;
+  sessionState.reason = '';
+  for (const fn of sessionState.listeners) {
+    try { fn(sessionState); } catch (err) { console.warn('[Compass Timetable] session listener failed:', err); }
+  }
+}
+
 function onSessionChange(fn) {
   sessionState.listeners.push(fn);
   return fn;
@@ -32,13 +43,17 @@ function onSessionChange(fn) {
 function checkAuth(res) {
   try {
     const url = res?.url || '';
-    if (res?.status === 401) markSignedOut('Compass answered 401: this session has ended.');
-    else if (res?.status === 403) markSignedOut('Compass answered 403: this session has ended.');
-    else if (/\/login(?:\.aspx)?(?:[/?#]|$)/i.test(url)) markSignedOut('Compass redirected to its sign-in page.');
+    const status = res?.status ?? 0;
+    let bad = false;
+    if (status === 401) { markSignedOut('Compass answered 401: this session has ended.'); bad = true; }
+    else if (status === 403) { markSignedOut('Compass answered 403: this session has ended.'); bad = true; }
+    else if (/\/login(?:\.aspx)?(?:[/?#]|$)/i.test(url)) { markSignedOut('Compass redirected to its sign-in page.'); bad = true; }
     else if (/\/Services\//i.test(url)) {
       const type = (res.headers?.get?.('content-type') || '').toLowerCase();
-      if (type.includes('text/html')) markSignedOut('Compass answered with its sign-in page.');
+      if (type.includes('text/html')) { markSignedOut('Compass answered with its sign-in page.'); bad = true; }
     }
+    // A normal answer means the session works again (the user signed back in).
+    if (!bad && status >= 200 && status < 400 && !/\/login(?:\.aspx)?(?:[/?#]|$)/i.test(url)) markSignedIn();
   } catch (err) { /* a failed check must never break the request itself */ }
   return res;
 }

@@ -9,9 +9,14 @@ function toneOfDescription(status, desc) {
   const d = String(desc || '');
   if (Number(status) === 1 || /^present\b/i.test(d)) return 'ok';
   if (/not marked|unmarked/i.test(d)) return 'none';
-  if (/off-?site|educational|excursion|camp|school activity|sport|approved/i.test(d)) return 'off';
+  // "unapproved"/"unauthorised" is a bad mark, so it is read before "approved" (an
+  // authorised absence, which is not penalised) further down.
+  if (/unapproved|unauthori[sz]ed/i.test(d)) return 'bad';
+  // "late" is read before "approved" too: a parent-approved late arrival is still late,
+  // which is what toneOfPeriod() says as well (periodCalc_LateParentApproved).
   if (/\blate\b/i.test(d)) return 'warn';
-  if (/absent|unexplained|unapproved|unauthori[sz]ed|sick|illness|medical|truan|holiday|family|leave/i.test(d)) return 'bad';
+  if (/off-?site|educational|excursion|camp|school activity|sport|approved/i.test(d)) return 'off';
+  if (/absent|unexplained|sick|illness|medical|truan|holiday|family|leave/i.test(d)) return 'bad';
   return 'warn';
 }
 
