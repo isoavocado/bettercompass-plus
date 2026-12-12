@@ -6,6 +6,14 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.43.2', groups: [
+    { h: 'Fixed', items: [
+      '**Demo mode freeze:** toggling demo mode and reloading no longer loses the setting or breaks the page — the setting saves immediately and demo mode is wrapped in error handling.',
+      '**School documentation tree:** files inside folders now show up in the left tree (not just folders), and clicking a file shows who shared it and when in the right pane.',
+      '**Folder chevron:** the expand/collapse arrow next to folder names now shows an actual arrow instead of the word "up".',
+      '**Documentation preview:** the right pane text is no longer invisible on white backgrounds — it shows normally without needing to hover.',
+    ] } ,
+  ] },
   { v: '0.43.1', groups: [
     { h: 'Fixed', items: [
       '**Page title / icon / date** in the app bar: bigger title font, shifted slightly right to line up with the page below.',
