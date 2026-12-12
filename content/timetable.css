@@ -2011,4 +2011,13 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .doc-row.doc-file { cursor: pointer; }
 .doc-row.doc-file:hover { color: var(--accent); }
 .doc-row .doc-count, .doc-row .doc-meta { margin-left: auto; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); }
+/* file/folder type icon in the tree */
+.doc-node .doc-chev { flex: none; display: inline-block; width: 1.4em; text-align: center; }
+/* file preview meta info */
+.doc-preview-meta { font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); margin-bottom: 6px; }
+/* file preview action buttons and download link */
+.doc-preview-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; border-top: 1px solid var(--page-line); padding-top: 8px; }
+.doc-preview-actions .doc-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.doc-preview-actions .doc-row.doc-file { color: var(--accent); font-weight: 600; }
+.doc-preview-actions .doc-row.doc-file:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .doc-group { margin: 8px 4px 2px; font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .04em; color: var(--muted); text-transform: uppercase; }

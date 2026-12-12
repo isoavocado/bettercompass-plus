@@ -131,8 +131,16 @@ function enableDemoMode() {
   demoPatched = true;
   const origFetch = window.fetch;
   window.fetch = async (input, init) => {
+    // If demo mode has been turned off, stop intercepting and remove the patch
+    if (!settings?.advanced?.demo) {
+      window.fetch = origFetch;
+      demoPatched = false;
+      return origFetch(input, init);
+    }
     try {
       const url = String(input);
+      // Only intercept same-origin Compass service calls
+      if (!url.startsWith(location.origin)) return origFetch(input, init);
       const path = url.split('?')[0].replace(/\?_dc=.*$/, '');
       const answer = PATH_ANSWERS[path] || (path.startsWith('/Services/ActionCentre.svc/') ? PATH_ANSWERS['/Services/ActionCentre.svc/GetActionCentre'] : null);
       if (!answer) return origFetch(input, init);
@@ -140,8 +148,7 @@ function enableDemoMode() {
       const payload = answer();
       return new Response(JSON.stringify({ d: payload.d ?? payload }), { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     } catch (err) {
-      // Any problem with the mock (bad JSON, missing path, AbortError, ...) falls through to the real fetch
-      // so demo mode can never break Compass's own network requests.
+      // Any problem with the mock falls through to the real fetch so demo mode can never break Compass
       return origFetch(input, init);
     }
   };

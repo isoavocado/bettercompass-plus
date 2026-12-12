@@ -70,7 +70,10 @@ function renderTimetablePage(container) {
     label.replaceChildren(...(wk ? [el('b', 'wk', wk)] : []), rangeLabel(mon, addDays(mon, 4)));
     const events = await getEvents(mon, sun);
     if (dead || mine !== seq) return;
-    body.replaceChildren(...notice(events), buildView(events, mon, sun, { skipWeekends: true }));
+    const view = buildView(events, mon, sun, { skipWeekends: true });
+    // week view should always fill the viewport vertically
+    view.style.height = '100%'; view.style.minHeight = '0';
+    body.replaceChildren(...notice(events), view);
   }
 
   // ---- month: a calendar ----

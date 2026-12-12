@@ -205,6 +205,7 @@ function renderSettings(container, ctx) {
   pg.append(el('p', 'set-desc', 'On pages with panels (Attendance, Classes, task groups), use “Arrange” at the top of the page to drag them into the order you like.'));
   slider(pg, 'Page margins', A(), 'pageMargin', [0, 48], v => `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
   slider(pg, 'Page gap', A(), 'pageGap', [0, 48], v => `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
+  slider(pg, 'Max page width (0 = unlimited)', A(), 'pageMaxWidth', [0, 2000, 20], v => v === 0 ? 'Unlimited' : `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
 
   // ---- motion & effects ----
   buildTab = 'motion';

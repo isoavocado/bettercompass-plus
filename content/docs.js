@@ -21,16 +21,19 @@ function renderSchoolDocs(container) {
   treeWrap.append(tree);
   const previewWrap = el('div', 'doc-preview-wrap');
   const preview = el('div', 'doc-preview');
-  preview.append(el('p', 'muted', 'Select a folder or file.'));
+  // No placeholder text: the preview fills in when you select something
   previewWrap.append(preview);
   body.append(treeWrap, previewWrap);
 
   const breadcrumb = el('div', 'doc-breadcrumb');
   preview.append(breadcrumb);
   const previewHead = el('header', 'doc-preview-head');
-  const openBtn = el('button', 'btn small', 'Open link'); openBtn.hidden = true;
-  previewHead.append(openBtn);
+  previewHead.append(el('h3', '', 'Select a folder or file.'));
   preview.append(previewHead);
+  const previewMeta = el('div', 'doc-preview-meta');
+  preview.append(previewMeta);
+  const previewActions = el('div', 'doc-preview-actions');
+  preview.append(previewActions);
   const previewList = el('div', 'doc-list');
   preview.append(previewList);
 
@@ -50,11 +53,27 @@ function renderSchoolDocs(container) {
     return res.json().then(j => j.d ?? j);
   };
 
+  // Return an icon showing what kind of file/folder this is
+  function docFileIcon(node) {
+    if (node.type === 1) return iconNode('folder');
+    const name = String(node.name || '').toLowerCase();
+    const content = node.content ?? {};
+    if (content?.url) return iconNode('link');
+    if (/\.pdf$/i.test(name)) return iconNode('reports');
+    if (/\.(docx?|odt)$/i.test(name)) return iconNode('book');
+    if (/\.(xlsx?|ods|csv)$/i.test(name)) return iconNode('chart');
+    if (/\.(pptx?|odp)$/i.test(name)) return iconNode('window');
+    if (/\.(png|jpe?g|gif|webp|svg)$/i.test(name)) return iconNode('image');
+    if (/\.(mp3|wav|ogg)$/i.test(name)) return iconNode('music');
+    return iconNode('download');
+  }
+
   const setPreview = node => {
     breadcrumb.replaceChildren();
+    previewMeta.replaceChildren();
+    previewActions.replaceChildren();
     previewList.replaceChildren();
-    openBtn.hidden = true;
-    if (!node) { previewList.append(el('p', 'muted', 'Nothing here.')); return; }
+    if (!node) { previewHead.replaceChildren(el('h3', '', 'Select a folder or file.')); return; }
     breadcrumb.append(el('span', 'doc-crumb', 'School documentation'));
     const isFolder = node.type === 1;
     previewHead.replaceChildren(el('h3', '', node.name));
@@ -77,45 +96,75 @@ function renderSchoolDocs(container) {
         for (const f of files) {
           const row = el('a', 'doc-row doc-file');
           row.target = '_blank'; row.rel = 'noopener noreferrer';
-          row.append(iconNode('link'), el('span', '', f.name), el('span', 'doc-meta', f.content ? f.content.filename || '' : ''));
-          row.href = f.content?.url ? f.content.url : (f.content?.fileAssetId ? resourceFileUrl(f.content.fileAssetId, f.id) : '#');
+          row.append(docFileIcon(f), el('span', '', f.name), el('span', 'doc-meta', f.content ? f.content.filename || '' : ''));
+          const href = f.content?.url ? f.content.url : (f.content?.fileAssetId ? resourceFileUrl(f.content.fileAssetId, f.id) : '#');
+          row.href = href;
           if (!f.content?.url) row.setAttribute('download', f.content?.filename || f.name || '');
           previewList.append(row);
-          if (f.content?.url) openBtn.hidden = false;
+          if (f.content?.url) {
+            const btn = el('button', 'btn small', 'Follow link');
+            btn.onclick = e => { e.preventDefault(); window.open(href, '_blank'); };
+            previewActions.append(btn);
+          } else {
+            const btn = el('button', 'btn small primary', 'Download');
+            btn.onclick = e => { e.preventDefault(); row.click(); };
+            previewActions.append(btn);
+          }
         }
       }
       if (!files.length && !folders.length) previewList.append(el('p', 'muted', 'This folder is empty.'));
     } else {
-      // A file was selected: show who shared it and when, plus a download/open link
+      // A file was selected: show who shared it and when, plus clear download/follow actions
       const up = resourceUploader(node);
       const meta = [];
       if (up.who) meta.push(`Shared by ${up.who}`);
       if (up.when) meta.push(up.when);
-      if (meta.length) previewList.append(el('p', 'muted', meta.join(' · ')));
+      if (meta.length) previewMeta.append(el('p', 'muted', meta.join(' · ')));
       const row = el('a', 'doc-row doc-file');
       row.target = '_blank'; row.rel = 'noopener noreferrer';
-      row.append(iconNode('link'), el('span', '', node.name));
-      row.href = node.content?.url ? node.content.url : (node.content?.fileAssetId ? resourceFileUrl(node.content.fileAssetId, node.id) : '#');
+      row.append(docFileIcon(node), el('span', '', node.name));
+      const href = node.content?.url ? node.content.url : (node.content?.fileAssetId ? resourceFileUrl(node.content.fileAssetId, node.id) : '#');
+      row.href = href;
       if (!node.content?.url) row.setAttribute('download', node.content?.filename || node.name || '');
-      previewList.append(row);
-      if (node.content?.url) openBtn.hidden = false;
+      previewActions.append(row);
+      if (node.content?.url) {
+        const btn = el('button', 'btn small', 'Follow link');
+        btn.onclick = e => { e.preventDefault(); window.open(href, '_blank'); };
+        previewActions.append(btn);
+      } else {
+        const btn = el('button', 'btn small primary', 'Download');
+        btn.onclick = e => { e.preventDefault(); row.click(); };
+        previewActions.append(btn);
+      }
     }
   };
 
-  // Select a folder: toggle it open/closed, animate the children, show its contents in the preview
+  // Select a folder: toggle it open/closed, animate the children sliding open/closed, show its contents in the preview
   const selectFolder = async f => {
     const wasExpanded = expanded.has(f.id);
     if (wasExpanded) expanded.delete(f.id); else expanded.add(f.id);
+    // if collapsing, animate the retract first, then rebuild the tree
+    if (wasExpanded) {
+      const n = tree.querySelector(`[data-id="${f.id}"]`);
+      if (n) {
+        const ch = n.querySelector('.doc-children');
+        if (ch) {
+          await new Promise(r => { slideToggle(ch, false, r); });
+        }
+      }
+    }
     buildTree(tree, rootNode);
     setPreview(f);
-    // animate the clicked folder's children sliding open/closed
-    const n = tree.querySelector(`[data-id="${f.id}"]`);
-    if (n) {
-      const ch = n.querySelector('.doc-children');
-      if (ch && expanded.has(f.id)) {
-        ch.hidden = true;
-        ch.offsetHeight; // force reflow so slideToggle starts from 0
-        slideToggle(ch, true);
+    // if expanding, animate the children sliding open
+    if (!wasExpanded) {
+      const n = tree.querySelector(`[data-id="${f.id}"]`);
+      if (n) {
+        const ch = n.querySelector('.doc-children');
+        if (ch) {
+          ch.hidden = true;
+          ch.offsetHeight; // force reflow so slideToggle starts from 0
+          slideToggle(ch, true);
+        }
       }
     }
   };
@@ -159,7 +208,9 @@ function renderSchoolDocs(container) {
       const chev = el('span', 'doc-chev');
       if (isFolder) {
         chev.append(iconNode('down'));           // same V glyph for both states
-        if (isExpanded) chev.classList.add('doc-chev-open'); // rotated open via CSS
+        if (!isExpanded) chev.classList.add('doc-chev-open'); // closed: rotated up, open: normal down
+      } else {
+        chev.append(docFileIcon(f));             // file type icon for files
       }
       const isSelected = selectedId === f.id;
       head.append(chev, el('span', '', f.name));

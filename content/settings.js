@@ -10,6 +10,7 @@ const SETTINGS_DEFAULT = {
     softEdges: true,           // content fades out where it scrolls under the header instead of being cut off
     pageMargin: 16,            // px, page margins on left/right
     pageGap: 16,               // px, gap between page sections
+    pageMaxWidth: 1180,        // px, max width of page content (0 = unlimited)
     newsLayout: 'split',       // split | list (legacy grid values migrate to list once)
     iconStyle: 'regular',      // regular | bold | fill | duotone | emoji  (see icons.js)
     font: { family: 'system', custom: '' },   // system | rounded | humanist | serif | friendly | mono | custom (names you type) | file (one you uploaded)
@@ -377,6 +378,7 @@ function applySettingsToHost(host) {
   if (!F.parallax) vars['--parallax'] = null;
   vars['--page-margin'] = a.pageMargin + 'px';
   vars['--page-gap'] = a.pageGap + 'px';
+  vars['--page-max'] = (a.pageMaxWidth > 0 ? a.pageMaxWidth + 'px' : 'none');
   for (const [k, v] of Object.entries(vars)) { if (v == null) host.style.removeProperty(k); else host.style.setProperty(k, v); }
   applyUserCss(host);
 }

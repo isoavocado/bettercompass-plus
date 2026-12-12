@@ -6,6 +6,14 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.43.5', groups: [
+    { h: 'Fixed', items: [
+      '**Calendar page margins:** the page-fill class is now removed when switching away from the calendar, so side margins no longer stay wide. Added a **Max page width** setting (Appearance > Pages) to control how wide page content can get on big screens.',
+      '**Calendar week view** now scales to fill the whole viewport vertically.',
+      '**School documentation:** reversed the up/down chevrons (closed points up ▲, open points down ▾), folders now retract with a slide animation too, file type icons show in the tree, file downloads use proper filenames, and external links open with a clear “Follow link” button. The right panel shows file details with prominent “Download” / “Follow link” buttons instead of a placeholder.',
+      '**Demo mode:** the fetch patch self-removes if demo mode is turned off, and only intercepts same-origin Compass service calls — it can no longer break the extension.',
+    ] } ,
+  ] },
   { v: '0.43.4', groups: [
     { h: 'Fixed', items: [
       '**School documentation tree:** folders now slide open and closed with animation, the chevron uses the same V-shape glyph for both states and rotates on open, and file downloads keep their proper filenames instead of a generic name.',

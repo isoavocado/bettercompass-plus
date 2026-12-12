@@ -96,6 +96,7 @@
     // what made some pages keep wide side margins until another page reset them
     ui.page.style.removeProperty('--page-max');
     ui.pageBody.classList.remove('fill');
+    ui.page.classList.remove('page-fill');
     try {
       dispose = view.render(ui.pageBody, { show, views: VIEWS, pageActions: ui.pageActions }) ?? null;
       fxEnter(ui.main);
