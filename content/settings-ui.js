@@ -263,6 +263,7 @@ function renderSettings(container, ctx) {
   lgControls.push(slider(lg, 'Blur radius', L, 'blur', [0, 60], v => `${v}px`));
   lgControls.push(...colourChoice(lg, 'Colour overlay', L, 'overlayColor', [['auto', 'Automatic (white / black)']]));
   lgControls.push(slider(lg, 'Overlay strength', L, 'overlayOpacity', [0, 90], v => `${v}%`));
+  const modeSel = select(lg, 'Glass style', L, 'mode', [['refraction', 'Liquid glass (WebGL bending)'], ['frosted', 'Frosted blur (CSS only)']], () => syncAll());
   lgControls.push(slider(lg, 'Refraction strength', L, 'refraction', [0, 100], v => `${v}%`, () => syncAll()));
   aberrationSlider = slider(lg, 'Chromatic aberration', L, 'aberration', [0, 100], v => `${v}%`);
   lg.append(el('p', 'set-desc', 'Also give the glass look to:'));

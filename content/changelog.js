@@ -6,6 +6,15 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.49.0', groups: [
+    { h: 'Fixed', items: [
+      '**Docs tree and class resources actually expand:** child rows are now appended into each folder body, so folders open to show their files instead of expanding to an empty container. The shared tree code is fixed for both School Documentation and class resources.',
+      '**Refraction zero no longer goes clear:** the transparent-card CSS rule now requires both the refraction flag and the live flag, so at refraction 0 the cards keep their frosted blur instead of turning transparent.',
+    ] },
+    { h: 'Added', items: [
+      '**Glass style toggle:** Liquid glass settings now offer "Liquid glass (WebGL bending)" or "Frosted blur (CSS only)". Frosted blur gives a substantially opaque frosted surface that stays readable even where WebGL refraction is unavailable.',
+    ] },
+  ] },
   { v: '0.48.0', groups: [
     { h: 'Fixed', items: [
       '**Docs tree navigation:** clicking a sub-folder in the right-hand preview now opens it in the tree on the left — the click was hitting the folder wrapper instead of the clickable folder head.',

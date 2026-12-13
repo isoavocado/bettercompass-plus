@@ -39,6 +39,7 @@ const SETTINGS_DEFAULT = {
     // Optional "Liquid glass" look (tokens adapted from the Liquid Glass Framework, MIT)
     liquid: {
       on: false,
+      mode: 'refraction',      // 'refraction' = WebGL liquid glass | 'frosted' = plain CSS blur
       blur: 20,                // px, how frosted the glass is
       overlayColor: 'auto',    // colour laid over the glass: auto (white in light mode, black in dark) or #rrggbb
       overlayOpacity: 30,      // % strength of that colour
@@ -112,7 +113,7 @@ const SETTING_LIMITS = {
 // Small declarative validator for the nested option groups: ['num', lo, hi] | ['enum', [...]] | ['bool'] | ['hex'] | {nested}
 const HEX = /^#[0-9a-f]{6}$/i;
 const LIQUID_SCHEMA = {
-  on: ['bool'], blur: ['num', 0, 60], overlayColor: ['color'], overlayOpacity: ['num', 0, 90],
+  on: ['bool'], mode: ['enum', ['refraction', 'frosted']], blur: ['num', 0, 60], overlayColor: ['color'], overlayOpacity: ['num', 0, 90],
   refraction: ['num', 0, 100], aberration: ['num', 0, 100],
   depth: ['num', 8, 120], distance: ['num', 20, 300], clarity: ['num', 0, 100], shine: ['num', 0, 100],
   lessons: ['bool'], rows: ['bool'], inner: ['bool'], controls: ['bool'],
@@ -326,7 +327,8 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
 
   // Liquid glass: blur, overlay colour and strength go in as variables; the glass CSS (and refract.js) read them.
   on('data-liquid', lg);
-  on('data-refract', lg && L.refraction > 0 && !refractState.failed);
+  on('data-refract', lg && L.mode === 'refraction' && L.refraction > 0 && !refractState.failed);
+  on('data-glass-frosted', lg && L.mode === 'frosted');
   // Panels may only go see-through while refraction is really on. If it is off (0%, glass off, or WebGL
   // failed) they must keep the frosted CSS glass — clear data-refract-live here too, so the cards can
   // never end up fully transparent even if refract.js's update() has not run yet.

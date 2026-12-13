@@ -112,6 +112,7 @@ function buildFileTree(opts = {}) {
     for (const kid of kids) {
       const child = kid?.type === 1 ? addFolder(kid, depth + 1, rec) : addFile(kid, rec);
       rec.kids.push(child);
+      body.append(child.box);
     }
     box.append(head, body);
     return rec;
