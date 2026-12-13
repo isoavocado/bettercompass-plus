@@ -858,7 +858,11 @@
       }, { passive: true });
 
       applied = false;
-      try { setActive(state.enabled); } catch (err) { console.error('[Compass Timetable] setActive failed', err); }
+      // Never auto-activate on Compass's sign-in page: the extension UI would overlay
+      // Compass's login form instead of replacing it. The FAB button still lets the user
+      // turn the extension on manually once they're signed in.
+      const onSignInPage = /\/(?:login(?:\.aspx)?)(?:[/?#]|$)/i.test(location.pathname + location.search);
+      try { setActive(onSignInPage ? false : state.enabled); } catch (err) { console.error('[Compass Timetable] setActive failed', err); }
     } catch (err) {
       // A failed mount used to leave an unhandled rejection: the extension simply never appeared,
       // with nothing on the page to say why. Say it instead, and tidy up so a later mount can retry.

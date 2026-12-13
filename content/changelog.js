@@ -6,10 +6,22 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.46.2', groups: [
+    { h: 'Fixed', items: [
+      '**Demo mode no longer breaks the extension:** toggling demo mode on and reloading now keeps the custom-view toggle working. Demo mode is enabled immediately when switched on in Settings > Advanced (no reload needed), and switched off immediately when turned off. The fetch patch is properly applied and removed so the extension always loads.',
+      '**UI scale safety:** page scale (--z) is clamped to [0.5x, 3x] so a corrupted setting can never blow the interface up to an unusable size.',
+      '**No extension UI on the sign-in page:** the extension no longer auto-activates on the Compass sign-in page, so its buttons no longer overlay the Compass login form. The FAB button still lets you turn the extension on manually once you have signed in.',
+    ] } ,
+  ] },
+  { v: '0.46.1', groups: [
+    { h: 'Fixed', items: [
+      '**UI scale safety:** page scale (--z) is clamped to [0.5x, 3x] so a corrupted setting can never blow the interface up to an unusable size.',
+      '**Demo mode fetch patch:** the settings check in the fetch interceptor is wrapped in a try/catch so it never throws if settings is not ready yet.',
+    ] } ,
+  ] },
   { v: '0.46.0', groups: [
     { h: 'Fixed', items: [
       '**Demo mode no longer breaks the extension:** toggling demo mode on and reloading now keeps the custom-view toggle working. Demo mode is enabled immediately when switched on in Settings > Advanced (no reload needed), and switched off immediately when turned off. The fetch patch is properly applied and removed so the extension always loads.',
-      '**UI scale safety:** page scale is clamped so a corrupted setting can never blow the interface up to an unusable size.',
     ] } ,
   ] },
   { v: '0.45.0', groups: [
