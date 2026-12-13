@@ -6,6 +6,12 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.50.0', groups: [
+    { h: 'Fixed', items: [
+      '**School docs tree downloads:** clicking a file row opens it in the right panel instead of auto-downloading, and the Download button now saves the file with its real name and extension instead of the server’s generic "DownloadFile". The same fix applies to the class resources tree.',
+      '**Liquid glass blur visible again:** glass panels now use a semi-transparent frosted surface so the backdrop blur is actually visible instead of the cards looking completely clear.',
+    ] },
+  ] },
   { v: '0.49.0', groups: [
     { h: 'Fixed', items: [
       '**Docs tree and class resources actually expand:** child rows are now appended into each folder body, so folders open to show their files instead of expanding to an empty container. The shared tree code is fixed for both School Documentation and class resources.',

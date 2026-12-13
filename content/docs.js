@@ -110,7 +110,7 @@ function renderSchoolDocs(container) {
       row.append(btn);
     } else {
       const btn = el('button', 'btn small primary', 'Download');
-      btn.onclick = e => { e.preventDefault(); const href = treeFileHref(f); if (href) window.open(href, '_blank', 'noopener'); };
+      btn.onclick = async e => { e.preventDefault(); const href = treeFileHref(f); if (href) await downloadResource(href, f.name || f.content?.filename || 'DownloadFile'); };
       row.append(btn);
     }
     if (opts.onPick) row.onclick = opts.onPick;

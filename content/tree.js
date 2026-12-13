@@ -28,6 +28,26 @@ const TREE_FILE_ICONS = [
   [/\.(txt|md)$/i, 'notes'],
 ];
 
+// Download a Compass file asset and give it its real name (the server answers with
+// the generic "DownloadFile", so a plain window.open loses the extension and name).
+async function downloadResource(url, filename) {
+  try {
+    const res = await fetch(url, { credentials: 'same-origin' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename || 'DownloadFile';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(blobUrl);
+  } catch (err) {
+    console.error('[Compass Timetable] download failed', err);
+  }
+}
+
 // The icon that stands for a file: a link for a shared web address, otherwise its type.
 function treeFileIcon(node) {
   const content = node?.content ?? {};
@@ -68,20 +88,37 @@ function buildFileTree(opts = {}) {
   const rows = new Map();          // node id -> { node, box, mark, body, kids, parent }
   const roots = [];
 
-  const nameOf = n => String(n?.name ?? '').trim() || 'Untitled';
+  const nameOf = n => String(n?.name ?? n?.content?.filename ?? '').trim() || 'Untitled';
 
   const addFile = (node, parent) => {
-    const row = el('a', 'res-file');
+    const row = el('div', 'res-file');
     row.dataset.id = String(node.id);
-    const url = fileUrl ? (fileUrl(node) || '') : '';
-    row.href = url || '#';
-    if (url) { row.target = '_blank'; row.rel = 'noopener noreferrer'; }
+    row.role = 'button';
+    row.tabIndex = 0;
     row.append(treeFileIcon(node), el('span', 'res-name', nameOf(node)));
     const ext = treeFileExt(node);
     if (ext) row.append(el('span', 'chip', ext));
     const meta = fileMeta ? (fileMeta(node) || '') : '';
     if (meta) row.append(el('span', 'res-meta', meta));
-    if (onPick) row.addEventListener('click', ev => { if (onPick(node, 'file', ev) === false) ev.preventDefault(); });
+    // A Download button gives the file its real name instead of the server's generic "DownloadFile".
+    // Compass file assets download with a signed URL and keep their real name; shared web links just open.
+    const url = fileUrl ? (fileUrl(node) || '') : '';
+    if (url) {
+      const btn = el('button', 'btn small', 'Download');
+      btn.type = 'button';
+      btn.title = 'Download ' + nameOf(node);
+      const isFileAsset = url.startsWith('/Services/');
+      btn.onclick = async ev => {
+        ev.stopPropagation();
+        if (isFileAsset) await downloadResource(url, nameOf(node));
+        else window.open(url, '_blank', 'noopener');
+      };
+      row.append(btn);
+    }
+    if (onPick) {
+      row.addEventListener('click', ev => onPick(node, 'file', ev));
+      row.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onPick(node, 'file', ev); } });
+    }
     const rec = { node, box: row, mark: row, body: null, kids: [], parent };
     rows.set(node.id, rec);
     return rec;
