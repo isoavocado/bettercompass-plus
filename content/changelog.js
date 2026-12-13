@@ -6,6 +6,11 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.46.0', groups: [
+    { h: 'Fixed', items: [
+      '**Demo mode no longer breaks the extension:** toggling demo mode on and reloading now keeps the custom-view toggle working. Demo mode is enabled immediately when switched on in Settings > Advanced (no reload needed), and switched off immediately when turned off. The fetch patch is properly applied and removed so the extension always loads.',
+    ] } ,
+  ] },
   { v: '0.45.0', groups: [
     { h: 'Added', items: [
       '**Class banner:** the subject banner now shows in the top section of the class window, beside the title and date and time, instead of being hidden behind the window.',

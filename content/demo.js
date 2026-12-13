@@ -255,23 +255,28 @@ const demoPlanHtml = () => `<div><h2>Lesson plan</h2><p>Today: fractions, then t
 <ul><li>Warm-up: 5 questions</li><li>Work through the sheet</li></ul></div>`;
 
 let demoPatched = false;
+let demoOrigFetch = null;
+
+// Patch window.fetch so every Compass service call answers with placeholder data.
+// Idempotent: calling it again while already patched is a no-op.
 function enableDemoMode() {
   if (demoPatched) return;
+  demoOrigFetch = window.fetch;
   demoPatched = true;
-  const origFetch = window.fetch;
   window.fetch = async (input, init) => {
     // If demo mode has been turned off, stop intercepting and remove the patch
     if (!settings?.advanced?.demo) {
-      window.fetch = origFetch;
+      window.fetch = demoOrigFetch;
+      demoOrigFetch = null;
       demoPatched = false;
-      return origFetch(input, init);
+      return demoOrigFetch(input, init);
     }
     try {
       // Compass service calls use relative paths ("/Services/..."), so resolve against the page
       // origin first and match on the pathname. Absolute URLs to other sites are left alone.
       const raw = input instanceof Request ? input.url : String(input);
       const url = new URL(raw, location.origin);
-      if (url.origin !== location.origin) return origFetch(input, init);
+      if (url.origin !== location.origin) return demoOrigFetch(input, init);
       const path = url.pathname;
       // a lesson plan is downloaded as a document, not as a service answer
       if (path.startsWith('/Services/FileAssets.svc/DownloadFile')) {
@@ -279,13 +284,21 @@ function enableDemoMode() {
         return new Response(demoPlanHtml(), { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       }
       const answer = PATH_ANSWERS[path] || (path.startsWith('/Services/ActionCentre.svc/') ? PATH_ANSWERS['/Services/ActionCentre.svc/GetActionCentre'] : null);
-      if (!answer) return origFetch(input, init);
+      if (!answer) return demoOrigFetch(input, init);
       if (init && init.signal && init.signal.aborted) throw new Error('AbortError');
       const payload = answer();
       return new Response(JSON.stringify({ d: payload.d ?? payload }), { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     } catch (err) {
       // Any problem with the mock falls through to the real fetch so demo mode can never break Compass
-      return origFetch(input, init);
+      return demoOrigFetch(input, init);
     }
   };
+}
+
+// Remove the fetch patch and restore real network requests.
+function disableDemoMode() {
+  if (!demoPatched) return;
+  window.fetch = demoOrigFetch;
+  demoOrigFetch = null;
+  demoPatched = false;
 }

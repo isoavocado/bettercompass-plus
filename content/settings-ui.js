@@ -517,12 +517,20 @@ function renderSettings(container, ctx) {
   const demoBox = el('input'); demoBox.type = 'checkbox'; demoBox.checked = !!settings.advanced?.demo;
   const demoLbl = el('label', 'row check');
   demoLbl.append(demoBox, el('span', '', 'Demo mode (placeholder data)'));
-  const demoWarn = el('p', 'status', 'Turn it on, reload Compass, then open any page — feeds, timetable, tasks, staff, reports, attendance and the documentation tree will all show sample data.');
+  const demoWarn = el('p', 'status', 'Placeholder data replaces every Compass service answer — feeds, timetable, tasks, staff, reports, attendance and the documentation tree will all show sample data.');
+  const applyDemo = () => {
+    if (demoBox.checked) enableDemoMode(); else disableDemoMode();
+  };
   demoBox.onchange = async () => {
     settings.advanced.demo = demoBox.checked;
     await saveSettings({ now: true });
-    demoWarn.textContent = demoBox.checked ? 'Demo mode is on — reload this Compass tab to see placeholder data.' : 'Demo mode is off — reload this Compass tab to see real data.';
+    applyDemo();
+    demoWarn.textContent = demoBox.checked
+      ? 'Demo mode is on — every Compass service answer is now placeholder data.'
+      : 'Demo mode is off — real Compass service answers are used again.';
   };
+  // Apply immediately on open if the saved setting says demo mode is on
+  if (demoBox.checked) enableDemoMode();
   dm.append(demoLbl, demoWarn);
 
   // ---- your Compass address ----
