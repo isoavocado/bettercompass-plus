@@ -72,6 +72,7 @@ function buildFileTree(opts = {}) {
 
   const addFile = (node, parent) => {
     const row = el('a', 'res-file');
+    row.dataset.id = String(node.id);
     const url = fileUrl ? (fileUrl(node) || '') : '';
     row.href = url || '#';
     if (url) { row.target = '_blank'; row.rel = 'noopener noreferrer'; }
@@ -89,8 +90,10 @@ function buildFileTree(opts = {}) {
   const addFolder = (node, depth, parent) => {
     const kids = Array.isArray(node.children) ? node.children : [];
     const box = el('div', 'res-folder');
+    box.dataset.id = String(node.id);
     const head = el('button', 'res-head');
     head.type = 'button';
+    head.dataset.id = String(node.id);
     const chev = el('span', 'tg-chev');
     chev.append(iconNode('down'));
     head.append(chev, el('span', 'res-name', nameOf(node)), el('span', 'muted res-count', String(kids.length)));

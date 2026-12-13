@@ -1313,6 +1313,25 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 :host([data-navpill]) .studio-menu .nav-item.active { background: var(--accent); color: var(--on-accent, #fff); }
 @media (max-width: 760px) { :host([data-layout="studio"]) .studio-group-btn .lbl { display: none; } }
 
+/* Favourites dropdown in the top bar — expands smoothly like the More / studio menus */
+.fav-wrap { position: relative; display: inline-flex; align-items: center; }
+.fav-dropdown {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; min-width: 220px;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--bc-surface-solid); box-shadow: 0 14px 38px rgba(0, 0, 0, .26);
+  opacity: 0; visibility: hidden; transform: translateY(-8px) scale(.97); transform-origin: top right;
+  transition: opacity calc(.18s * var(--tk, 1)) var(--ease, ease), transform calc(.18s * var(--tk, 1)) var(--ease, ease), visibility 0s calc(.18s * var(--tk, 1));
+}
+.fav-dropdown.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.fav-item {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px;
+  text-decoration: none; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); white-space: nowrap; cursor: pointer;
+}
+.fav-item:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.fav-item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-empty { padding: 10px; color: var(--muted); font-size: calc(13px * var(--fs, 14) / 14); }
+
 /* ================= soft scroll edges ================= */
 /* The bottom edge fades out. The top does not: the app bar covers that edge, and a
    fade there made the first cards look half-transparent under it. */
@@ -1554,7 +1573,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .class-news-text.clamped {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-.class-news-item.open .class-news-text.clamped { max-height: none; -webkit-line-clamp: unset; overflow: visible; }
+.class-news-item.open .class-news-text { max-height: none; -webkit-line-clamp: unset; overflow: visible; }
 .lw-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .lw-card { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: calc(var(--radius) * .8);
   border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); background: var(--card); min-width: 0; }

@@ -63,7 +63,6 @@
     { id: 'classes', icon: 'classes',   label: 'Classes',        render: renderClasses },
     { id: 'attendance', icon: 'attendance', label: 'Attendance', render: renderAttendance },
     { id: 'docs', icon: 'book', label: 'School docs', render: renderSchoolDocs },
-    { id: 'favourites', icon: 'star', label: 'Favourites', render: renderFavourites },
     { id: 'changelog', icon: 'whatsnew', label: "What's new",    render: renderChangelog },
     { id: 'settings', icon: 'settings', label: 'Settings',       render: renderSettings },
   ];
@@ -349,7 +348,7 @@
       // Home is a normal page here, but it can be hidden in Settings; the logo always leads to it.
       const groups = [
         ['Workspace', ['home', 'timetable', 'news', 'tasks', 'events']],
-        ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'docs', 'attendance', 'favourites']],
+        ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'docs', 'attendance']],
         ['BetterCompass', ['changelog', 'settings']],
       ];
       const navGroups = [];
@@ -585,7 +584,9 @@
         favOutsideTimer = 0;
         if (favOutside) document.removeEventListener('click', favOutside);
         favOutside = null;
-        favDropdown?.remove();
+        favDropdown?.classList.remove('open');
+        // let the fade-out finish before removing the node
+        setTimeout(() => favDropdown?.remove(), 180);
         favDropdown = null;
         favBtn.setAttribute('aria-expanded', 'false');
       };
@@ -593,12 +594,15 @@
         if (favDropdown) { closeFavourites(); return; }
         closeNotifications(); closePalette?.(); closeProfile?.(); moreMenuClose();
         favBtn.setAttribute('aria-expanded', 'true');
-        favDropdown = el('div', 'fav-dropdown guard');
+        favDropdown = el('div', 'fav-dropdown');
         favDropdown.setAttribute('role', 'menu');
         favDropdown.setAttribute('aria-label', 'School favourites');
         const loading = el('p', 'fav-status', 'Loading favourites…');
         favDropdown.append(loading);
         favWrap.append(favDropdown);
+        // layout once so the absolute position is correct, then reveal
+        void favDropdown.offsetHeight;
+        favDropdown.classList.add('open');
         (async () => {
           try {
             const links = await getSchoolFavourites();

@@ -104,22 +104,40 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         !!bannerOnHero && bannerVar.includes('Health.svg'),
         { bannerOnHero, bannerVar: bannerVar.slice(0, 80) });
       check('the banner is visible in the top section', !!bannerOnHero && !!bannerVar);
+      // class news items show the view count
+      const viewCounts = [...(win?.querySelectorAll('.class-news-views') || [])].map(e => e.textContent);
+      check('class news items show the view count', viewCounts.length > 0, { counts: viewCounts });
+      // clicking a class news item expands it (multi-line text respected)
+      const firstItem = items[0];
+      if (firstItem) {
+        firstItem.click();
+        await sleep(600);
+        const expanded = firstItem.classList.contains('open');
+        const expandedAttr = firstItem.getAttribute('aria-expanded') === 'true';
+        check('clicking a class news item expands it', expanded && expandedAttr,
+          { expanded, expandedAttr });
+      }
       root()?.querySelector('.win-bar > button:last-child')?.click();
       await sleep(400);
     } else {
       check('the class window shows the class news', false, 'no lesson card to click');
     }
 
-    /* 7. the favourites page */
-    await navTo('favourites');
-    const favRows = [...(root()?.querySelectorAll('.fav-row') || [])];
-    const status = root()?.querySelector('.fav-page .status')?.textContent || '';
-    check('the favourites page lists links', favRows.length > 0, { rows: favRows.length, status });
-    const names = favRows.map(r => r.querySelector('.fav-name')?.textContent || '');
-    check('the star toggle is not listed as a favourite', !names.includes('More'), { names: names.slice(0, 4) });
-    const hrefs = favRows.map(r => r.getAttribute('href') || '');
-    check('the favourite links keep their address', hrefs.every(h => h && !h.startsWith('javascript:')),
-      { hrefs: hrefs.slice(0, 3) });
+    /* 7. the favourites dropdown in the top bar */
+    const favBtn = [...(root()?.querySelectorAll('.fav-btn') || [])][0];
+    check('the favourites button exists in the top bar', !!favBtn);
+    favBtn?.click();
+    await sleep(500);
+    const favDropdown = root()?.querySelector('.fav-dropdown');
+    check('the favourites dropdown opens smoothly', !!favDropdown && favDropdown.classList.contains('open'),
+      { open: favDropdown?.classList.contains('open') });
+    const favItems = [...(favDropdown?.querySelectorAll('.fav-item') || [])];
+    check('the favourites dropdown lists links', favItems.length > 0, { items: favItems.length });
+    const favNames = favItems.map(r => r.querySelector('.fav-item-title')?.textContent || '');
+    check('the star toggle is not listed as a favourite', !favNames.includes('More'), { names: favNames.slice(0, 4) });
+    const favHrefs = favItems.map(r => r.getAttribute('href') || '');
+    check('the favourite links keep their address', favHrefs.every(h => h && !h.startsWith('javascript:')),
+      { hrefs: favHrefs.slice(0, 3) });
 
     /* 8. the page margins apply on the home page */
     await navTo('home');

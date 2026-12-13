@@ -65,7 +65,6 @@
         "content/customise.js",
         "content/demo.js",
         "content/docs.js",
-        "content/favourites.js",
         "content/main.js"
       ],
       "run_at": "document_idle"

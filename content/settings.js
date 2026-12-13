@@ -98,7 +98,7 @@ const SETTINGS_DEFAULT = {
 const clone = o => JSON.parse(JSON.stringify(o));
 const settings = clone(SETTINGS_DEFAULT);
 settings.onChange = null;      // set by main.js
-const NAV_VIEW_ORDER = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'favourites', 'changelog', 'settings'];
+const NAV_VIEW_ORDER = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'changelog', 'settings'];
 const NAV_VIEW_IDS = new Set(NAV_VIEW_ORDER);
 
 const SETTING_LIMITS = {

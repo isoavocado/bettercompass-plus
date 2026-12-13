@@ -10,7 +10,7 @@ const CHANGELOG = [
     { h: 'Added', items: [
       '**Class banner:** the subject banner now shows in the top section of the class window, beside the title and date and time, instead of being hidden behind the window.',
       '**Class news:** the class news feed shows the view count on each item, and clicking an item expands it to read the full message in place, animated, with multi-line paragraphs respected.',
-      '**School favourites:** a hover dropdown of the school’s star links sits in the top bar between search and notifications.',
+      '**School favourites:** a hover dropdown of the school’s star links sits in the top bar between search and notifications — it expands smoothly like the More and studio menus, and the dedicated Favourites page has been removed.',
       '**Sounds settings:** sounds now has its own settings tab.',
     ] } ,
     { h: 'Fixed', items: [
@@ -19,9 +19,12 @@ const CHANGELOG = [
       '**Entrance animation:** plays once when you open a page instead of replaying on every re-render, which was most noticeable on the learning tasks page.',
       '**Learning tasks:** the grades side stays visible while you scroll the tasks, so the left side is no longer left empty.',
       '**Demo mode:** the class news and class banner endpoints are mocked, so demo mode no longer breaks the interface after a reload.',
+      '**School documentation tree:** sub-folders listed in the right-hand preview can now be opened from the tree, and the class resources tree shares the same polished implementation.',
+      '**Class news:** multi-line item text now expands fully when an item is opened, instead of staying compressed.',
     ] } ,
     { h: 'Removed', items: [
       '**Chronicle in the class window:** the Chronicle no longer appears in the class window; it stays on the news page, where it reads as a clean timeline.',
+      '**Dedicated Favourites page:** links are now accessed from the top-bar favourites dropdown instead of a page of their own.',
     ] } ,
   ] },
   { v: '0.44.1', groups: [

@@ -216,6 +216,8 @@ function buildClassNewsCard(L) {
             row.classList.toggle('open');
             bodyText.classList.toggle('clamped', !showing);
             row.setAttribute('aria-expanded', String(showing));
+            // clear any inline height/max-height left by a previous animation so CSS takes over
+            bodyText.style.height = ''; bodyText.style.maxHeight = '';
           });
         };
         row.onclick = open;
