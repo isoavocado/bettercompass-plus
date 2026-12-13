@@ -6,6 +6,16 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.48.0', groups: [
+    { h: 'Fixed', items: [
+      '**Docs tree navigation:** clicking a sub-folder in the right-hand preview now opens it in the tree on the left — the click was hitting the folder wrapper instead of the clickable folder head.',
+      '**Window close animation:** closing a window after dragging or resizing it now shrinks from where it actually is, instead of snapping back to where it opened.',
+      '**One event window at a time:** opening an event now closes any event window that was already open, so duplicates can no longer pile up.',
+    ] },
+    { h: 'Added', items: [
+      '**Full-sweep probe:** a headless Firefox check that walks every page and opens every window over a checkered background, with liquid-glass refraction on and off — 36 screenshots verifying the glass renders and falls back cleanly.',
+    ] },
+  ] },
   { v: '0.47.0', groups: [
     { h: 'Fixed', items: [
       '**Demo mode no longer strips the interface styles:** the shell stylesheet is loaded through the extension background instead of the page fetch that demo mode intercepts. It is attached as a constructed stylesheet, so restrictive sign-in page policies cannot reduce the interface to giant icons and default buttons.',

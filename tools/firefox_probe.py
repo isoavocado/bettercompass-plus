@@ -240,6 +240,27 @@ def run_probe(marionette, name, script, timeout=180):
             "result": result}
 
 
+# Drives one scene of a full-sweep probe. The probe installs
+# window.__cctFullSweepSetup(scene) and returns { scenes: [...] }; the harness then
+# calls the setup for each scene and screenshots the result.
+SETUP_SCENE = """
+const scene = arguments[0];
+const done = arguments[arguments.length - 1];
+(async () => {
+  try {
+    if (typeof window.__cctFullSweepSetup !== 'function') {
+      done({ error: 'window.__cctFullSweepSetup was not installed by the probe' });
+      return;
+    }
+    const diag = await window.__cctFullSweepSetup(scene);
+    done(diag || { ok: true });
+  } catch (err) {
+    done({ error: String(err && err.stack ? err.stack : err).slice(0, 600) });
+  }
+})();
+"""
+
+
 def collect_probes(only=None):
     probes = {}
     wanted = None
@@ -317,6 +338,25 @@ def main():
                 marionette.screenshot(str(out / f"{name}.png"))
             except MarionetteError:
                 pass
+            # A probe may declare a list of scenes; each one is set up and screenshotted.
+            scenes = result.get("result", {}).get("scenes")
+            if scenes:
+                scene_results = []
+                for scene in scenes:
+                    try:
+                        diag = marionette.execute_async(SETUP_SCENE, [scene],
+                                                        sandbox="system" if name.startswith("chrome-") else None)
+                        shot = out / f"{name}-{scene.get('name', 'scene')}.png"
+                        try:
+                            marionette.screenshot(str(shot))
+                        except MarionetteError:
+                            shot = None
+                        scene_results.append({"scene": scene, "diagnostics": diag,
+                                              "shot": str(shot) if shot else None})
+                    except MarionetteError as exc:
+                        scene_results.append({"scene": scene, "error": str(exc)[:300]})
+                report["probes"][name]["scenes"] = scene_results
+                print(f"    captured {len(scene_results)} scenes", flush=True)
         marionette.close()
     except Exception as exc:                       # noqa: BLE001 - report, do not crash
         report["fatal"] = f"{type(exc).__name__}: {exc}"

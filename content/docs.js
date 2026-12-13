@@ -139,7 +139,15 @@ function renderSchoolDocs(container) {
           const row = el('button', 'doc-row');
           row.append(iconNode('folder'), el('span', '', f.name), el('span', 'doc-count', String((f.children ?? []).length)));
           row.title = `Open ${f.name}`;
-          row.onclick = () => { treeCtl?.select(f.id); const n = tree.querySelector(`[data-id="${f.id}"]`); n?.click(); };
+          row.onclick = () => {
+            treeCtl?.select(f.id);
+            // Match the folder's clickable head, not the res-folder wrapper (which has no handler).
+            const head = tree.querySelector(`.res-head[data-id="${f.id}"]`);
+            if (head) {
+              const body = head.parentElement?.querySelector('.res-body');
+              if (body?.hidden) head.click();          // expand it in the tree, then it selects itself
+            }
+          };
           previewList.append(row);
         }
       }

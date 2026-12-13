@@ -2,6 +2,7 @@
 // each grouped by month, and a window with the details. Only what you need to plan is shown: when and where, what to bring,
 // dress code, and whether consent and payment are done. Medical details and contacts in the same response are never shown.
 const eventsUi = { tab: 'upcoming', q: '', shown: 40 };                  // survives re-renders
+let closeEventWindow = null;
 
 const EV_TABS = [['upcoming', 'Upcoming', 'GetEvents'], ['past', 'Past', 'GetPastEvents'], ['clubs', 'Clubs', 'GetUpcomingClubs']];
 const evNum = v => { const n = parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : 0; };         // costs arrive like "0.0000JS:0"
@@ -130,7 +131,9 @@ function buildMedicalGate(e, { wait = 3, window: armedFor = 6, autohide = 30 } =
 }
 
 function openEventWindow(e, fromEl) {
-  const w = makeWindow(fromEl.getRootNode(), { name: 'event', width: 720, from: fromEl });
+  closeEventWindow?.();
+  const w = makeWindow(fromEl.getRootNode(), { name: 'event', width: 720, from: fromEl, onClose: () => { closeEventWindow = null; } });
+  closeEventWindow = w.close;
   w.setTitle(e.name, isNaN(e.start) ? '' : evDate(e.start));
   sfx('window');
 

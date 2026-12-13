@@ -51,6 +51,19 @@ function makeWindow(root, { name = 'win', onClose, width = 560, from = null } = 
     Promise.resolve(browser.storage.local.set({ windowGeo: { ...winGeo } })).catch(() => {});
   };
 
+  // Recompute the grow/shrink start offsets from where the window actually is,
+  // not where it opened — dragging must not make the close animation snap back.
+  const syncFromVars = () => {
+    if (!from || typeof from.getBoundingClientRect !== 'function') return;
+    const r = from.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const w = geo.w, h = geo.h;
+    const s = Math.max(0.08, Math.min(0.4, Math.min(r.width / w, r.height / h)));
+    win.style.setProperty('--wx-from', `${cx - geo.x - (w * s) / 2}px`);
+    win.style.setProperty('--wy-from', `${cy - geo.y - (h * s) / 2}px`);
+    win.style.setProperty('--ws-from', String(s));
+  };
+
   // pointer-capture drag helper
   const track = (target, onMove) => {
     let s = null;
@@ -97,6 +110,9 @@ function makeWindow(root, { name = 'win', onClose, width = 560, from = null } = 
     sfx('window');
     if (settings.appearance.fx.windowAnim === 'none') win.remove();
     else {
+      // refresh the shrink target so it leaves from the CURRENT position, not the
+      // position it opened at — dragging the window must not break the animation
+      if (from) syncFromVars();
       win.classList.add('closing');
       // the window shrinks back into the thing it came from, so it is taken away
       // only when that movement has finished
@@ -116,16 +132,7 @@ function makeWindow(root, { name = 'win', onClose, width = 560, from = null } = 
   if (from && typeof from.getBoundingClientRect === 'function') {
     const r = from.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
-      // The rectangle is already in screen pixels (the source may sit inside the scaled shell,
-      // but getBoundingClientRect undoes that), and so are the window's own left/top and size.
-      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      const w = geo.w, h = geo.h;                       // on-screen size
-      const s = Math.max(0.08, Math.min(0.4, Math.min(r.width / w, r.height / h)));
-      // The window is scaled about its top-left corner, so its scaled centre sits at
-      // (geo.x + w * s / 2, geo.y + h * s / 2). Move that onto the source's centre.
-      win.style.setProperty('--wx-from', `${cx - geo.x - (w * s) / 2}px`);
-      win.style.setProperty('--wy-from', `${cy - geo.y - (h * s) / 2}px`);
-      win.style.setProperty('--ws-from', String(s));
+      syncFromVars();
       win.classList.add('win-grow');
     }
   }
