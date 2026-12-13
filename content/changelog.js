@@ -6,6 +6,14 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.47.0', groups: [
+    { h: 'Fixed', items: [
+      '**Demo mode no longer strips the interface styles:** the shell stylesheet is loaded through the extension background instead of the page fetch that demo mode intercepts. It is attached as a constructed stylesheet, so restrictive sign-in page policies cannot reduce the interface to giant icons and default buttons.',
+      '**The sign-in page is debuggable again:** your saved custom-view preference is restored on the Compass login page instead of forcing the extension off. Show original and Custom view still switch between the school login and the extension.',
+      '**Demo request restoration:** disabling demo mode restores the original fetch with the correct window context, including when a request notices the setting has already changed.',
+      '**Signed-out notice:** demo answers no longer clear the signed-out notice while the browser is still on the real Compass sign-in page.',
+    ] },
+  ] },
   { v: '0.46.2', groups: [
     { h: 'Fixed', items: [
       '**Demo mode no longer breaks the extension:** toggling demo mode on and reloading now keeps the custom-view toggle working. Demo mode is enabled immediately when switched on in Settings > Advanced (no reload needed), and switched off immediately when turned off. The fetch patch is properly applied and removed so the extension always loads.',

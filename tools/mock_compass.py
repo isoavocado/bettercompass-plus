@@ -467,10 +467,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
-        if path in ("/", "/index.html"):
-            body = PAGE.encode("utf-8")
+        if path in ("/", "/index.html", "/login.aspx"):
+            page = PAGE.replace("</body>",
+                '<script type="text/plain" id="cct-probe-css">' + self.server.css + '</script></body>')
+            body = page.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            if self.server.restrict_csp:
+                self.send_header("Content-Security-Policy",
+                    "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                    "style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -584,10 +590,11 @@ class Handler(BaseHTTPRequestHandler):
 class MockCompass:
     """The mock server, on its own thread."""
 
-    def __init__(self, port=0, css=""):
+    def __init__(self, port=0, css="", restrict_csp=False):
         self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
         self.server.daemon_threads = True
         self.server.css = css
+        self.server.restrict_csp = restrict_csp
         self.port = self.server.server_address[1]
         self._thread = None
 

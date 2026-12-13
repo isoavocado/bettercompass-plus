@@ -92,7 +92,7 @@ def build_extension(repo, origin, workdir):
 # them, exactly as the browser would.
 INJECT = """
 const [source, origin, userId, signedOut, demoMode] = arguments;
-const store = { settings: { advanced: { demo: !!demoMode } } };
+const store = { settings: { advanced: { demo: !!demoMode } }, prefs: { enabled: !!arguments[5], view: 'home' } };
 const listeners = [];
 const browserShim = {
   storage: {
@@ -123,7 +123,14 @@ const browserShim = {
   runtime: {
     getURL(path) { return origin + '/__cct/' + path; },
     getManifest() { return { version: '0.0.0-probe' }; },
-    async sendMessage() { return null; },
+    async sendMessage(message) {
+      // This is a privileged background response, not a fetch from the page.
+      // The real background reads the packaged resource even under a strict CSP.
+      if (message?.type === 'getStylesheet') {
+        return { ok: true, css: document.getElementById('cct-probe-css')?.textContent || '' };
+      }
+      return null;
+    },
   },
 };
 Object.defineProperty(window, 'browser', { value: browserShim, configurable: true, writable: true });
@@ -207,10 +214,10 @@ const start = Date.now();
   const host = document.getElementById('cct-tt-host');
   const root = host && host.shadowRoot;
   if (root && root.querySelector('.appbar') && root.querySelector('.main')) {
-    // the custom view starts switched off; turn it on the way a person would
+    // Unless testing a saved enabled preference, turn custom view on as a person would.
     const shell = root.querySelector('.shell');
     const fab = root.querySelector('.fab');
-    if (shell && shell.hidden && fab && !fab.hidden) fab.click();
+    if (!arguments[1] && shell && shell.hidden && fab && !fab.hidden) fab.click();
     done({ mounted: true, ms: Date.now() - start, enabled: !(shell && shell.hidden) });
     return;
   }
@@ -257,6 +264,10 @@ def main():
     parser.add_argument("--height", type=int, default=800, help="window height in pixels")
     parser.add_argument("--keep", action="store_true", help="keep the temp build")
     parser.add_argument("--demo-mode", action="store_true", help="enable demo mode (advanced.demo = true)")
+    parser.add_argument("--path", default="/", help="mock Compass path to open, e.g. /login.aspx")
+    parser.add_argument("--enabled", action="store_true", help="restore a saved enabled preference instead of clicking the toggle")
+    parser.add_argument("--restrict-csp", action="store_true",
+                        help="serve a CSP that blocks inline styles, like a restrictive login page")
     args = parser.parse_args()
 
     repo = Path(args.repo).resolve()
@@ -270,7 +281,7 @@ def main():
 
     workdir = Path(tempfile.mkdtemp(prefix="cct-probe-"))
     css = (repo / "content" / "timetable.css").read_text()
-    mock = MockCompass(css=css).start()
+    mock = MockCompass(css=css, restrict_csp=args.restrict_csp).start()
     marionette_port = free_port()
     build = build_extension(repo, mock.origin, workdir)
     profile = make_profile(workdir, marionette_port)
@@ -282,7 +293,7 @@ def main():
         marionette = Marionette(port=marionette_port).connect()
         marionette.new_session()
         marionette.set_timeouts(script=240000, page_load=60000, implicit=5000)
-        marionette.navigate(mock.origin + "/")
+        marionette.navigate(mock.origin + args.path)
         if args.width:
             marionette.set_window_rect(args.width, args.height)
             time.sleep(1.0)
@@ -290,9 +301,9 @@ def main():
         # extension APIs. (A temporary install cannot ask for a host
         # permission, so the browser would not inject them on its own.)
         injected = marionette.execute(INJECT, [content_script_source(repo), mock.origin,
-                                              4242, bool(args.signed_out), bool(args.demo_mode)])
+                                              4242, bool(args.signed_out), bool(args.demo_mode), bool(args.enabled)])
         report["inject"] = injected
-        mounted = marionette.execute_async(WAIT_FOR_MOUNT, [25000])
+        mounted = marionette.execute_async(WAIT_FOR_MOUNT, [25000, bool(args.enabled)])
         report["mounted"] = mounted
         if not mounted.get("mounted"):
             print("the extension did not mount", file=sys.stderr)
@@ -327,7 +338,10 @@ def main():
     report_path = out / "report.json"
     report_path.write_text(json.dumps(report, indent=2, default=str))
     print(f"\nreport: {report_path}")
-    return 0 if report.get("mounted", {}).get("mounted") else 1
+    passed = (report.get("mounted", {}).get("mounted") and not report.get("fatal")
+              and all(result.get("result", {}).get("ok") is not False
+                      for result in report["probes"].values()))
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

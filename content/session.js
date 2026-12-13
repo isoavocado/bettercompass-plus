@@ -52,8 +52,10 @@ function checkAuth(res) {
       const type = (res.headers?.get?.('content-type') || '').toLowerCase();
       if (type.includes('text/html')) { markSignedOut('Compass answered with its sign-in page.'); bad = true; }
     }
-    // A normal answer means the session works again (the user signed back in).
-    if (!bad && status >= 200 && status < 400 && !/\/login(?:\.aspx)?(?:[/?#]|$)/i.test(url)) markSignedIn();
+    // A normal answer means the session works again (the user signed back in), but
+    // demo data on the sign-in page itself is not evidence of a real session.
+    const onLoginPage = /\/login(?:\.aspx)?(?:[/?#]|$)/i.test(location.pathname + location.search);
+    if (!bad && !onLoginPage && status >= 200 && status < 400 && !/\/login(?:\.aspx)?(?:[/?#]|$)/i.test(url)) markSignedIn();
   } catch (err) { /* a failed check must never break the request itself */ }
   return res;
 }

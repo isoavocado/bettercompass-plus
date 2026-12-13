@@ -34,7 +34,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       check('UI scale is sane (<= 3x)', z ? parseFloat(z) <= 3 : true, { z });
     }
 
-    report.ok = mounted && !!fab;
+    report.ok = mounted && report.checks.every(c => c.pass);
   } catch (err) {
     report.error = String(err?.stack || err);
   }

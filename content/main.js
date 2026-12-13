@@ -327,10 +327,28 @@
       host.id = HOST_ID;
       const root = host.attachShadow({ mode: 'open' });
 
+      // A content-script fetch and an inline <style> both follow the page's CSP.
+      // Compass's sign-in page can therefore leave the shell completely unstyled:
+      // enormous SVGs and native buttons scattered over its login form. Fetch our own
+      // resource in the extension's background context, then use a constructed sheet,
+      // which is not an inline style governed by that CSP. Never show an unstyled shell.
       const style = document.createElement('style');
       try {
-        style.textContent = await (await fetch(browser.runtime.getURL('content/timetable.css'))).text();
-      } catch (e) { console.warn('[Compass Timetable] CSS failed to load', e); }
+        const answer = await browser.runtime.sendMessage({ type: 'getStylesheet' });
+        if (!answer?.ok || typeof answer.css !== 'string' || !answer.css.trim()) {
+          throw new Error(answer?.error || 'the extension stylesheet was empty');
+        }
+        if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in root) {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(answer.css);
+          root.adoptedStyleSheets = [sheet];
+        } else {
+          // Older Firefox versions still get the complete stylesheet where CSP permits it.
+          style.textContent = answer.css;
+        }
+      } catch (err) {
+        throw new Error(`Could not load the extension styles: ${err?.message || err}`, { cause: err });
+      }
 
       const nav = el('aside', 'nav');
       nav.setAttribute('aria-label', 'Pages');
@@ -858,11 +876,7 @@
       }, { passive: true });
 
       applied = false;
-      // Never auto-activate on Compass's sign-in page: the extension UI would overlay
-      // Compass's login form instead of replacing it. The FAB button still lets the user
-      // turn the extension on manually once they're signed in.
-      const onSignInPage = /\/(?:login(?:\.aspx)?)(?:[/?#]|$)/i.test(location.pathname + location.search);
-      try { setActive(onSignInPage ? false : state.enabled); } catch (err) { console.error('[Compass Timetable] setActive failed', err); }
+      try { setActive(state.enabled); } catch (err) { console.error('[Compass Timetable] setActive failed', err); }
     } catch (err) {
       // A failed mount used to leave an unhandled rejection: the extension simply never appeared,
       // with nothing on the page to say why. Say it instead, and tidy up so a later mount can retry.

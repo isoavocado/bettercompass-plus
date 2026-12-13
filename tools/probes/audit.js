@@ -15,9 +15,13 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const note = (where, text) => report.problems.push({ where, text });
 
   try {
-    // the stylesheet tells us which class names exist
-    const style = root()?.querySelector('style');
-    const css = style?.textContent || '';
+    // The shell stylesheet is constructed to survive a restrictive page CSP;
+    // custom CSS may still use an inline style element.
+    let css = '';
+    for (const sheet of root()?.adoptedStyleSheets || []) {
+      try { css += [...sheet.cssRules].map(rule => rule.cssText).join('\n'); } catch {}
+    }
+    for (const style of root()?.querySelectorAll('style') || []) css += '\n' + (style.textContent || '');
     const knownClasses = new Set();
     for (const m of css.matchAll(/\.([a-zA-Z][\w-]*)/g)) knownClasses.add(m[1]);
 
