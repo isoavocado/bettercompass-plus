@@ -91,8 +91,8 @@ def build_extension(repo, origin, workdir):
 # place, then runs the real content scripts, in the order the manifest lists
 # them, exactly as the browser would.
 INJECT = """
-const [source, origin, userId, signedOut] = arguments;
-const store = {};
+const [source, origin, userId, signedOut, demoMode] = arguments;
+const store = { settings: { advanced: { demo: !!demoMode } } };
 const listeners = [];
 const browserShim = {
   storage: {
@@ -256,6 +256,7 @@ def main():
     parser.add_argument("--width", type=int, default=0, help="window width in pixels")
     parser.add_argument("--height", type=int, default=800, help="window height in pixels")
     parser.add_argument("--keep", action="store_true", help="keep the temp build")
+    parser.add_argument("--demo-mode", action="store_true", help="enable demo mode (advanced.demo = true)")
     args = parser.parse_args()
 
     repo = Path(args.repo).resolve()
@@ -289,7 +290,7 @@ def main():
         # extension APIs. (A temporary install cannot ask for a host
         # permission, so the browser would not inject them on its own.)
         injected = marionette.execute(INJECT, [content_script_source(repo), mock.origin,
-                                              4242, bool(args.signed_out)])
+                                              4242, bool(args.signed_out), bool(args.demo_mode)])
         report["inject"] = injected
         mounted = marionette.execute_async(WAIT_FOR_MOUNT, [25000])
         report["mounted"] = mounted

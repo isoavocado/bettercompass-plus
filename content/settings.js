@@ -313,7 +313,8 @@ function applySettingsToHost(host) {
   const a = settings.appearance;
   host.dataset.theme = a.theme;
   host.style.setProperty('--fs', String(a.fontSize));
-  host.style.setProperty('--z', String(a.scale / 100));
+  // Clamp UI scale so a corrupted setting can never blow the interface up to an unusable size.
+host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))));
   host.style.setProperty('--radius', a.radius + 'px');
   host.style.setProperty('--pad', String(DENSITY[a.density] ?? 1));
   host.style.setProperty('--bg-blur', a.bgBlur + 'px');

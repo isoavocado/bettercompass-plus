@@ -259,16 +259,23 @@ let demoOrigFetch = null;
 
 // Patch window.fetch so every Compass service call answers with placeholder data.
 // Idempotent: calling it again while already patched is a no-op.
+// Only Compass service paths (/Services/...) are intercepted; everything else passes through
+// to the real fetch so the page's own initialization is never affected by demo data.
 function enableDemoMode() {
   if (demoPatched) return;
   demoOrigFetch = window.fetch;
   demoPatched = true;
   window.fetch = async (input, init) => {
     // If demo mode has been turned off, stop intercepting and remove the patch
-    if (!settings?.advanced?.demo) {
-      window.fetch = demoOrigFetch;
-      demoOrigFetch = null;
-      demoPatched = false;
+    try {
+      if (!settings?.advanced?.demo) {
+        window.fetch = demoOrigFetch;
+        demoOrigFetch = null;
+        demoPatched = false;
+        return demoOrigFetch(input, init);
+      }
+    } catch {
+      // settings not ready yet: fall through to real fetch
       return demoOrigFetch(input, init);
     }
     try {
