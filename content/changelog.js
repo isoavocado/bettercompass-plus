@@ -6,6 +6,15 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.51.0', groups: [
+    { h: 'Fixed', items: [
+      '**Liquid glass blur is actually visible:** glass panels now use a frosted surface (79% opaque) with `backdrop-filter: blur()`, so cards over busy backgrounds show the blur instead of looking clear.',
+      '**Doc tree and learning tasks get glass:** `.res-file`, `.res-head`, `.res-folder` and `.task` now join `.card`/`.nav`/`.win`/`.glass` for both WebGL refraction and CSS frosted blur.',
+    ] },
+    { h: 'Added', items: [
+      '**Glass style toggle at top:** Liquid glass settings now lead with "Glass style" (Liquid glass WebGL bending / Frosted blur CSS only). Refraction controls (strength, aberration, edge depth/distance, rim clarity, edge shine) are hidden when frosted mode is active, so they cannot be confused with CSS-only glass.',
+    ] },
+  ] },
   { v: '0.50.0', groups: [
     { h: 'Fixed', items: [
       '**School docs tree downloads:** clicking a file row opens it in the right panel instead of auto-downloading, and the Download button now saves the file with its real name and extension instead of the server’s generic "DownloadFile". The same fix applies to the class resources tree.',

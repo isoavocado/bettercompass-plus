@@ -246,26 +246,34 @@ function renderSettings(container, ctx) {
   const L = A().liquid;
   const lg = section('Liquid glass (optional)', 'See-through, frosted cards. Four settings: how blurry, what colour is laid over the glass, how much the background bends at the edges, and how much the colours split there.');
   const lgControls = [];
-  let aberrationSlider = null, refractAdv = [];
+  let aberrationSlider = null, refractAdv = [], refractRows = [];
   const syncAll = () => {
+    const frosted = L.mode === 'frosted';
+    const webgl = L.on && !frosted && !refractState.failed;
+    // Glass style toggle is always at the top; refraction settings only show in WebGL mode
     for (const c of lgControls) c.disabled = !L.on;
-    if (aberrationSlider) aberrationSlider.disabled = !L.on || L.refraction === 0 || refractState.failed;
-    for (const c of refractAdv) c.disabled = !L.on || L.refraction === 0 || refractState.failed;
+    if (aberrationSlider) aberrationSlider.disabled = !webgl;
+    for (const c of refractAdv) c.disabled = !webgl;
+    for (const r of refractRows) r.hidden = !webgl;
     for (const c of moCtl.tilt) c.disabled = F.cardHover !== 'tilt';
     for (const c of moCtl.orbs) c.disabled = !F.orbs;
     for (const c of moCtl.glow) c.disabled = !F.glow;
     for (const c of moCtl.squish) c.disabled = F.squish === 'off';
     refractNote.textContent = refractState.failed
       ? `Refraction was switched off because: ${refractState.error || 'WebGL is not available'}. Plain frosted glass is used instead.`
-      : 'Refraction uses WebGL. At 0% you get plain frosted glass, which is lighter on your computer.';
+      : frosted ? 'Frosted blur (CSS only) — no WebGL refraction.' : 'Liquid glass uses WebGL refraction. Set refraction to 0% for plain frosted glass.';
   };
   toggle(lg, 'Turn on Liquid glass', L, 'on', () => syncAll());
+  // Glass/blur toggle at the top of the liquid glass settings
+  const modeSel = select(lg, 'Glass style', L, 'mode', [['refraction', 'Liquid glass (WebGL bending)'], ['frosted', 'Frosted blur (CSS only)']], () => syncAll());
   lgControls.push(slider(lg, 'Blur radius', L, 'blur', [0, 60], v => `${v}px`));
   lgControls.push(...colourChoice(lg, 'Colour overlay', L, 'overlayColor', [['auto', 'Automatic (white / black)']]));
   lgControls.push(slider(lg, 'Overlay strength', L, 'overlayOpacity', [0, 90], v => `${v}%`));
-  const modeSel = select(lg, 'Glass style', L, 'mode', [['refraction', 'Liquid glass (WebGL bending)'], ['frosted', 'Frosted blur (CSS only)']], () => syncAll());
-  lgControls.push(slider(lg, 'Refraction strength', L, 'refraction', [0, 100], v => `${v}%`, () => syncAll()));
+  // Refraction settings — only visible when WebGL bending is active
+  const refrSlider = slider(lg, 'Refraction strength', L, 'refraction', [0, 100], v => `${v}%`, () => syncAll());
+  refractRows.push(refrSlider.parentElement);
   aberrationSlider = slider(lg, 'Chromatic aberration', L, 'aberration', [0, 100], v => `${v}%`);
+  refractRows.push(aberrationSlider.parentElement);
   lg.append(el('p', 'set-desc', 'Also give the glass look to:'));
   lgControls.push(
     toggle(lg, 'Timetable lessons', L, 'lessons').querySelector('input'),
@@ -274,8 +282,10 @@ function renderSettings(container, ctx) {
     toggle(lg, 'Buttons, text boxes and drop-downs', L, 'controls').querySelector('input'),
   );
   lg.append(el('p', 'set-desc', 'These get the blur and see-through tint. The bending at the edges stays on the big panels. With refraction on, the blur on these small surfaces shows the bent background; with plain frosted glass the blur inside a frosted card is subtle.'));
+  const advWrap = document.createElement('div');
+  advWrap.className = 'set-adv';
   const adv = document.createElement('details');
-  adv.className = 'set-adv';
+  adv.className = 'set-adv-inner';
   adv.append(el('summary', '', 'More refraction controls'));
   refractAdv = [
     slider(adv, 'Edge depth (how far in the bending reaches)', L, 'depth', [8, 120], v => `${v}px`),
@@ -283,7 +293,9 @@ function renderSettings(container, ctx) {
     slider(adv, 'Rim clarity (sharp view through the edge)', L, 'clarity', [0, 100], v => `${v}%`),
     slider(adv, 'Edge shine (lit rim)', L, 'shine', [0, 100], v => `${v}%`),
   ];
-  lg.append(adv);
+  advWrap.append(adv);
+  refractRows.push(advWrap);
+  lg.append(advWrap);
   const refractNote = el('p', 'set-desc');
   const credit = el('p', 'set-desc', 'Style adapted from the ');
   const link = el('a', '', 'Liquid Glass Framework');
@@ -295,6 +307,7 @@ function renderSettings(container, ctx) {
   diagBtn.title = 'Runs a small test of the WebGL glass in this browser';
   const diagRow = el('div', 'set-actions');
   diagRow.append(diagBtn);
+  refractRows.push(diagRow, diagOut, credit);
   lg.append(refractNote, diagRow, diagOut, credit);
 
   // ---- background ----

@@ -1082,12 +1082,12 @@
 :host([data-liquid]) { --surf: rgba(var(--lg-tint), var(--lg-a)); --surf2: var(--surf); }
 :host([data-liquid]) .bg:not(.has-image) { background: var(--lg-gradient); }
 :host([data-liquid]) .main { background: transparent; }
-:host([data-liquid]) :is(.card:not(.in-widget), .nav, .win, .glass) { background: color-mix(in srgb, var(--surf) 75%, transparent); backdrop-filter: blur(var(--lg-blur)) saturate(130%); }
-:host([data-liquid]) :is(.card:not(.in-widget), .nav, .win, .menu, .glass) { border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow); }
-/* Frosted-blur mode: a substantially opaque frosted surface that reads clearly even when
-   backdrop-filter is weak or unavailable. Unlike refraction mode, the cards keep real opacity. */
-:host([data-glass-frosted]) :is(.card:not(.in-widget), .nav, .win, .glass) {
-  background: color-mix(in srgb, var(--bg) 80%, rgba(var(--lg-tint), var(--lg-a)));
+:host([data-liquid]) :is(.card:not(.in-widget), .nav, .win, .glass, .task, .res-file, .res-head, .res-folder) { background: rgba(var(--lg-tint), 0.42); backdrop-filter: blur(var(--lg-blur)) saturate(130%); }
+:host([data-liquid]) :is(.card:not(.in-widget), .nav, .win, .menu, .glass, .task, .res-file, .res-head, .res-folder) { border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow); }
+/* Frosted-blur mode: a readable frosted surface without WebGL refraction. Cards stay at a solid
+   frosted opacity so the backdrop blur is visible instead of the cards looking clear. */
+:host([data-glass-frosted]) :is(.card:not(.in-widget), .nav, .win, .glass, .task, .res-file, .res-head, .res-folder) {
+  background: color-mix(in srgb, var(--bg) 70%, rgba(var(--lg-tint), var(--lg-a)));
   backdrop-filter: blur(var(--lg-blur)) saturate(130%);
 }
 /* A menu floats above the page, so it must not blur the page that is already frosted:
@@ -1097,6 +1097,8 @@
    keep the card's surface (the button background is already opaque) and only add depth. */
 :host([data-liquid]) .btn { backdrop-filter: none; box-shadow: 0 4px 12px rgba(31, 38, 135, .18); }
 
+/* Hide refraction-only settings when frosted (CSS-only) mode is active */
+:host([data-glass-frosted]) [hidden] { display: none !important; }
 /* glass on more surfaces (Settings > Liquid glass > "Also give the glass look to") */
 :host([data-glass-lessons]) :is(.period, .tt-card) {
   background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .75)); backdrop-filter: blur(calc(var(--lg-blur) * .6)) saturate(140%);
