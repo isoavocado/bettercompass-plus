@@ -10,13 +10,18 @@
 //
 // A node is a folder (type 1, with `children`) or a file (type 4 or 5, with `content`).
 
-// Service data may contain a shared web address. Only HTTP(S) links are safe to open.
-function safeResourceUrl(raw) {
+// Service data may contain a shared web address. Compass sometimes prefixes it with
+// "uri:" (e.g. "uri: https://forms.cloud.microsoft/link"), so strip that first.
+// Only HTTP(S) links are safe to open.
+function cleanLinkUrl(raw) {
+  let u = String(raw ?? '');
+  if (u.startsWith('uri:')) u = u.slice(4).trimStart();
   try {
-    const u = new URL(String(raw ?? ''), location.origin);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : '';
+    const url = new URL(u, location.origin);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
   } catch { return ''; }
 }
+function safeResourceUrl(raw) { return cleanLinkUrl(raw); }
 
 const TREE_FILE_ICONS = [
   [/\.pdf$/i, 'reports'],
@@ -71,7 +76,8 @@ function treeFileExt(node) {
 function treeFileHref(node) {
   const c = node?.content ?? {};
   if (c.fileAssetId) return resourceFileUrl(c.fileAssetId, node.id);
-  if (c.url) return safeResourceUrl(c.url);
+  if (c.uri) return cleanLinkUrl(c.uri);
+  if (c.url) return cleanLinkUrl(c.url);
   return '';
 }
 
@@ -100,24 +106,26 @@ function buildFileTree(opts = {}) {
     if (ext) row.append(el('span', 'chip', ext));
     const meta = fileMeta ? (fileMeta(node) || '') : '';
     if (meta) row.append(el('span', 'res-meta', meta));
-    // A Download button gives the file its real name instead of the server's generic "DownloadFile".
-    // Compass file assets download with a signed URL and keep their real name; shared web links just open.
+    // Shared web links open in a new tab; Compass file assets download with their real name.
     const url = fileUrl ? (fileUrl(node) || '') : '';
+    const isLink = url && !url.startsWith('/Services/');
     if (url) {
-      const btn = el('button', 'btn small', 'Download');
+      const btn = el('button', 'btn small', isLink ? 'Open link' : 'Download');
       btn.type = 'button';
-      btn.title = 'Download ' + nameOf(node);
-      const isFileAsset = url.startsWith('/Services/');
+      btn.title = isLink ? 'Open ' + nameOf(node) : 'Download ' + nameOf(node);
       btn.onclick = async ev => {
         ev.stopPropagation();
-        if (isFileAsset) await downloadResource(url, nameOf(node));
-        else window.open(url, '_blank', 'noopener');
+        if (isLink) window.open(url, '_blank', 'noopener');
+        else await downloadResource(url, nameOf(node));
       };
       row.append(btn);
     }
-    if (onPick) {
+    if (onPick && !isLink) {
       row.addEventListener('click', ev => onPick(node, 'file', ev));
       row.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onPick(node, 'file', ev); } });
+    } else if (isLink) {
+      row.onclick = ev => { ev.stopPropagation(); window.open(url, '_blank', 'noopener'); };
+      row.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); window.open(url, '_blank', 'noopener'); } };
     }
     const rec = { node, box: row, mark: row, body: null, kids: [], parent };
     rows.set(node.id, rec);

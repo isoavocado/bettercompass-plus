@@ -312,6 +312,21 @@ function getTasks(opts = {}) {
   return promise;
 }
 
+// The school's academic year groups: id, importIdentifier ("2025"), name, isRelevant.
+// Auto-show the year flagged isRelevant when filtering tasks by year.
+async function getAcademicGroups() {
+  const res = checkAuth(await fetch(
+    `/Services/ReferenceDataCache.svc/GetAllAcademicGroups?sessionstate=readonly&page=1&start=0&limit=25&_dc=${Date.now()}`,
+    { credentials: 'same-origin', headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' } }));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+// Task categories (colour legend): POST {"page":1,"start":0,"limit":25}.
+const getTaskCategories = () => svcPost('/Services/LearningTasks.svc/GetAllTaskCategories',
+  { page: 1, start: 0, limit: 25 });
+
 // ---- task files: download / upload / submit ----
 // Download is a plain same-origin GET (the browser handles the Content-Disposition).
 const taskFileUrl = (taskId, submissionId) =>

@@ -2192,8 +2192,9 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .set-segmented .seg-active .seg-active-label { color: var(--accent); }
 
 /* News feed: clamp the feed column width to the chosen preset so lines stay readable,
-   while the Chronicle sidebar stays beside it. */
-.news-pane { max-width: var(--news-feed-max-width, 740px); margin-inline: auto; }
+   while the Chronicle sidebar stays beside it. Left-aligned with the page so it never
+   floats in the middle of the page. */
+.news-pane { max-width: var(--news-feed-max-width, 740px); }
 
 /* ---------- School documentation page (item 14) ---------- */
 .doc-page { display: flex; flex-direction: column; gap: 10px; }
@@ -2216,7 +2217,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 /* The tree itself is the shared one (tree.js): the same folders, chevrons and animation the
    class resources use in the lesson window. */
 .doc-tree .res-tree { gap: 4px; }
-.doc-tree .res-folder { background: transparent; border-color: transparent; }
+.doc-tree .res-folder { background: var(--surf); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); }
 .doc-tree .res-folder:has(.res-head.active) { border-color: var(--line); background: var(--surf); }
 .doc-tree .res-head { padding: 5px 8px; font-size: calc(13px * var(--fs, 14) / 14); }
 .doc-tree .res-head.active { background: color-mix(in srgb, var(--accent) 15%, transparent); }
@@ -2238,7 +2239,8 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .doc-row .doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* School docs: full-height split pane. */
-.doc-page { flex: 1; min-height: 0; }
+.doc-page-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.doc-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .doc-tree-wrap { height: 100%; min-height: 0; }
 .doc-empty {
   flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;

@@ -6,6 +6,15 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.52.1', groups: [
+    { h: 'Fixed', items: [
+      '**Learning tasks dismiss button:** dismissing an overdue task now takes effect immediately — the task loses its overdue highlight and its subject group drops back down the urgency-sorted list. Dismissed tasks are persisted and can be undone.',
+      '**Future-due tasks stay visible:** task overdue/due-soon state is now computed live, so tasks due in the future no longer disappear and their subjects sort correctly by earliest due date.',
+      '**Task categories:** each task is colour-coded using the school\'s task-category legend (Homework, Formative, Summative, …).',
+      '**News feed width:** the feed width segmented control now applies live and the feed column is left-aligned with the page instead of floating centred in the middle.',
+      '**School docs page:** follows the page max-width setting with margins again (no longer edge-to-edge), sub-folders in the tree are readable without hovering, and shared links (including "uri:"-prefixed addresses) open/download correctly.',
+    ] },
+  ] },
   { v: '0.52.0', groups: [
     { h: 'Added', items: [
       '**News feed width:** Settings > Appearance now has a “News feed width” segmented control (Compact 650px / Comfortable 740px / Wide 920px / Full 100%), saved and applied live via --news-feed-max-width.',

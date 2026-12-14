@@ -26,8 +26,10 @@ function emptyDocsState() {
 }
 
 function renderSchoolDocs(container) {
-  container.classList.add('fill');
-  container.parentElement?.classList.add('page-fill');
+  container.classList.add('doc-page-wrap');
+  // Keep the page's own margins/max-width instead of the full-bleed page-fill class,
+  // so the docs page respects the page width setting.
+  container.parentElement?.classList.remove('page-fill');
   const page = el('div', 'doc-page');
   container.append(page);
 
@@ -118,8 +120,8 @@ function renderSchoolDocs(container) {
     const meta = [up.who ? `Shared by ${up.who}` : '', up.when].filter(Boolean).join(' · ');
     if (meta) row.append(el('span', 'doc-meta', meta));
     if (link) {
-      const btn = el('button', 'btn small', 'Follow link');
-      btn.onclick = e => { e.preventDefault(); window.open(safeResourceUrl(f.content.url), '_blank', 'noopener'); };
+      const btn = el('button', 'btn small', 'Open link');
+      btn.onclick = e => { e.preventDefault(); const href = cleanLinkUrl(f.content.url ?? f.content.uri); if (href) window.open(href, '_blank', 'noopener'); };
       row.append(btn);
     } else {
       const btn = el('button', 'btn small primary', 'Download');
