@@ -17,6 +17,7 @@ const SETTINGS_DEFAULT = {
     listColumns: 'auto',       // auto | 1 | 2 | 3  (tasks, staff, locations)
     rawMarkup: false,          // show the raw HTML of news posts, task descriptions and lesson plans instead of formatting it
     highlightSubject: '',      // subject to highlight on timetable pages (name match)
+    newsFeedWidth: 'comfortable', // compact | comfortable | wide | full
     // Colours: off = the built-in colours + the accent below; image = built from the background image; colour = built from one
     // colour; custom = every colour chosen by hand. See palette.js.
     palette: {
@@ -185,6 +186,7 @@ function sanitiseSettings(raw) {
   A.listColumns = oneOf(String(a.listColumns), ['auto', '1', '2', '3'], A.listColumns);
   A.rawMarkup = bool(a.rawMarkup, A.rawMarkup);
   A.highlightSubject = typeof a.highlightSubject === 'string' ? a.highlightSubject.slice(0, 100) : A.highlightSubject;
+  A.newsFeedWidth = oneOf(a.newsFeedWidth, ['compact', 'comfortable', 'wide', 'full'], A.newsFeedWidth);
   A.pageMargin = num(a.pageMargin, 'pageMargin', A.pageMargin);
   A.pageGap = num(a.pageGap, 'pageGap', A.pageGap);
   A.pageMaxWidth = num(a.pageMaxWidth, 'pageMaxWidth', A.pageMaxWidth);
@@ -388,6 +390,9 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   vars['--page-margin'] = a.pageMargin + 'px';
   vars['--page-gap'] = a.pageGap + 'px';
   vars['--page-max'] = (a.pageMaxWidth > 0 ? a.pageMaxWidth + 'px' : 'none');
+  // News feed width: preset clamped to a real pixel value, or 100% for full width.
+  const feedWidth = { compact: '650px', comfortable: '740px', wide: '920px', full: '100%' }[a.newsFeedWidth] ?? '740px';
+  vars['--news-feed-max-width'] = a.newsFeedWidth === 'full' ? '100%' : feedWidth;
   for (const [k, v] of Object.entries(vars)) { if (v == null) host.style.removeProperty(k); else host.style.setProperty(k, v); }
   applyUserCss(host);
 }

@@ -403,6 +403,13 @@
 }
 .chip.priority { --chip: #d64545; font-weight: 600; }
 
+/* Task grade pills: colour-scaled by score (inline styles set bg/border/box-shadow). */
+.grade-pill { font-weight: 700; letter-spacing: .04em; border-width: 1px; border-style: solid; }
+.due-soon { font-weight: 700; }
+.dismissed-chip { opacity: 0.85; }
+.dismiss-btn { opacity: 0.7; font-size: calc(11px * var(--fs, 14) / 14); }
+.dismiss-btn:hover { opacity: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
+
 /* rich body replaces the old plain-text clamp */
 .feed-body {
   display: block; -webkit-line-clamp: unset; white-space: normal;
@@ -414,7 +421,22 @@
   mask-image: linear-gradient(#000 65%, transparent);
 }
 .feed-body.expanded { max-height: none; }
+.feed-show-more { margin-top: 8px; }
+.feed-show-more.active { background: var(--accent); color: var(--on-accent, #fff); }
+.feed-src-btn, .feed-read-btn, .feed-save-btn { display: inline-flex; align-items: center; gap: 5px; }
+.feed-save-btn.saved { color: #d97706; }
+.feed-save-btn.saved svg { stroke: #d97706; }
+.feed-read-btn.read { color: var(--muted); }
 .rich p, .rich ul, .rich ol, .rich blockquote, .rich h1, .rich h2, .rich h3, .rich h4 { margin: 0 0 .6em; }
+
+/* Sticky date dividers: stay readable while scrolling a long feed or chronicle. */
+.feed > .day-head, .feed-index > .day-head, .chron-day {
+  position: sticky; top: 12px; z-index: 10;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(10px) saturate(110%);
+  padding-top: 4px;
+}
+.feed > .day-head + .feed-index-item, .feed-index > .day-head + .feed-index-item { border-top: 0; }
 .rich ul, .rich ol { padding-left: 1.4em; }
 .rich blockquote { padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted); }
 .rich a { color: var(--accent); }
@@ -991,7 +1013,7 @@
   font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .07em;
   text-transform: uppercase; color: var(--muted);
 }
-.chron-day-entries { position: relative; display: flex; flex-direction: column; gap: 8px; padding-left: 22px; }
+.chron-day-entries { position: relative; display: flex; flex-direction: column; gap: 6px; padding-left: 24px; }
 .chron-day-entries::before {
   content: ''; position: absolute; left: 5px; top: 10px; bottom: 10px; width: 2px;
   background: var(--line); border-radius: 2px;
@@ -1000,15 +1022,20 @@
   position: relative; min-width: 0;
   border: 1px solid color-mix(in srgb, var(--tone, var(--muted)) 30%, var(--line));
   border-radius: 10px;
-  background: color-mix(in srgb, var(--tone, var(--muted)) 8%, transparent);
-  padding: 9px 11px 10px;
+  background: color-mix(in srgb, var(--tone, var(--muted)) 6%, transparent);
+  padding: 7px 9px 8px;
 }
-/* the dot on the rail: the rating's colour, and the only strong mark */
+/* tinted pill badge on the rail instead of a plain dot */
 .chron-entry .chron-dot {
-  position: absolute; left: -20px; top: 14px; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--tone, var(--muted));
-  box-shadow: 0 0 0 3px var(--surf, var(--bg));
+  position: absolute; left: -17px; top: 13px;
+  display: inline-flex; align-items: center;
+  padding: 1px 7px; border-radius: 999px; font-size: calc(10px * var(--fs, 14) / 14); font-weight: 700;
+  border: 1px solid transparent;
 }
+.chron-entry .chron-dot { background: rgba(34, 197, 94, 0.15); color: #4ade80; border-color: rgba(34, 197, 94, 0.35); }
+.chron-entry.tone-warn .chron-dot { background: rgba(217, 164, 0, 0.15); color: #fbbf24; border-color: rgba(217, 164, 0, 0.35); }
+.chron-entry.tone-bad .chron-dot { background: rgba(214, 69, 69, 0.15); color: #f87171; border-color: rgba(214, 69, 69, 0.35); }
+.chron-entry.tone-none .chron-dot { background: rgba(138, 143, 152, 0.15); color: #94a3b8; border-color: rgba(138, 143, 152, 0.35); }
 .chron-main { min-width: 0; }
 .chron-top {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%;
@@ -2155,6 +2182,19 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
   background: var(--bc-surface-solid); backdrop-filter: none;
 }
 
+/* Settings: segmented control pill (used for News feed width). */
+.set-segmented-row { align-items: center; }
+.set-segmented { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 2px; gap: 2px; }
+.set-segmented .seg-opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 10px; border-radius: calc(var(--radius) - 2px); font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); cursor: pointer; user-select: none; border: 1px solid transparent; }
+.set-segmented .seg-opt input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; margin: 0; }
+.set-segmented .seg-opt .seg-active-label { color: var(--text); font-weight: 600; }
+.set-segmented .seg-active { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); color: var(--accent); }
+.set-segmented .seg-active .seg-active-label { color: var(--accent); }
+
+/* News feed: clamp the feed column width to the chosen preset so lines stay readable,
+   while the Chronicle sidebar stays beside it. */
+.news-pane { max-width: var(--news-feed-max-width, 740px); margin-inline: auto; }
+
 /* ---------- School documentation page (item 14) ---------- */
 .doc-page { display: flex; flex-direction: column; gap: 10px; }
 /* ---------- school favourites ---------- */
@@ -2196,6 +2236,38 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .doc-row.doc-file:hover { color: var(--accent); }
 /* the name takes the space, so the count, the meta and the button sit at the end */
 .doc-row .doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* School docs: full-height split pane. */
+.doc-page { flex: 1; min-height: 0; }
+.doc-tree-wrap { height: 100%; min-height: 0; }
+.doc-empty {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; color: var(--muted); padding: 24px; text-align: center;
+}
+.doc-empty-icon { font-size: 36px; margin-bottom: 6px; }
+.doc-empty-title { margin: 0; font-size: calc(16px * var(--fs, 14) / 14); font-weight: 700; color: var(--text); }
+.doc-empty-sub { margin: 0; font-size: calc(13px * var(--fs, 14) / 14); max-width: 260px; }
+
+/* Document panel header: title + item count pill + sort dropdown. */
+.doc-head-right { display: flex; align-items: center; gap: 10px; }
+.doc-count-pill {
+  flex: none; padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
+  font-size: calc(12px * var(--fs, 14) / 14); font-weight: 700;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.doc-sort {
+  flex: none; font-size: calc(12px * var(--fs, 14) / 14); padding: 2px 8px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--card); color: var(--text);
+}
+
+/* Recent / Pinned quick-access section at the bottom of the tree. */
+.doc-pinned-section { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.doc-pinned-title {
+  margin: 0 0 6px; font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted);
+}
+.doc-pinned-empty { margin: 0; font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); }
 .doc-row .doc-count, .doc-row .doc-meta { font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); white-space: nowrap; }
 .doc-row .btn { flex: none; }
 /* file preview meta info */

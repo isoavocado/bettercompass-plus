@@ -6,6 +6,20 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.52.0', groups: [
+    { h: 'Added', items: [
+      '**News feed width:** Settings > Appearance now has a “News feed width” segmented control (Compact 650px / Comfortable 740px / Wide 920px / Full 100%), saved and applied live via --news-feed-max-width.',
+      '**Extension popup:** clicking the BetterCompass icon opens a compact offline popup (~380 × 520) showing your whole cached weekly timetable, reusing the timetable widget layout and CSS.',
+    ] },
+    { h: 'Fixed', items: [
+      '**Liquid glass blur is actually visible:** glass panels now use a frosted surface (~79% opaque) with backdrop-filter blur, so cards over busy backgrounds show the blur instead of looking clear.',
+      '**Docs tree and learning tasks get glass:** .res-file, .res-head, .res-folder and .task now join .card/.nav/.win/.glass for both WebGL refraction and CSS frosted blur.',
+      '**School docs page:** full-height split-pane (left tree + right viewer fill the viewport), centered empty folder state, header item-count pill + “Sort by” dropdown, and a Recent/Pinned quick-access section in the tree.',
+      '**News feed:** sticky date dividers with backdrop blur, a subtle bottom fade-out mask on clamped cards, and a distinct “Show more”/“Show less” pill button. Card action buttons (Show source / Mark read / Save) now carry inline SVG icons; Save turns amber when saved and Mark read goes muted.',
+      '**Chronicle sidebar:** plain green dots replaced with tinted pill badges (rgba(34,197,94,0.15) bg, #4ade80 text) and tighter vertical spacing.',
+      '**Learning tasks:** subject groups sort by urgency (active overdue first, then upcoming by earliest due date, then the rest), due-soon reminders show a live countdown (e.g. “Due in 4h 20m”), overdue tasks can be dismissed (persisted, with Undo), and grade pills are colour-scaled (evil red <50%, amber 50-69, emerald 70-89, sky blue 90-100, glowing blue 100%).',
+    ] },
+  ] },
   { v: '0.51.0', groups: [
     { h: 'Fixed', items: [
       '**Liquid glass blur is actually visible:** glass panels now use a frosted surface (79% opaque) with `backdrop-filter: blur()`, so cards over busy backgrounds show the blur instead of looking clear.',

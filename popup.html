@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BetterCompass+ — Timetable</title>
+<link rel="stylesheet" href="content/timetable.css">
+<style>
+  html, body {
+    margin: 0; width: 380px; height: 520px; overflow: hidden;
+    background: var(--p-bg, #0f1115); color: var(--p-text, #e8eaed);
+    font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 13px;
+  }
+  #root { height: 100%; display: flex; flex-direction: column; }
+  #header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 11px; border-bottom: 1px solid var(--p-line, #2b2f36);
+    background: var(--p-bg, #0f1115); flex: none;
+  }
+  #title { font-weight: 700; font-size: 15px; letter-spacing: .03em; color: var(--p-text); }
+  #nav { display: flex; align-items: center; gap: 7px; }
+  .navbtn {
+    flex: none; width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--p-line);
+    background: var(--p-card, #12141a); color: var(--p-text); cursor: pointer; font-size: 16px;
+    display: grid; place-items: center;
+  }
+  .navbtn:hover { background: color-mix(in srgb, var(--p-text) 8%, transparent); }
+  #status { font-size: 11.5px; color: var(--p-muted, #9aa3ad); white-space: nowrap; }
+  #days {
+    display: flex; gap: 5px; padding: 7px 11px; border-bottom: 1px solid var(--p-line);
+    overflow-x: auto; flex: none;
+  }
+  .daytab {
+    flex: none; padding: 5px 9px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--p-muted); cursor: pointer; font-size: 12.5px; white-space: nowrap;
+  }
+  .daytab.today {
+    background: color-mix(in srgb, var(--p-accent, #7dd3fc) 16%, transparent);
+    border-color: var(--p-accent, #7dd3fc); color: #063d5f;
+  }
+  .daytab:hover:not(.today) { background: color-mix(in srgb, var(--p-text) 6%, transparent); }
+  #view { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px; }
+  #timetable { width: 100%; }
+  #empty {
+    display: none; height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px; color: var(--p-muted);
+  }
+  #empty { display: none; }
+  #empty.show { display: flex; }
+  #empty .icon { font-size: 34px; margin-bottom: 6px; }
+  #empty h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--p-text); }
+  #empty p { margin: 0; font-size: 12px; max-width: 250px; text-align: center; opacity: .85; line-height: 1.4; }
+
+  /* Popup theme variables mirroring the extension's dark glass theme. */
+  :root {
+    --p-bg: #0f1115;
+    --p-card: #12141a;
+    --p-text: #e8eaed;
+    --p-muted: #9aa3ad;
+    --p-line: #2b2f36;
+    --p-accent: #7dd3fc;
+    --bg: var(--p-card);
+    --text: var(--p-text);
+    --muted: var(--p-muted);
+    --line: var(--p-line);
+    --accent: var(--p-accent);
+    --card: var(--p-card);
+    --surf: var(--p-card);
+    --radius: 10px;
+    --fs: 13;
+  }
+  /* Make the timetable widget CSS classes usable in the popup. */
+  #timetable .tt { height: 100%; }
+  #timetable .tt-heads { padding-bottom: 4px; }
+  #timetable .tt-dayhead h3 { font-size: 11.5px; }
+  #timetable .tt-card { font-size: 12px; padding: 2px 5px 2px 6px; }
+  #timetable .tt-card .title { font-size: 12px; }
+  #timetable .tt-card .time { font-size: 11px; }
+  #timetable .tt-hour { font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="header">
+    <div id="nav">
+      <button class="navbtn" id="prev" title="Previous week">&#9664;</button>
+      <div id="title">BetterCompass+</div>
+      <button class="navbtn" id="next" title="Next week">&#9654;</button>
+    </div>
+    <div id="status">Cached timetable · Offline ready</div>
+  </div>
+  <div id="days"></div>
+  <div id="view">
+    <div id="timetable"></div>
+    <div id="empty">
+      <div class="icon">📅</div>
+      <h3>No timetable cached</h3>
+      <p>Open Compass once while online to cache your timetable, then view it here offline.</p>
+    </div>
+  </div>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>

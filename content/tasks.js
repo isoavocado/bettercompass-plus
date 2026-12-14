@@ -1,5 +1,18 @@
 // Learning tasks, mapped to the real GetAllLearningTasksByUserId shape.
-const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, groupBy: 'class', closed: new Set() };    // survives re-renders
+const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, groupBy: 'class', closed: new Set(), dismissed: new Set() };    // survives re-renders
+let dismissedLoaded = false;
+// Persist dismissed task ids so a falsely-overdue task stays dismissed across reloads.
+async function ensureDismissedLoaded() {
+  if (dismissedLoaded) return;
+  dismissedLoaded = true;
+  try {
+    const { dismissedTaskIds = [] } = await browser.storage.local.get('dismissedTaskIds');
+    for (const id of dismissedTaskIds) tasksUi.dismissed.add(String(id));
+  } catch { /* storage may not be available on this page */ }
+}
+function persistDismissed() {
+  browser.storage.local.set({ dismissedTaskIds: [...tasksUi.dismissed] }).catch(() => {});
+}
 
 function normaliseTasks(data, userId) {
   const list = Array.isArray(data) ? data
@@ -40,7 +53,8 @@ function normaliseTasks(data, userId) {
       subject: t.subjectName || '',
       due,
       submitted, late,
-      overdue: !submitted && !!due && due.getTime() < now,
+      dismissed: tasksUi.dismissed.has(String(t.id)),
+      overdue: !submitted && !!due && !tasksUi.dismissed.has(String(t.id)) && due.getTime() < now,
       important: !!t.important,
       hidden: !!t.hidden,
       description: t.description || '',
@@ -112,6 +126,29 @@ function dueText(t, now = Date.now()) {
 const dueShort = (t, now = Date.now()) =>
   !t.due ? 'No due date' : t.due - now >= 0 ? `Due in ${relTime(t.due - now)}` : `Overdue by ${relTime(now - t.due)}`;
 
+// A task is "due soon" when it is not yet submitted, has a due date, and that date is within 3 days.
+const DUE_SOON_MS = 3 * 24 * 60 * 60 * 1000;
+function dueSoonText(d, now = Date.now()) {
+  if (!d) return null;
+  const diff = d.getTime() - now;
+  if (diff <= 0 || diff > DUE_SOON_MS) return null;
+  const totalMin = Math.round(diff / 60000);
+  if (totalMin < 60) return `Due in ${totalMin} min`;
+  const h = Math.floor(totalMin / 60), m = totalMin % 60;
+  return `Due in ${h}h ${m}m`;
+}
+
+// Colour-scaled grade pill: evil red below 50%, amber 50-69, emerald 70-89, sky blue 90-100
+// (100% is a signature glowing blue pill).
+function gradePillColour(pct) {
+  if (pct == null) return null;
+  if (pct === 100) return { bg: 'rgba(56, 189, 248, 0.22)', color: '#7dd3fc', border: 'rgba(125, 211, 252, 0.6)', shadow: '0 0 12px rgba(56, 189, 248, 0.35)' };
+  if (pct < 50) return { bg: 'rgba(220, 38, 38, 0.25)', color: '#ff2a2a', border: 'rgba(239, 68, 68, 0.6)', shadow: '0 0 10px rgba(239, 68, 68, 0.3)' };
+  if (pct < 70) return { bg: 'rgba(251, 191, 36, 0.15)', color: '#fbbf24' };
+  if (pct < 90) return { bg: 'rgba(52, 211, 153, 0.15)', color: '#34d399' };
+  return { bg: 'rgba(56, 189, 248, 0.22)', color: '#38bdf8', border: 'rgba(125, 211, 252, 0.6)', shadow: '0 0 12px rgba(56, 189, 248, 0.35)' };
+}
+
 function taskChips(t) {
   const row = el('div', 'chips');
   const add = (text, colour) => {
@@ -121,14 +158,44 @@ function taskChips(t) {
     return c;
   };
   if (t.important) add('Important', '#d9a400');
+  if (t.dismissed) {
+    const c = add('Dismissed', '#94a3b8');
+    c.classList.add('dismissed-chip');
+    const undo = el('button', 'btn small', 'Undo');
+    undo.type = 'button';
+    undo.onclick = ev => { ev.stopPropagation(); tasksUi.dismissed.delete(String(t.id)); persistDismissed(); redraw(); };
+    row.append(undo);
+    return row;
+  }
   if (t.submitted) add(t.late ? 'Submitted late' : 'Submitted', t.late ? '#e07b1a' : '#2e9e5b');
-  else if (t.overdue) add('Overdue', '#d64545');
-  else add('To do');
+  else if (t.overdue) {
+    add('Overdue', '#d64545');
+    const d = el('button', 'btn small dismiss-btn');
+    d.type = 'button';
+    d.textContent = 'Dismiss';
+    d.title = 'Mark this overdue task as dismissed';
+    d.onclick = ev => { ev.stopPropagation(); tasksUi.dismissed.add(String(t.id)); persistDismissed(); redraw(); };
+    row.append(d);
+  } else {
+    const soon = t.due ? dueSoonText(t.due) : null;
+    if (soon) {
+      const c = add(soon, '#fb923c');
+      c.style.background = 'rgba(251, 146, 60, 0.15)';
+      c.style.borderColor = 'rgba(251, 146, 60, 0.5)';
+      c.classList.add('due-soon');
+    } else add('To do');
+  }
   if (t.primary) {
+    const g = gradePillColour(t.primary.value);
     const text = String(fmtResult(t.primary));
-    const wordy = text.length > 10 || /\s/.test(text.trim());           // written feedback, not a mark: don't stretch the chip
-    const c = add(wordy ? 'Feedback' : text, 'var(--accent)');
-    if (wordy) c.title = text;
+    const c = el('span', 'chip grade-pill', text);
+    if (g) {
+      c.style.background = g.bg;
+      c.style.color = g.color;
+      c.style.borderColor = g.border ?? 'transparent';
+      if (g.shadow) c.style.boxShadow = g.shadow;
+    }
+    row.append(c);
   }
   return row;
 }
@@ -396,6 +463,14 @@ function buildTaskGroup(name, g, forceOpen) {
   head.append(el('span', 'tg-spacer'));
   const late = rows.filter(t => t.overdue).length, todo = rows.filter(t => !t.submitted && !t.overdue && !t.graded).length;
   if (late) { const c = el('span', 'chip', `${late} overdue`); c.style.setProperty('--chip', '#d64545'); head.append(c); }
+  const soon = rows.filter(t => !t.submitted && !t.overdue && dueSoonText(t.due)).length;
+  if (soon) {
+    const c = el('span', 'chip', `${soon} due soon`);
+    c.style.background = 'rgba(251, 146, 60, 0.15)';
+    c.style.color = '#fb923c';
+    c.style.borderColor = 'rgba(251, 146, 60, 0.5)';
+    head.append(c);
+  }
   if (todo) head.append(el('span', 'chip', `${todo} to do`));
   head.append(el('span', 'tg-count muted', `${rows.length} task${rows.length === 1 ? '' : 's'}`));
 
@@ -419,6 +494,7 @@ function renderTasks(container) {
   const ac = new AbortController();
   const PAGE = 20;
   let items = [], page = 0, done = false, busy = false, gen = 0;
+  ensureDismissedLoaded();
 
   const search = el('input');
   search.type = 'text';
@@ -561,7 +637,23 @@ function renderTasks(container) {
       groups.get(key).tasks.push(t);
     }
     const names = [...groups.keys()];
-    if (tasksUi.groupBy === 'due') names.sort((a, b) => DUE_ORDER.indexOf(a) - DUE_ORDER.indexOf(b));
+    if (tasksUi.groupBy === 'due') {
+      names.sort((a, b) => DUE_ORDER.indexOf(a) - DUE_ORDER.indexOf(b));
+    } else if (tasksUi.groupBy === 'class' || tasksUi.groupBy === 'subject') {
+      // Urgency: active overdue groups pin to the top, then groups whose earliest due task is
+      // soonest, then everything else (only dismissed / completed) sinks to the bottom.
+      const groupKey = (name) => {
+        const g = groups.get(name);
+        const activeOverdue = g.tasks.some(t => t.overdue);
+        const soonest = Math.min(...g.tasks.filter(t => !t.submitted && !t.overdue && t.due).map(t => t.due.getTime()), Infinity);
+        return activeOverdue ? [0, 0] : soonest !== Infinity ? [1, soonest] : [2, 0];
+      };
+      names.sort((a, b) => {
+        const ka = groupKey(a), kb = groupKey(b);
+        if (ka[0] !== kb[0]) return ka[0] - kb[0];
+        return ka[1] - kb[1];
+      });
+    }
     const nodes = names.map(name => buildTaskGroup(name, groups.get(name), tokens.length > 0));
     list.replaceChildren(...nodes);
     arr.refresh();

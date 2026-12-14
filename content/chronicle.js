@@ -66,6 +66,7 @@ function buildChronicleEntry(item, { expanded = false, onToggle = null } = {}) {
 
   const dot = el('span', 'chron-dot');
   dot.setAttribute('aria-hidden', 'true');
+  dot.textContent = item.points > 0 ? '+' + item.points : (item.points < 0 ? String(item.points) : '');
   entry.append(dot);
 
   const main = el('div', 'chron-main');

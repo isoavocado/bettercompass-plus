@@ -177,6 +177,22 @@ function renderSettings(container, ctx) {
   slider(ap, 'Scale (whole interface)', A(), 'scale', [70, 150, 5], v => `${v}%`, () => {}, { onRelease: true });
   slider(ap, 'Corner roundness', A(), 'radius', [0, 24], v => `${v}px`);
   select(ap, 'Spacing', A(), 'density', [['compact', 'Compact'], ['normal', 'Normal'], ['relaxed', 'Relaxed']]);
+  // News feed width: preset that the news column clamps to, applied as --news-feed-max-width.
+  const NFW_PRESETS = [['compact', 'Compact (650px)'], ['comfortable', 'Comfortable (740px)'], ['wide', 'Wide (920px)'], ['full', 'Full (100%)']];
+  const nfwRow = el('div', 'set-row set-segmented-row');
+  nfwRow.append(el('span', '', 'News feed width'));
+  const pills = el('div', 'set-segmented');
+  for (const [value, text] of NFW_PRESETS) {
+    const box = el('input');
+    box.type = 'radio'; box.name = 'newsFeedWidth'; box.value = value;
+    box.checked = A().newsFeedWidth === value;
+    box.onchange = () => { A().newsFeedWidth = value; apply(); };
+    const pill = el('label', 'seg-opt' + (box.checked ? ' seg-active' : ''));
+    pill.append(box, el('span', '', text));
+    pills.append(pill);
+  }
+  nfwRow.append(pills);
+  ap.append(nfwRow);
   const highlightSubject = el('input', '', A().highlightSubject);
   highlightSubject.placeholder = 'e.g. PE, Music';
   highlightSubject.maxLength = 100;

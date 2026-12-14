@@ -213,6 +213,19 @@ function buildChips(i) {
   return row.childNodes.length ? row : null;
 }
 
+// Tiny inline SVG icons for the feed action buttons.
+const feedIcon = (kind) => {
+  const s = {
+    source: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 4H7c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-2v2z"/></svg>',
+    save: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M19 21V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2v14zM8 11c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2z"/></svg>',
+    read: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+  };
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.innerHTML = s[kind];
+  svg.style.display = 'inline-block';
+  return svg;
+};
+
 function buildAvatar(i) {
   const initials = authorOf(i).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   // The same pattern the Staff page uses: the picture goes into the box first and
@@ -263,15 +276,29 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
     });
   };
   srcBtn.onclick = () => { raw = !raw; paintBody(); };
-  body.onclick = e => {
-    if (expanded || e.target.closest('a')) return;
-    animateHeight(body, () => body.classList.toggle('expanded'));
+  const showMore = el('button', 'btn small feed-show-more');
+  showMore.type = 'button';
+  const setShowMore = () => {
+    const on = body.classList.contains('expanded');
+    showMore.textContent = on ? 'Show less ▴' : 'Show more ▾';
+    showMore.classList.toggle('active', on);
   };
+  const toggleBody = () => { body.classList.toggle('expanded'); setShowMore(); };
+  showMore.onclick = toggleBody;
+  body.onclick = e => {
+    if (e.target.closest('a')) return;
+    animateHeight(body, toggleBody);
+  };
+  setShowMore();
   paintBody();
 
   // actions
-  const readBtn = el('button', 'btn small');
-  const saveBtn = el('button', 'btn small');
+  const readBtn = el('button', 'btn small feed-read-btn');
+  readBtn.type = 'button';
+  readBtn.append(feedIcon('read'), el('span', 'btn-label', i.unread ? 'Mark read' : 'Mark unread'));
+  const saveBtn = el('button', 'btn small feed-save-btn');
+  saveBtn.type = 'button';
+  saveBtn.append(feedIcon('save'), el('span', 'btn-label', i.saved ? 'Saved' : 'Save'));
   const react = el('div', 'reactions');
   const reactBtns = REACTIONS.map(r => {
     const b = el('button', 'react-btn');
@@ -285,8 +312,10 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
 
   const refresh = () => {
     card.classList.toggle('unread', i.unread);
-    readBtn.textContent = i.unread ? 'Mark read' : 'Mark unread';
-    saveBtn.textContent = i.saved ? 'Saved ★' : 'Save';
+    readBtn.classList.toggle('read', !i.unread);
+    readBtn.querySelector('.btn-label').textContent = i.unread ? 'Mark read' : 'Mark unread';
+    saveBtn.classList.toggle('saved', i.saved);
+    saveBtn.querySelector('.btn-label').textContent = i.saved ? 'Saved' : 'Save';
     for (const { b, r } of reactBtns) {
       const n = i.counts[r.type] ?? 0;
       b.replaceChildren(document.createTextNode(r.emoji), ...(n ? [el('span', 'count', String(n))] : []));
@@ -350,6 +379,7 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
   const chips = buildChips(i);
   if (chips) card.append(chips);
   card.append(body);
+  card.append(showMore);
   if (i.attachments.length) {
     card.append(el('div', 'feed-meta', `📎 ${i.attachments.length} attachment${i.attachments.length > 1 ? 's' : ''} (open in original Compass)`));
   }

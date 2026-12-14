@@ -14,7 +14,20 @@ function docPreviewKind(node) {
   return '';
 }
 
+// Centered empty state shown when a folder has no children.
+function emptyDocsState() {
+  const box = el('div', 'doc-empty');
+  box.append(
+    el('div', 'doc-empty-icon', '📂'),
+    el('h3', 'doc-empty-title', 'This folder is empty'),
+    el('p', 'doc-empty-sub', 'Documents, forms, and PDFs added to this folder will appear here.')
+  );
+  return box;
+}
+
 function renderSchoolDocs(container) {
+  container.classList.add('fill');
+  container.parentElement?.classList.add('page-fill');
   const page = el('div', 'doc-page');
   container.append(page);
 
@@ -128,11 +141,21 @@ function renderSchoolDocs(container) {
     }
     breadcrumb.append(el('span', 'doc-crumb', 'School documentation'));
     const isFolder = node.type === 1;
-    previewHead.replaceChildren(el('h3', '', node.name || 'Untitled'));
+    const title = el('h3', '', node.name || 'Untitled');
+    const count = el('span', 'doc-count-pill');
+    const sort = el('select', 'doc-sort');
+    for (const v of [['name', 'Name'], ['date', 'Date'], ['type', 'Type']]) {
+      const o = el('option', '', v[1]); o.value = v[0]; sort.append(o);
+    }
+    sort.value = 'name';
+    const right = el('div', 'doc-head-right');
+    right.append(count, sort);
+    previewHead.replaceChildren(title, right);
     if (isFolder) {
       const kids = node.children ?? [];
       const files = kids.filter(k => k.type !== 1);     // type 1 = folder per the request list
       const folders = kids.filter(k => k.type === 1);
+      count.textContent = `${kids.length} item${kids.length !== 1 ? 's' : ''}`;
       if (folders.length) {
         previewList.append(el('h4', 'doc-group', 'Folders'));
         for (const f of folders) {
@@ -155,7 +178,7 @@ function renderSchoolDocs(container) {
         previewList.append(el('h4', 'doc-group', 'Files'));
         for (const f of files) previewList.append(fileRow(f, { onPick: () => selectFile(f) }));
       }
-      if (!files.length && !folders.length) previewList.append(el('p', 'muted', 'This folder is empty.'));
+      if (!files.length && !folders.length) previewList.append(emptyDocsState());
     } else {
       // A file was selected: show who shared it and when, plus a preview where the browser can show it
       const up = resourceUploader(node);
@@ -208,6 +231,17 @@ function renderSchoolDocs(container) {
         emptyText: 'No documentation folders.',
       });
       tree.replaceChildren(treeCtl.tree);
+      // Recent / Pinned quick-access section at the bottom of the left panel,
+      // so the tree column stays balanced when a folder has few items.
+      const pinned = el('div', 'doc-pinned-section');
+      pinned.append(el('h4', 'doc-pinned-title', 'Recent / Pinned'));
+      const rootFiles = (kids ?? []).filter(k => k.type !== 1).slice(0, 6);
+      if (rootFiles.length) {
+        for (const f of rootFiles) pinned.append(fileRow(f, { onPick: () => selectFile(f) }));
+      } else {
+        pinned.append(el('p', 'muted doc-pinned-empty', 'No pinned documents.'));
+      }
+      treeWrap.append(pinned);
       const first = kids.find(k => k?.type === 1) ?? kids[0] ?? null;
       if (first) { selectedId = first.id; treeCtl.select(first.id); setPreview(first); }
       else previewList.replaceChildren(el('p', 'muted', 'No documentation folders.'));

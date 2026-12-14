@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BetterCompass+",
-  "version": "0.51.0",
+  "version": "0.52.0",
   "description": "Replaces the Compass UI with a custom, modern layout built from Compass's own API.",
   "permissions": [
     "storage",
@@ -84,6 +84,10 @@
     "scripts": [
       "background.js"
     ]
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "BetterCompass+ Timetable"
   },
   "optional_host_permissions": [
     "https://*/*"
