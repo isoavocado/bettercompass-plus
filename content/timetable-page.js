@@ -71,9 +71,18 @@ function renderTimetablePage(container) {
     const events = await getEvents(mon, sun);
     if (dead || mine !== seq) return;
     const view = buildView(events, mon, sun, { skipWeekends: true });
-    // week view should always fill the viewport vertically
-    view.style.height = '100%'; view.style.minHeight = '0';
+    // week view should always fill the viewport vertically, not inherit the widget's height
+    view.style.height = '100%'; view.style.minHeight = '100%';
     body.replaceChildren(...notice(events), view);
+    // If the week is taller than the viewport, tell the user there's more below.
+    requestAnimationFrame(() => {
+      if (dead || mine !== seq) return;
+      const scroller = view.closest('.main');
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 1) {
+        const hint = el('div', 'tt-scroll-notice', 'Scroll to view more lessons');
+        view.appendChild(hint);
+      }
+    });
   }
 
   // ---- month: a calendar ----

@@ -128,6 +128,7 @@
 .appbar-title { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
 /* the date sits on the same line as the title, to its right, not underneath it */
 .appbar-title .page-heading { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.appbar-title .page-heading .ico { align-self: center; }
 .appbar-title h1 { font-size: calc(20px * var(--fs, 14) / 14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .appbar-title { padding-left: 6px; } /* shift the title/date section slightly right to line up with the page */
 .appbar-title .sub { display: inline; margin-top: 0; font-size: calc(12px * var(--fs, 14) / 14); white-space: nowrap; color: var(--muted); }
@@ -144,7 +145,10 @@
 .appbar-brand:active { transform: scale(.96); }
 .appbar-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .appbar-brand .ico { color: var(--accent); font-size: 1.25em; }
-.brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 0; }
+.brand-logo { width: 22px; height: 22px; flex: none; object-fit: contain; display: block; }
+.brand-better { opacity: .6; font-weight: 600; font-size: .88em; }
+.brand-compass { font-weight: 750; }
 .brand-plus {
   padding: 2px 6px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 6px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent);
@@ -202,6 +206,7 @@
   border-bottom: 1px solid var(--page-line);
 }
 .page-heading { min-width: 0; }
+.page-heading .ico { align-self: center; }
 /* classic layout: the heading is in the app bar, so an empty page head (no buttons
    of its own) is not shown at all rather than leaving a blank strip above the page */
 .page-head.heading-in-bar.head-empty { display: none; }
@@ -675,7 +680,7 @@
 .tt-col.today { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .tt-empty { position: absolute; top: 8px; left: 0; right: 0; margin: 0; text-align: center; color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
 .tt-card {
-  position: absolute; box-sizing: border-box; overflow: hidden; container-type: size; z-index: 1;
+  position: absolute; box-sizing: border-box; overflow: hidden; container: tt / inline-size; z-index: 1;
   margin: 0; padding: 3px 6px 3px 7px; border-left-width: 3px; border-radius: calc(var(--radius) * .5);
 }
 .tt-card .time, .tt-card .meta { font-size: calc(11px * var(--fs, 14) / 14); line-height: 1.2; }
@@ -685,8 +690,28 @@
 .tt-card .meta .teacher.changed { color: #d97706; font-weight: 600; }
 .tt-card .title .room.changed { color: #1d4ed8; font-weight: 600; }
 .tt-card.has-change { background: color-mix(in srgb, #d9770d 8%, transparent); }
-@container (max-height: 62px) { .tt-card .meta { display: none; } }
-@container (max-height: 44px) { .tt-card .time { display: none; } }
+/* short or narrow lessons shrink their text and padding instead of clipping the details */
+@container tt (max-height: 62px) {
+  .tt-card { padding: 2px 5px 2px 6px; }
+  .tt-card .time, .tt-card .meta { font-size: calc(9px * var(--fs, 14) / 14); line-height: 1.1; }
+  .tt-card .title { font-size: calc(10px * var(--fs, 14) / 14); line-height: 1.1; }
+}
+@container tt (max-height: 44px) {
+  .tt-card { padding: 1px 4px; }
+  .tt-card .time { display: none; }
+  .tt-card .meta { display: block; font-size: calc(8px * var(--fs, 14) / 14); line-height: 1; }
+  .tt-card .title { font-size: calc(9px * var(--fs, 14) / 14); line-height: 1; }
+}
+@container tt (max-width: 110px) {
+  .tt-card { padding-left: 4px; padding-right: 4px; }
+  .tt-card .time, .tt-card .meta { font-size: calc(9px * var(--fs, 14) / 14); line-height: 1.1; }
+  .tt-card .title { font-size: calc(10px * var(--fs, 14) / 14); line-height: 1.1; }
+}
+@container tt (max-width: 80px) {
+  .tt-card { padding: 1px 3px; }
+  .tt-card .time, .tt-card .meta { font-size: calc(8px * var(--fs, 14) / 14); line-height: 1; }
+  .tt-card .title { font-size: calc(8px * var(--fs, 14) / 14); line-height: 1; }
+}
 @container (max-height: 30px) { .tt-card .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 .tt-gap {
   position: absolute; left: 3px; right: 3px; z-index: 0; container-type: size; pointer-events: none;
@@ -696,6 +721,7 @@
 @container (max-height: 16px) { .tt-gap span { display: none; } }
 .tt-now { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid #e5484d; z-index: 3; pointer-events: none; }
 .tt-now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
+.tt-scroll-notice { flex: none; position: sticky; bottom: 0; z-index: 2; padding: 6px 10px; text-align: center; color: var(--muted); font-size: calc(11px * var(--fs, 14) / 14); background: var(--surf); border-top: 1px solid var(--line); pointer-events: none; }
 
 /* ---------- settings page ---------- */
 .settings-page { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(21rem, 32vw, 34rem)), 1fr)); gap: var(--gap); align-items: stretch; }
@@ -980,7 +1006,7 @@
 /* the news page: the feed on the left, the chronicle on the right.
    The columns follow the width of the page, not of the window: the sidebar takes room away from the
    page, so a window-wide rule would push the chronicle below the feed on any normal screen. */
-.news-columns { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: var(--gap); align-items: start; }
+.news-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr); gap: var(--gap); align-items: start; }
 .news-switch { grid-column: 1 / -1; display: none; align-items: center; gap: 6px; margin-bottom: 2px; }
 .news-switch .btn { padding: 5px 12px; }
 .news-pane { min-width: 0; container: pane / inline-size; }

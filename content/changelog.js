@@ -22,6 +22,14 @@ const CHANGELOG = [
       '**Timetable changes are easier to tell apart:** teacher changes are highlighted in amber and room changes in blue, so they don\'t get lost among cancelled lessons which stay red.',
     ]},
   ]},
+  { v: '0.53.1', groups: [
+    { h: 'UI fixes', items: [
+      '**Timetable cards shrink on small/narrow cards:** lesson text, metadata and padding scale down instead of clipping at small card sizes.',
+      '**Week view fills the viewport:** a sticky "Scroll to view more lessons" hint appears when there are more lessons below.',
+      '**Chronicle column:** the news page Chronicle now shares available width instead of a fixed 330px.',
+      '**App bar logo:** inline Compass SVG logo with "better" smaller and dimmer next to "Compass+"; page-title icon vertically centred.',
+    ]},
+  ]},
   { v: '0.52.1', groups: [
     { h: 'Fixed', items: [
       '**Learning tasks dismiss button:** dismissing an overdue task now takes effect immediately — the task loses its overdue highlight and its subject group drops back down the urgency-sorted list. Dismissed tasks are persisted and can be undone.',

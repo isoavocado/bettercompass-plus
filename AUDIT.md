@@ -670,3 +670,9 @@ All 42 content scripts, `content/timetable.css`, `background.js`, `popup.html/js
 ---
 
 **End of report.** Twelve defects fixed and each one proved testable, the test harness hardened, and the list of what still needs a live Compass session is in §11.
+
+## Follow-up UI fixes
+- Timetable cards now shrink their text and padding on short/narrow cards, while the teacher/code metadata stays visible instead of being hidden at 62px.
+- Week view fills the viewport height; if the timetable is taller than the viewport, a sticky "Scroll to view more lessons" hint appears at the bottom.
+- Chronicle in the news page gets a flexible column instead of a fixed 330px, so it can use the available width.
+- The app bar uses the supplied inline Compass SVG logo and splits the brand text so `better` is smaller and semi-transparent next to `Compass+`; page-title icons are centred vertically.
