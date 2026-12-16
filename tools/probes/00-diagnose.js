@@ -9,6 +9,7 @@ const host = document.getElementById('cct-tt-host');
 const root = host?.shadowRoot || null;
 
 done({
+  ok: true,                                  // a diagnostic, not a check: it always succeeds
   url: location.href,
   hostInDocument: !!host,
   hostParent: host?.parentElement?.tagName || null,

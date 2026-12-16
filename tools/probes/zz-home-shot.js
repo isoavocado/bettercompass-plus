@@ -36,5 +36,6 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     pageBodyChildren: r?.querySelector('.page-body')?.children.length ?? 0,
     widgets: r?.querySelector('.widgets')?.children.length ?? 0,
   };
+  out.ok = true;          // a diagnostic, not a check: it always succeeds
   done(out);
 })();

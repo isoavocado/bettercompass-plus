@@ -35,9 +35,11 @@ const demoEvents = () => {
   return out;
 };
 
+// The field names Compass sends: itemContent, createdTimestamp, createdUserName.
+// With the wrong ones the post body is empty and the date and author are missing.
 const demoFeed = () => [
-  { id: 'feed-1', title: 'Swimming carnival results', body: `<p>${lorem(1)}</p>`, published: today.toISOString(), author: { displayName: 'Mrs Patel' }, isRead: false, isSaved: false, tags: [{ name: 'Sport' }], userIdCreator: 901, createdUserImportIdentifier: 'SMI001' },
-  { id: 'feed-2', title: 'Library books due Friday', body: `<p>${lorem(1)}</p>`, published: addDays(today, -2).toISOString(), author: { displayName: 'Library' }, isRead: true, isSaved: false, tags: [], userIdCreator: 902, createdUserImportIdentifier: 'SMI002' },
+  { feedItemId: 5001, title: 'Swimming carnival results', itemContent: `<p>${lorem(3)}</p>`, createdTimestamp: today.toISOString(), createdUserName: 'Mrs Patel', isRead: false, isSaved: false, tags: [{ name: 'Sport' }], userIdCreator: 901, createdUserImportIdentifier: 'SMI001' },
+  { feedItemId: 5002, title: 'Library books due Friday', itemContent: `<p>${lorem(1)}</p>`, createdTimestamp: addDays(today, -2).toISOString(), createdUserName: 'Library', isRead: true, isSaved: false, tags: [], userIdCreator: 902, createdUserImportIdentifier: 'SMI002' },
 ];
 
 const demoTasks = () => {

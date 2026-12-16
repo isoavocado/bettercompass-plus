@@ -371,6 +371,7 @@
 /* ---------- reactions ---------- */
 .feed-actions { align-items: center; flex-wrap: wrap; }
 .feed-actions .spacer { flex: 1; }
+.feed-actions .btn-label { font-size: calc(12px * var(--fs, 14) / 14); color: var(--text); }
 .reactions { display: flex; gap: 2px; }
 .react-btn {
   border: 1px solid transparent; background: none; cursor: pointer;
@@ -679,6 +680,11 @@
 }
 .tt-card .time, .tt-card .meta { font-size: calc(11px * var(--fs, 14) / 14); line-height: 1.2; }
 .tt-card .title { margin: 0; line-height: 1.2; }
+/* Teacher changes (amber) and room changes (blue) stand out from cancelled classes
+   (which keep their red/danger look) without stealing attention from the lesson itself. */
+.tt-card .meta .teacher.changed { color: #d97706; font-weight: 600; }
+.tt-card .title .room.changed { color: #1d4ed8; font-weight: 600; }
+.tt-card.has-change { background: color-mix(in srgb, #d9770d 8%, transparent); }
 @container (max-height: 62px) { .tt-card .meta { display: none; } }
 @container (max-height: 44px) { .tt-card .time { display: none; } }
 @container (max-height: 30px) { .tt-card .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
@@ -1009,11 +1015,14 @@
 .chronicle-list { display: flex; flex-direction: column; gap: 14px; }
 .chron-day-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .chron-day {
-  margin: 0; padding: 0 0 0 22px;
+  margin: 0; padding: 0 0 0 42px;
   font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .07em;
   text-transform: uppercase; color: var(--muted);
 }
-.chron-day-entries { position: relative; display: flex; flex-direction: column; gap: 6px; padding-left: 24px; }
+/* The gutter is wide enough for the points badge to sit between the rail and the
+   card. The badge is right-anchored to the card, so it stays clear of the card
+   whatever the points value is. */
+.chron-day-entries { position: relative; display: flex; flex-direction: column; gap: 6px; padding-left: 44px; }
 .chron-day-entries::before {
   content: ''; position: absolute; left: 5px; top: 10px; bottom: 10px; width: 2px;
   background: var(--line); border-radius: 2px;
@@ -1027,7 +1036,7 @@
 }
 /* tinted pill badge on the rail instead of a plain dot */
 .chron-entry .chron-dot {
-  position: absolute; left: -17px; top: 13px;
+  position: absolute; right: calc(100% + 8px); top: 13px;
   display: inline-flex; align-items: center;
   padding: 1px 7px; border-radius: 999px; font-size: calc(10px * var(--fs, 14) / 14); font-weight: 700;
   border: 1px solid transparent;
@@ -2194,7 +2203,48 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 /* News feed: clamp the feed column width to the chosen preset so lines stay readable,
    while the Chronicle sidebar stays beside it. Left-aligned with the page so it never
    floats in the middle of the page. */
-.news-pane { max-width: var(--news-feed-max-width, 740px); }
+.news-pane { max-width: var(--news-feed-max-width, 740px); margin-inline: 0; }
+/* The feed column width is capped on .news-pane itself, so the two-column grid stays
+   `minmax(0, 1fr) 330px` (see the base rule). Overriding the track here would defeat the
+   `@container main (max-width: 760px)` single-column fallback below it and force a
+   740px + 330px minimum, overflowing narrow pages. */
+
+/* ---------- Classes page header ---------- */
+.classes-header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surf); flex: none; }
+
+/* ---------- Tasks filter panel ---------- */
+.staff-bar { position: relative; }
+.filters-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 240px;
+  padding: 12px 14px; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
+  background: var(--surf); box-shadow: 0 8px 24px rgba(0,0,0,.12);
+  opacity: 0; transform: translateY(-6px); transition: opacity .18s ease, transform .18s ease; }
+.filters-panel.open { opacity: 1; transform: translateY(0); }
+.filter-rows { display: flex; flex-direction: column; gap: 8px; }
+.filter-label { font-size: calc(11px * var(--fs, 14) / 14); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.filter-rows select { width: 100%; }
+.filter-rows .row.check { display: flex; align-items: center; gap: 6px; }
+.chip-icon { display: inline-flex; align-items: center; }
+.chip-icon .ico { width: 1.1em; height: 1.1em; }
+.tw-status { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: calc(13px * var(--fs, 14) / 14); color: var(--muted); }
+.tw-status .chip-icon svg { display: block; }
+.classes-split { display: flex; gap: var(--gap); min-height: 0; }
+.classes-groups { flex: none; width: min(24rem, 45%); display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
+.group-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; text-decoration: none; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); cursor: pointer; border: 0; background: transparent; text-align: left; width: 100%; }
+.group-row:hover, .group-row.active { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.group-row.active { border-color: var(--accent); }
+.group-row .group-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-row .group-year { margin-left: auto; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); flex: none; }
+.classes-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.subject-body { flex: 1; min-height: 0; display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
+.subject-head { padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surf); flex: none; }
+.subject-title { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
+.subject-list { flex: 1; min-height: 0; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.subject-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; text-decoration: none; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); cursor: pointer; background: transparent; width: 100%; }
+.subject-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.subject-row .sr-left { min-width: 0; flex: 1; }
+.subject-row .sr-right { flex: none; }
+.sr-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 
 /* ---------- School documentation page (item 14) ---------- */
 .doc-page { display: flex; flex-direction: column; gap: 10px; }
@@ -2217,8 +2267,8 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 /* The tree itself is the shared one (tree.js): the same folders, chevrons and animation the
    class resources use in the lesson window. */
 .doc-tree .res-tree { gap: 4px; }
-.doc-tree .res-folder { background: var(--surf); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); }
-.doc-tree .res-folder:has(.res-head.active) { border-color: var(--line); background: var(--surf); }
+.doc-tree .res-folder { background: var(--bg); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); }
+.doc-tree .res-folder:has(.res-head.active) { border-color: var(--line); background: var(--card); }
 .doc-tree .res-head { padding: 5px 8px; font-size: calc(13px * var(--fs, 14) / 14); }
 .doc-tree .res-head.active { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .doc-tree .res-body { padding: 2px 4px 6px 10px; border-top: 0; }

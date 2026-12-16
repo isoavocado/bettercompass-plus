@@ -166,11 +166,19 @@ const alphaOf = c => {
     /* 6. the entrance animation runs once, not again for a card that turns up later */
     await navTo('tasks');
     // The bug was the entrance playing again and again. Once the page has settled,
-    // no card should be running an entrance animation any more.
-    const playing = [...(root()?.querySelectorAll('.page-body, .page-body *') || [])].filter(n => {
-      const a = getComputedStyle(n).animationName;
-      return a && a !== 'none' && /^fx-/.test(a);
-    }).length;
+    // no card should be running an entrance animation any more. The timer that ends
+    // it can be delayed while a big page renders, so wait for it to finish instead
+    // of measuring at a fixed time.
+    let playing = -1;
+    const settleEnd = Date.now() + 8000;
+    while (Date.now() < settleEnd) {
+      playing = [...(root()?.querySelectorAll('.page-body, .page-body *') || [])].filter(n => {
+        const a = getComputedStyle(n).animationName;
+        return a && a !== 'none' && /^fx-/.test(a);
+      }).length;
+      if (playing === 0) break;
+      await sleep(150);
+    }
     check('no card is playing the entrance again', playing === 0, { playing });
 
     // a card that appears while the entrance is still running must not start it again

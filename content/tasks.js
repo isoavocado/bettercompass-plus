@@ -1,5 +1,5 @@
 // Learning tasks, mapped to the real GetAllLearningTasksByUserId shape.
-const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, groupBy: 'class', closed: new Set(), dismissed: new Set() };    // survives re-renders
+const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), currentYear: false };    // survives re-renders
 let dismissedLoaded = false;
 // Persist dismissed task ids so a falsely-overdue task stays dismissed across reloads.
 async function ensureDismissedLoaded() {
@@ -51,6 +51,7 @@ function normaliseTasks(data, userId) {
       name: t.name || t.taskTitleOnReport || '(untitled task)',
       group: t.groupName || '',
       subject: t.subjectName || '',
+      type: t.type ?? null,
       due,
       submitted, late,
       dismissed: tasksUi.dismissed.has(String(t.id)),
@@ -130,6 +131,7 @@ const dueShort = (t, now = Date.now()) =>
 
 // A task is "due soon" when it is not yet submitted, has a due date, and that date is within 3 days.
 const DUE_SOON_MS = 3 * 24 * 60 * 60 * 1000;
+const FETCH_LIMIT = 500;
 function dueSoonText(d, now = Date.now()) {
   if (!d) return null;
   const diff = d.getTime() - now;
@@ -196,7 +198,31 @@ async function ensureAcademicGroupsLoaded() {
 function taskYearId(t) { return t.academicGroupId ?? null; }
 function taskInRelevantYear(t) {
   if (!relevantAcademicGroupId) return true;   // not known yet: don't hide anything
-  return taskYearId(t) === relevantAcademicGroupId;
+  const raw = taskYearId(t);
+  if (raw == null || raw === '') return true;  // no academic group: show it (String(null) is "null", so test before coercing)
+  return String(raw) === relevantAcademicGroupId;   // Compass may send the id as a number, the group's as a string
+}
+
+// Circle with a horizontal dash inside — replaces the filled-warning triangle for
+// submitted-late. Filled/duotone variants use a solid circle + dash; others dashed.
+function warningIcon(filled = false) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '20'); svg.setAttribute('height', '20');
+  svg.style.display = 'inline-block';
+  const circle = document.createElementNS(ns, 'circle');
+  circle.setAttribute('cx', '12'); circle.setAttribute('cy', '12'); circle.setAttribute('r', '10');
+  circle.setAttribute('fill', 'none'); circle.setAttribute('stroke', 'currentColor');
+  circle.setAttribute('stroke-width', filled ? '2.5' : '1.8');
+  if (!filled) circle.setAttribute('stroke-dasharray', '3 3');
+  const line = document.createElementNS(ns, 'line');
+  line.setAttribute('x1', '7'); line.setAttribute('x2', '17');
+  line.setAttribute('y1', '12'); line.setAttribute('y2', '12');
+  line.setAttribute('stroke', 'currentColor'); line.setAttribute('stroke-width', filled ? '2.5' : '1.8');
+  line.setAttribute('stroke-linecap', 'round');
+  svg.append(circle, line);
+  return svg;
 }
 
 function taskChips(t) {
@@ -219,7 +245,13 @@ function taskChips(t) {
     row.append(undo);
     return row;
   }
-  if (t.submitted) add(t.late ? 'Submitted late' : 'Submitted', t.late ? '#e07b1a' : '#2e9e5b');
+  if (t.submitted) {
+    const filled = settings.appearance.iconStyle === 'fill' || settings.appearance.iconStyle === 'duotone';
+    const icon = t.late ? warningIcon(filled) : iconNode('done');
+    icon.classList.add('chip-icon');
+    icon.style.color = t.late ? '#e07b1a' : '#2e9e5b';
+    row.append(icon);
+  }
   else if (isOverdue(t)) {
     add('Overdue', '#d64545');
     const d = el('button', 'btn small dismiss-btn');
@@ -247,16 +279,6 @@ function taskChips(t) {
       c.style.borderColor = g.border ?? 'transparent';
       if (g.shadow) c.style.boxShadow = g.shadow;
     }
-    row.append(c);
-  }
-  // Task category colour legend chip (e.g. Homework, Formative, Summative).
-  const cat = t.categoryId != null ? taskCategoryById.get(String(t.categoryId)) : null;
-  if (cat?.categoryColour) {
-    const c = el('span', 'chip category-pill', cat.categoryName || '');
-    c.style.background = `color-mix(in srgb, ${cat.categoryColour} 15%, transparent)`;
-    c.style.color = cat.categoryColour;
-    c.style.borderColor = cat.categoryColour;
-    c.title = cat.categoryName || '';
     row.append(c);
   }
   return row;
@@ -398,6 +420,15 @@ function buildTaskSide(t, onSubmitted) {
   if (meta.length) { const when = el('div', 'lw-when'); for (const m of meta) when.append(el('span', 'lw-date', m)); hero.append(when); }
   const chips = taskChips(t);
   if (chips.childNodes.length) hero.append(chips);
+  // In the expanded window, spell out what the icon means rather than repeating it
+  // on its own: "Submitted online", "Not submitted", or "Not allowed to submit online".
+  const filled = settings.appearance.iconStyle === 'fill' || settings.appearance.iconStyle === 'duotone';
+  const status = el('div', 'tw-status');
+  const statusIcon = t.submitted ? iconNode('done') : warningIcon(filled);
+  statusIcon.classList.add('chip-icon');
+  statusIcon.style.color = t.submitted ? '#2e9e5b' : (t.late ? '#e07b1a' : 'var(--muted)');
+  status.append(statusIcon, el('span', '', t.submitted ? 'Submitted online' : (t.canSubmit ? 'Not submitted' : 'Not allowed to submit online')));
+  hero.append(status);
   body.append(hero);
 
   if (t.results.length) {
@@ -478,7 +509,20 @@ function buildTaskCard(t) {
   const head = el('div', 'task-head');
   const main = el('div', 'task-main');
   const meta = el('div', 'feed-meta', [t.subject && t.subject !== t.group ? t.subject : '', dueText(t)].filter(Boolean).join(' · '));
-  main.append(el('div', 'feed-title', t.name), meta);
+  const title = el('div', 'feed-title', t.name);
+  // The task type (Summative / Formative / General ...) right after the title as a coloured pill
+  const cat = t.categoryId != null ? taskCategoryById.get(String(t.categoryId)) : null;
+  if (cat?.categoryName) {
+    // A space between the title and the pill; no border, just a tinted background
+    // so it doesn't draw the eye away from the task name.
+    const pill = el('span', 'chip task-type', cat.categoryName);
+    pill.style.background = `color-mix(in srgb, ${cat.categoryColour ?? '#94a3b8'} 15%, transparent)`;
+    pill.style.color = cat.categoryColour ?? '#94a3b8';
+    pill.style.border = 'none';
+    pill.style.marginLeft = '6px';
+    title.append(pill);
+  }
+  main.append(title, meta);
   head.append(main, taskChips(t));
   card.append(head);
   const open = () => openTaskWindow(t, card, () => card.replaceWith(buildTaskCard(t)));
@@ -600,9 +644,56 @@ function renderTasks(container) {
   hiddenBox.checked = tasksUi.showHidden;
   const hiddenLabel = el('label', 'row check');
   hiddenLabel.append(hiddenBox, el('span', '', 'Show hidden tasks'));
+  hiddenBox.onchange = () => { tasksUi.showHidden = hiddenBox.checked; redraw(); };
+
+  const dismissedBox = el('input');
+  dismissedBox.type = 'checkbox';
+  dismissedBox.checked = tasksUi.showDismissed ?? false;
+  const dismissedLabel = el('label', 'row check');
+  dismissedLabel.append(dismissedBox, el('span', '', 'Show dismissed tasks'));
+  dismissedBox.onchange = () => { tasksUi.showDismissed = dismissedBox.checked; redraw(); };
+
+  const currentYearBox = el('input');
+  currentYearBox.type = 'checkbox';
+  currentYearBox.checked = tasksUi.currentYear;
+  const currentYearLabel = el('label', 'row check');
+  currentYearLabel.append(currentYearBox, el('span', '', 'Current year only'));
+  currentYearBox.onchange = () => { tasksUi.currentYear = currentYearBox.checked; redraw(); };
+
+  const filtersBtn = el('button', 'btn small', 'Filters ▾');
+  filtersBtn.type = 'button';
+  const filtersPanel = el('div', 'filters-panel');
+  filtersPanel.hidden = true;
+  const filterRows = el('div', 'filter-rows');
+  filterRows.append(
+    el('div', 'filter-label', 'Subject'), subjectSel,
+    el('div', 'filter-label', 'Group by'), groupSel,
+    hiddenLabel, dismissedLabel, currentYearLabel,
+  );
+  filtersPanel.append(filterRows);
+
+  const openPanel = () => {
+    filtersPanel.hidden = false;
+    filtersPanel.classList.remove('open');
+    // align the panel with the button that opened it, not with the whole bar
+    filtersPanel.style.left = filtersBtn.offsetLeft + 'px';
+    // one frame as visible-but-collapsed, then transition in
+    requestAnimationFrame(() => filtersPanel.classList.add('open'));
+  };
+  const closePanel = () => {
+    filtersPanel.classList.remove('open');
+    setTimeout(() => { filtersPanel.hidden = true; }, 200);
+  };
+  filtersBtn.onclick = e => { e.stopPropagation(); filtersPanel.hidden ? openPanel() : closePanel(); };
+  document.addEventListener('click', ev => {
+    if (!filtersPanel.hidden && !filtersPanel.contains(ev.target) && ev.target !== filtersBtn) {
+      filtersPanel.classList.remove('open');
+      setTimeout(() => { filtersPanel.hidden = true; }, 180);
+    }
+  });
 
   const bar = el('div', 'staff-bar');
-  bar.append(search, subjectSel, groupSel, hiddenLabel);
+  bar.append(search, filtersBtn, filtersPanel);
   const gradesBox = el('section', 'card grades-card');
   const note = el('p', 'status');
   const list = el('div', 'tasks-list');
@@ -687,7 +778,9 @@ function renderTasks(container) {
     const tokens = normKey(tasksUi.q).split(/\s+/).filter(Boolean);
     const shown = items.filter(t => taskMatchesStatus(t, tasksUi.status)
       && (!tasksUi.subject || taskSubject(t) === tasksUi.subject)
-      && taskInRelevantYear(t)
+      && (!tasksUi.currentYear || taskInRelevantYear(t))
+      && (!t.hidden || tasksUi.showHidden)
+      && (!isDismissed(t) || tasksUi.showDismissed)
       && tokens.every(tok => normKey(`${t.name} ${t.group} ${t.subject}`).includes(tok)));
 
     // Related tasks live together under one heading: a class, a subject, or "when it is due". Each group is a single panel with a
@@ -742,18 +835,17 @@ function renderTasks(container) {
     more.hidden = true;
     status.textContent = 'Loading…';
     try {
-      const next = page + 1;
-      const data = next === 1
-        ? await getTasks({ showHidden: tasksUi.showHidden })           // shared first page
-        : await fetchTasks({ page: next, limit: PAGE, showHidden: tasksUi.showHidden }, ac.signal);
+      // One page with a large limit rather than paging through 20 at a time:
+      // fewer round trips, and no chance of a task falling between two pages.
+      const data = await fetchTasks({ page: 1, limit: FETCH_LIMIT, showHidden: tasksUi.showHidden }, ac.signal);
       if (ac.signal.aborted || my !== gen) return;
       const got = normaliseTasks(data, cachedUserId);
-      page = next;
+      page = 1;
       // A page that comes back twice (a caching proxy, or a server that ignores the page number) must not
       // put the same task in the list over and over: the list would grow without end.
       const seen = new Set(items.map(t => t.id));
       items.push(...got.filter(t => t.id == null || !seen.has(t.id)));
-      done = got.length < PAGE;
+      done = got.length < FETCH_LIMIT;
       busy = false;
       redraw();
     } catch (err) {

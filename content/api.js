@@ -691,6 +691,77 @@ function releaseResourceFiles() {
   fileCache.clear();
 }
 
+// Queue a long-running report task: returns a sessionId GUID to plug into
+// /Services/Reports/Download?generationSessionId=<sessionId>
+async function queueReportTask({ type = 9, parameters }) {
+  const res = checkAuth(await fetch(
+    '/Services/LongRunningFileRequest.svc/QueueTask',
+    {
+      method: 'POST', credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json, text/javascript, */*; q=0.01',
+        'Content-Type': 'application/json; charset=utf-8',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      // Compass expects `parameters` as a JSON *string* (it double-encodes the payload),
+      // not as a nested object. Sending an object makes the queue call fail silently.
+      body: JSON.stringify({ type, parameters: typeof parameters === 'string' ? parameters : JSON.stringify(parameters) }),
+    }
+  ));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+// Get the school's class (form) groups: [{id, n, y}]
+async function getStudentFormGroups() {
+  const res = checkAuth(await fetch(
+    '/Services/User.svc/GetStudentFormGroups?sessionstate=readonly&_dc=' + Date.now(),
+    {
+      method: 'POST', credentials: 'same-origin',
+      headers: { Accept: '*/*', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ page: 1, start: 0, limit: 25 }),
+    }
+  ));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+// Get the standard classes of a user within an academic group.
+// body: { academicGroupId, userId, page, start, limit, sort }
+// returns { total, data: [...] } of StandardClass objects
+async function getStandardClassesOfUserInAcademicGroup(body) {
+  const res = checkAuth(await fetch(
+    '/Services/Subjects.svc/GetStandardClassesOfUserInAcademicGroup?_dc=' + Date.now(),
+    {
+      method: 'POST', credentials: 'same-origin',
+      headers: { Accept: '*/*', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify(body),
+    }
+  ));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
+// Get every class in a subject across the whole school.
+// body: { subjectId, page, start, limit }
+// returns { total, data: [...] } of StandardClass objects
+async function getStandardClassesOfSubject(subjectId) {
+  const res = checkAuth(await fetch(
+    '/Services/Subjects.svc/GetStandardClassesOfSubject?_dc=' + Date.now(),
+    {
+      method: 'POST', credentials: 'same-origin',
+      headers: { Accept: '*/*', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ subjectId, page: 1, start: 0, limit: 200 }),
+    }
+  ));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  return json.d ?? json;
+}
+
 // ---- attendance (AttendanceV2.svc, Attendance.svc, ReferenceData.svc) ----
 async function svcPost(path, body, { readonly = true, signal } = {}) {
   const url = `${path}?${readonly ? 'sessionstate=readonly&' : ''}_dc=${Date.now()}`;

@@ -34,10 +34,27 @@ function normaliseReports(list) {
     id: `${r.cycleId}|${r.schoolId ?? ''}`, cycleId: r.cycleId, schoolId: String(r.schoolId ?? ''), school: String(r.schoolName ?? ''),
     title: String(r.t ?? `Report ${r.cycleId}`), userId: r.userIdForSchool ?? '',
     open: typeof r.l === 'string' && r.l.startsWith('/Services/Reports/') ? r.l : '',
-    canDownload: !!r.canDownload, sessionId: /^[\w-]{8,64}$/.test(r.generationSessionId ?? '') ? r.generationSessionId : '',
+    canDownload: !!r.canDownload,
+    asyncDownload: !!r.asyncDownload,
+    sessionId: /^[\w-]{8,64}$/.test(r.generationSessionId ?? '') ? r.generationSessionId : '',
   }));
 }
-const reportDownloadUrl = r => (r.sessionId ? `/Services/Reports/Download?cycleId=${encodeURIComponent(r.cycleId)}&schoolId=${encodeURIComponent(r.schoolId)}&userId=${encodeURIComponent(r.userId)}&generationSessionId=${encodeURIComponent(r.sessionId)}` : '');
+// Build the download URL for a report. If we don't have a sessionId yet, queue a task
+// via LongRunningFileRequest.svc/QueueTask to get one, then build the Download URL.
+// Always builds a real /Services/Reports/Download address -- never returns r.open
+// (that's the ReportViewer link, used by the separate Open button).
+async function reportDownloadUrl(r) {
+  if (r.sessionId) {
+    return `/Services/Reports/Download?cycleId=${encodeURIComponent(r.cycleId)}&schoolId=${encodeURIComponent(r.schoolId)}&userId=${encodeURIComponent(r.userId)}&generationSessionId=${encodeURIComponent(r.sessionId)}`;
+  }
+  try {
+    const sessionId = await queueReportTask({ type: 9, parameters: { cycleId: r.cycleId, schoolId: r.schoolId, userId: r.userId } });
+    return `/Services/Reports/Download?cycleId=${encodeURIComponent(r.cycleId)}&schoolId=${encodeURIComponent(r.schoolId)}&userId=${encodeURIComponent(r.userId)}&generationSessionId=${encodeURIComponent(sessionId)}`;
+  } catch (err) {
+    console.error('[Compass Timetable] report queue failed', err);
+    return '';
+  }
+}
 
 // radar graphs: rows of [{key, value}] pairs -> { title, series, min, max, points: [{ name, value }] }
 function normaliseGraphs(d) {
@@ -123,9 +140,18 @@ function renderReports(container) {
 
   getAnalyticsGraphs().then(d => { if (dead) return; graphs.replaceChildren(...normaliseGraphs(d).map(buildGraphCard)); }).catch(() => {});
 
-  getMyReports().then(raw => {
+  getMyReports().then(async (raw) => {
     if (dead) return;
     const reports = normaliseReports(raw);
+    // Queue download tasks for reports that don't yet have a sessionId,
+    // so the Download button works immediately.
+    for (const r of reports) {
+      if (r.canDownload && !r.sessionId && !r.open) {
+        try {
+          r.sessionId = await queueReportTask({ type: 9, parameters: { cycleId: r.cycleId, schoolId: r.schoolId, userId: r.userId } });
+        } catch (err) { console.error('[Compass Timetable] report queue failed', err); }
+      }
+    }
     status.textContent = reports.length ? '' : 'No reports have been published for you yet.';
     const byYear = new Map();
     for (const r of reports) {
@@ -144,10 +170,27 @@ function renderReports(container) {
         const main = el('span', 'ev-main');
         main.append(el('span', 'ev-name', r.title), ...(r.school ? [el('span', 'ev-meta', r.school)] : []));
         const actions = el('span', 'rep-actions');
-        if (r.open) { const a = el('a', 'btn small', 'Open'); a.href = r.open; a.target = '_blank'; a.rel = 'noopener noreferrer'; actions.append(a); }
-        const dl = reportDownloadUrl(r);
-        if (r.canDownload && dl) { const a = el('a', 'btn small primary', 'Download'); a.href = dl; a.rel = 'noopener'; actions.append(a); }
-        if (!r.open && !dl) actions.append(el('span', 'muted', 'Not available yet'));
+        // The ReportViewer link (`r.open`) is defunct for async reports; offer it only
+        // for synchronous downloads where it's the right destination.
+        if (r.open && !r.asyncDownload) { const a = el('a', 'btn small', 'Open'); a.href = r.open; a.target = '_blank'; a.rel = 'noopener noreferrer'; actions.append(a); }
+        // asyncDownload means the report must be generated first: queue a task for a
+        // session id, then hit /Services/Reports/Download with it.
+        if (r.canDownload || r.asyncDownload) {
+          const a = el('a', 'btn small primary', 'Download');
+          a.rel = 'noopener';
+          a.onclick = async (ev) => {
+            ev.preventDefault();
+            a.disabled = true;
+            a.textContent = 'Preparing…';
+            try {
+              const url = await reportDownloadUrl(r);
+              if (url) window.open(url, '_blank');
+              else a.textContent = 'Failed';
+            } finally { a.disabled = false; a.textContent = 'Download'; }
+          };
+          actions.append(a);
+        }
+        if (!r.open && !r.canDownload && !r.asyncDownload) actions.append(el('span', 'muted', 'Not available yet'));
         row.append(ic, main, actions);
         panel.append(row);
       }

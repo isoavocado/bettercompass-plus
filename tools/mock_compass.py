@@ -12,6 +12,7 @@ the pages render real cards and the glass layer has something to draw.
 import datetime as dt
 import json
 import random
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -136,20 +137,40 @@ def calendar_events(days=14):
 
 
 def feed_items():
+    """News items, in the field names Compass sends them.
+
+    The extension reads itemContent, createdTimestamp and createdUserName, so the
+    mock has to use those names: with the wrong ones the feed body was always
+    empty and the "Show more" button had nothing to show.
+    """
     return [
         {
-            "id": "feed-1", "title": "Swimming carnival results",
-            "body": "<p>Well done to the Year 8 relay team.</p>",
-            "published": dt.datetime.now().isoformat(),
-            "author": {"displayName": "Mrs Patel"}, "isRead": False,
+            "feedItemId": 5001, "title": "Swimming carnival results",
+            # long enough to overflow the collapsed body (max-height 11em), so the
+            # "Show more" button has a real height to animate
+            "itemContent": ("<p>Well done to the Year 8 relay team, who took first place by "
+                            "two lengths in the final.</p>"
+                            "<p>The medley relay was a particular highlight, with the team "
+                            "winning every leg after a strong start from the backstroke.</p>"
+                            "<p>Individual medals went to three Year 8 students and one Year 9 "
+                            "student, and the school set a new record in the 4 x 50 metre "
+                            "medley.</p>"
+                            "<p>A big thank you to the teachers and parents who came along to "
+                            "support everyone, and to the students who volunteered to help "
+                            "time the heats on the afternoon.</p>"
+                            "<p>Swimming club runs on Tuesday and Thursday at the leisure "
+                            "centre, and everyone is welcome to come along and try it.</p>"),
+            "createdTimestamp": dt.datetime.now().isoformat(),
+            "createdUserName": "Mrs Patel", "isRead": False,
             "isSaved": False, "tags": [{"name": "Sport"}],
             "userIdCreator": 901, "createdUserImportIdentifier": "SMI001",
+            "canReact": True, "reactionCount": [{"reactionType": 1, "count": 3}],
         },
         {
-            "id": "feed-2", "title": "Library books due Friday",
-            "body": "<p>Please return any borrowed books before Friday.</p>",
-            "published": (dt.datetime.now() - dt.timedelta(days=2)).isoformat(),
-            "author": {"displayName": "Library"}, "isRead": True,
+            "feedItemId": 5002, "title": "Library books due Friday",
+            "itemContent": "<p>Please return any borrowed books before Friday.</p>",
+            "createdTimestamp": (dt.datetime.now() - dt.timedelta(days=2)).isoformat(),
+            "createdUserName": "Library", "isRead": True,
             "isSaved": False, "tags": [],
             "userIdCreator": 902, "createdUserImportIdentifier": "SMI002",
         },
@@ -238,9 +259,20 @@ def school_documentation():
     }
 
 
+def academic_groups():
+    """The school's academic year groups.
+
+    The id is a string and isRelevant marks the current year, the way Compass
+    sends them. A task's academicGroupId is a number: the extension has to
+    compare the two without tripping over the difference.
+    """
+    return [{"id": "1", "name": "Year 8", "isRelevant": True, "yearLevelId": 8},
+            {"id": "2", "name": "Year 9", "isRelevant": False, "yearLevelId": 9}]
+
+
 def learning_tasks():
     """Tasks in the shape the extension expects (groupName, subjectName, students, ...)."""
-    def task(task_id, name, group, subject, due_offset, graded=None, submitted=False):
+    def task(task_id, name, group, subject, due_offset, graded=None, submitted=False, academic_group=None):
         due = dt.date.today() + dt.timedelta(days=due_offset)
         student = {
             "id": task_id,
@@ -257,6 +289,8 @@ def learning_tasks():
             "name": name,
             "groupName": group,
             "subjectName": subject,
+            # Compass sends a number here; the academic group's own id is a string.
+            **({"academicGroupId": academic_group} if academic_group is not None else {}),
             "description": "<p>Complete the questions on this sheet.</p>",
             "dueDateTimestamp": dt.datetime(due.year, due.month, due.day, 9).isoformat(),
             "hidden": False,
@@ -273,10 +307,21 @@ def learning_tasks():
     tasks = []
     for n in range(48):
         subject, group = subjects[n % len(subjects)]
-        tasks.append(task(700 + n, f"Task {n + 1}: work for {group}", group, subject,
+        # Year 8 is the relevant group (id "1"); a few tasks belong to Year 9 (id "2"),
+        # and the first one has no group at all. The names mark them so a probe can
+        # tell which tasks the year filter should keep.
+        if n == 0:
+            academic, name = None, "NO GROUP Task: work for everyone"
+        elif n == 1:
+            academic, name = 1, "CURRENT YEAR Task: work for Year 8"
+        elif n % 7 == 0:
+            academic, name = 2, "OTHER YEAR Task: work for Year 9"
+        else:
+            academic, name = 1, f"Task {n + 1}: work for {group}"
+        tasks.append(task(700 + n, name, group, subject,
                           (n % 14) - 5,
                           graded=(40 + (n * 7) % 60) if n % 3 else None,
-                          submitted=bool(n % 4)))
+                          submitted=bool(n % 4), academic_group=academic))
     return tasks
 
 
@@ -340,8 +385,12 @@ def lesson(instance_id, period=1):
 
 
 def class_lessons(instance_id):
-    """The class's lessons, in the shape GetLessonsByInstanceId answers."""
-    return [lesson(f"mock-{i}", i) for i in range(1, 6)]
+    """The class's lessons, in the shape GetLessonsByInstanceId answers.
+
+    The requested instance id is kept in each lesson's id, so a probe can tell
+    which id the extension actually asked with.
+    """
+    return [lesson(f"{instance_id}-{i}", i) for i in range(1, 6)]
 
 
 def chronicle():
@@ -450,6 +499,75 @@ def terms():
     ]
 
 
+def form_groups():
+    """The school's form groups, as User.svc/GetStudentFormGroups returns them."""
+    return [{"id": n, "n": f"{n}A", "y": 8} for n in range(1, 6)]
+
+
+def standard_classes():
+    """The user's standard classes, as Subjects.svc/GetStandardClassesOfUserInAcademicGroup
+    returns them. The subjects and codes match the calendar, so a class can be matched
+    to one of the user's lessons.
+    """
+    subjects = [
+        (2001, "Mathematics", "MAT8A", "#dbeafe"),
+        (2002, "English", "ENG8B", "#dcfce7"),
+        (2003, "Science", "SCI8C", "#fef3c7"),
+        (2004, "History", "HIS8D", "#fae8ff"),
+        (2005, "Physical Education", "PE8E", "#ffedd5"),
+    ]
+    return {
+        "total": len(subjects),
+        "data": [{"id": sid, "name": name, "subjectLongName": name, "importIdentifier": code,
+                  "facultyName": "Mock Faculty", "locationId": 40, "yearLevelShortName": "8",
+                  "colour": colour, "subjectId": 600 + sid, "subjectImportIdentifier": code}
+                 for sid, name, code, colour in subjects],
+    }
+
+
+def standard_classes_of_subject(subject_id):
+    """All classes of a subject across the school."""
+    subjects = {
+        601: "Mathematics", 602: "English", 603: "Science", 604: "History",
+        605: "Physical Education",
+    }
+    name = subjects.get(subject_id, "Subject")
+    return {
+        "total": 4,
+        "data": [
+            {"id": 8000 + sid, "name": f"{name[:3].upper()} {sid}", "subjectLongName": name,
+             "importIdentifier": f"{name[:3].upper()}8{sid}", "facultyName": "Mock Faculty",
+             "locationId": 40, "yearLevelShortName": "8", "colour": "#dbeafe",
+             "subjectId": subject_id}
+            for sid in range(1, 5)
+        ],
+    }
+
+
+def my_reports():
+    """School reports, in the shape Reports.svc/GetMyReportsList returns them.
+
+    Three shapes on purpose: one with a direct open path, one that has to be queued
+    (no path, downloadable), and one that is not downloadable at all.
+    """
+    year = dt.date.today().year
+    return [
+        {"cycleId": 1001, "schoolId": 55, "schoolName": "Mock High",
+         "t": f"{year} - Semester 1 Report", "userIdForSchool": 139995,
+         "l": "/Services/Reports/ReportViewer?cycleId=1001", "canDownload": True,
+         "generationSessionId": "aaaaaaa1-bbbb-cccc-dddd-eeeeeeeeeeee"},
+        {"cycleId": 1002, "schoolId": 55, "schoolName": "Mock High",
+         "t": f"{year} - Semester 2 Report", "userIdForSchool": 139995,
+         "l": "", "canDownload": True, "generationSessionId": ""},
+        {"cycleId": 1003, "schoolId": 55, "schoolName": "Mock High",
+         "t": f"{year - 1} - Yearly Report", "userIdForSchool": 139995,
+         "l": "", "canDownload": False, "generationSessionId": ""},
+        {"cycleId": 1004, "schoolId": 55, "schoolName": "Mock High",
+         "t": f"{year} - Async Report", "userIdForSchool": 139995,
+         "l": "", "canDownload": False, "asyncDownload": True, "generationSessionId": ""},
+    ]
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -499,6 +617,9 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path.endswith("GetAllAcademicGroups"):
+            self._send({"d": academic_groups()})
+            return
         # a shared file (Services/FileAssets.svc/DownloadFile): the lesson plan, a PDF or a text file
         if path.startswith("/Services/FileAssets.svc/DownloadFile"):
             file_id = ""
@@ -542,6 +663,7 @@ class Handler(BaseHTTPRequestHandler):
             "/Services/User.svc/GetAllStaffWithoutActiveAt": staff(),
             "/Services/ReferenceDataCache.svc/GetAllLocations": locations(),
             "/Services/ReferenceDataCache.svc/GetAllTerms": terms(),
+            "/Services/Reports.svc/GetMyReportsList": my_reports(),
         }
         if path in answers:
             self._send({"d": answers[path]})
@@ -561,10 +683,21 @@ class Handler(BaseHTTPRequestHandler):
             self._send({"d": class_resources()})
             return
         if path.endswith("GetLessonsByInstanceIdQuick"):
-            self._send({"d": lesson(str(request.get("instanceId") or "mock-1"))})
+            # A lesson instance id, not a class id: the mock answers 404 for anything
+            # that is not one of the instance ids the calendar handed out, the way a
+            # real Compass would. A probe that passes a class id here sees the failure.
+            iid = str(request.get("instanceId") or "")
+            if not re.match(r"^mock-\d{4}-\d{2}-\d{2}", iid):
+                self._send({"error": "unknown instance id"}, status=404)
+                return
+            self._send({"d": lesson(iid)})
             return
         if path.endswith("GetLessonsByInstanceId"):
-            self._send({"d": class_lessons(str(request.get("instanceId") or "mock-1"))})
+            iid = str(request.get("instanceId") or "")
+            if not re.match(r"^mock-\d{4}-\d{2}-\d{2}", iid):
+                self._send({"error": "unknown instance id"}, status=404)
+                return
+            self._send({"d": class_lessons(iid)})
             return
         if path.startswith("/Services/ActionCentre.svc/"):
             self._send({"d": action_centre()})
@@ -583,6 +716,22 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.endswith("GetSchoolDocumentationNode"):
             self._send({"d": school_documentation()})
+            return
+        if path.endswith("LongRunningFileRequest.svc/QueueTask"):
+            # a report-generation session id, so the download URL can be built
+            self._send({"d": "fffffff2-eeee-dddd-cccc-bbbbbbbbbbbb"})
+            return
+        if path.endswith("GetStudentFormGroups"):
+            self._send({"d": form_groups()})
+            return
+        if path.endswith("GetAllAcademicGroups"):
+            self._send({"d": academic_groups()})
+            return
+        if path.endswith("GetStandardClassesOfUserInAcademicGroup"):
+            self._send({"d": standard_classes()})
+            return
+        if path.endswith("GetStandardClassesOfSubject"):
+            self._send({"d": standard_classes_of_subject(request.get("subjectId"))})
             return
         self._send({"d": []})
 

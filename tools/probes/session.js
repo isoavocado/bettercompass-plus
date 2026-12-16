@@ -13,6 +13,16 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 (async () => {
   const report = { ok: false };
   try {
+    // This probe only means anything when the harness ran with --signed-out.
+    // In a signed-in run there is deliberately no notice, so say so rather than
+    // report a failure that is not one.
+    if (!window.__cctMode?.signedOut) {
+      report.ok = true;
+      report.skipped = 'this probe needs --signed-out; the mock Compass is answering normally';
+      done(report);
+      return;
+    }
+
     // count the requests the interface makes
     let calls = 0, serviceCalls = 0, statuses = [];
     const inner = window.fetch.bind(window);

@@ -6,6 +6,22 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.53.0', groups: [
+    { h: 'Fixed', items: [
+      '**Reports download actually downloads now:** async report downloads were broken — they pointed at a defunct ReportViewer link instead of generating and downloading the file. The queue task parameters are now sent the way Compass expects them (as a JSON string), so generation works and the Download button opens the real download URL for every report, including ones marked async.',
+      '**Learning tasks year filter no longer hides tasks:** tasks that are due soon (or have no academic group) no longer disappear from the page. The "Current year only" filter is now opt-in, off by default. Dismissing a task hides it from the active list immediately and can be undone from the "Show dismissed tasks" checkbox.',
+      '**News feed action icons render at the right size:** the Mark read / Save icons were rendering enormous because SVG was being injected as HTML. Icons are now parsed as SVG XML so they render correctly at 12px.',
+      '**"Show more" only appears when there\'s more to show:** it no longer appears on short posts that fit without expanding, and clicking it animates the height like clicking the card body does.',
+    ]},
+    { h: 'Changed', items: [
+      '**Learning tasks load in one page:** all 500 tasks are requested in a single request instead of paging through 20 at a time — fewer round trips and no tasks lost at page boundaries.',
+      '**Classes page:** the school\'s class groups are shown as a plain explorable list instead of a dropdown. Clicking a class opens a window listing every class in that subject across the whole school, like the original Compass subject page.',
+      '**Task type label:** moved to right after the title as a tinted pill with no border and no brackets — reads "Task Name Summative" instead of "Task Name (Summative)".',
+      '**Submitted status:** the Submitted / Submitted late chip is now an icon, and the expanded task window spells out what it means — "Submitted online", "Not submitted", or "Not allowed to submit online".',
+      '**Filters on the Learning tasks page:** the show-hidden / show-dismissed / current-year checkboxes and the subject and group-by dropdowns live behind a Filters button that opens a small popup panel, instead of cluttering the toolbar.',
+      '**Timetable changes are easier to tell apart:** teacher changes are highlighted in amber and room changes in blue, so they don\'t get lost among cancelled lessons which stay red.',
+    ]},
+  ]},
   { v: '0.52.1', groups: [
     { h: 'Fixed', items: [
       '**Learning tasks dismiss button:** dismissing an overdue task now takes effect immediately — the task loses its overdue highlight and its subject group drops back down the urgency-sorted list. Dismissed tasks are persisted and can be undone.',

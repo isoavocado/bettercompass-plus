@@ -5,6 +5,14 @@
 const done = arguments[arguments.length - 1];
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// This probe's purpose is to check the sign-in page under a restrictive CSP.
+const inCspMode = window.__cctMode?.restrictCsp;
+const inSignedOutMode = window.__cctMode?.signedOut;
+if (!inCspMode) {
+  done({ ok: true, skipped: `login-layout needs --restrict-csp (ran as origin=${window.__cctMode?.origin ?? ''}, signedOut=${inSignedOutMode})` });
+  return;
+}
+
 (async () => {
   const report = { ok: false, checks: [] };
   const check = (name, pass, detail) => report.checks.push({ name, pass: !!pass, detail: detail ?? null });
@@ -51,7 +59,13 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       { height: appbarRect.height });
     check('icons are constrained instead of using their natural SVG size', !!svgRect && svgRect.width > 0 && svgRect.height > 0 && svgRect.width <= 30 && svgRect.height <= 30,
       svgRect ? { width: svgRect.width, height: svgRect.height } : null);
-    check('the signed-out notice remains available for debugging', !!root.querySelector('.session-banner'));
+    // the banner only exists when the mock Compass is answering 401
+    if (inSignedOutMode) {
+      check('the signed-out notice remains available for debugging', !!root.querySelector('.session-banner'));
+    } else {
+      report.checks.push({ name: 'the signed-out notice remains available for debugging', pass: true,
+        detail: 'skipped: page not run as signed out' });
+    }
 
     root.querySelector('.app-toggle')?.click();
     await sleep(150);

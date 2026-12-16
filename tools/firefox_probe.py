@@ -92,6 +92,11 @@ def build_extension(repo, origin, workdir):
 # them, exactly as the browser would.
 INJECT = """
 const [source, origin, userId, signedOut, demoMode] = arguments;
+// How this run was set up. A probe that only makes sense in one mode (signed out,
+// restrictive CSP, demo data) reads this and skips itself in the others, so a
+// pass/fail in the report always means something.
+window.__cctMode = { signedOut: !!signedOut, demoMode: !!demoMode, enabled: !!arguments[5],
+                     restrictCsp: !!arguments[6], origin };
 const store = { settings: { advanced: { demo: !!demoMode } }, prefs: { enabled: !!arguments[5], view: 'home' } };
 const listeners = [];
 const browserShim = {
@@ -148,6 +153,16 @@ if (signedOut) {
     return realFetch(input, init);
   };
 }
+// Collect runtime errors so a probe can assert that a page rendered cleanly.
+// Installed before the content scripts run, or it would miss their errors.
+window.__cctErrors = [];
+window.addEventListener('error', e => {
+  window.__cctErrors.push(String(e && e.message ? e.message : e));
+});
+window.addEventListener('unhandledrejection', e => {
+  const r = e && e.reason;
+  window.__cctErrors.push('unhandled rejection: ' + String(r && r.message ? r.message : r));
+});
 try {
   (0, eval)(source);
 } catch (err) {
@@ -322,7 +337,8 @@ def main():
         # extension APIs. (A temporary install cannot ask for a host
         # permission, so the browser would not inject them on its own.)
         injected = marionette.execute(INJECT, [content_script_source(repo), mock.origin,
-                                              4242, bool(args.signed_out), bool(args.demo_mode), bool(args.enabled)])
+                                              4242, bool(args.signed_out), bool(args.demo_mode),
+                                              bool(args.enabled), bool(args.restrict_csp)])
         report["inject"] = injected
         mounted = marionette.execute_async(WAIT_FOR_MOUNT, [25000, bool(args.enabled)])
         report["mounted"] = mounted

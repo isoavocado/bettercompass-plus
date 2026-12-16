@@ -220,8 +220,13 @@ const feedIcon = (kind) => {
     save: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M19 21V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2v14zM8 11c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2z"/></svg>',
     read: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   };
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.innerHTML = s[kind];
+  // innerHTML on an SVGElement parses as HTML (not SVG), so the icon never
+  // renders and the element takes its default (large) size. Parse as SVG XML instead.
+  const svgText = s[kind] ?? '';
+  const doc = new DOMParser().parseFromString(svgText.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), 'image/svg+xml');
+  const root = doc.documentElement;
+  if (!root || root.tagName === 'parsererror') return document.createElement('span');
+  const svg = document.importNode(root, true);
   svg.style.display = 'inline-block';
   return svg;
 };
@@ -265,26 +270,32 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
   const body = el('div', 'feed-body');
   let raw = settings.appearance.rawMarkup;                  // per post: the button below flips it
   const srcBtn = el('button', 'btn small');
-  const paintBody = () => {
-    body.replaceChildren(richText(i.html, { raw }));
-    body.classList.toggle('is-raw', raw);
-    srcBtn.textContent = raw ? 'Show formatted' : 'Show source';
-    body.classList.remove('clamped');
-    body.classList.toggle('expanded', expanded);
-    requestAnimationFrame(() => {                           // only fade/clamp if it actually overflows
-      if (!expanded && body.scrollHeight > body.clientHeight + 4) body.classList.add('clamped');
-    });
-  };
-  srcBtn.onclick = () => { raw = !raw; paintBody(); };
   const showMore = el('button', 'btn small feed-show-more');
   showMore.type = 'button';
+  let canClamp = false;          // true when the body overflows its collapsed height
   const setShowMore = () => {
     const on = body.classList.contains('expanded');
     showMore.textContent = on ? 'Show less ▴' : 'Show more ▾';
     showMore.classList.toggle('active', on);
   };
   const toggleBody = () => { body.classList.toggle('expanded'); setShowMore(); };
-  showMore.onclick = toggleBody;
+  const paintBody = () => {
+    body.replaceChildren(richText(i.html, { raw }));
+    body.classList.toggle('is-raw', raw);
+    srcBtn.textContent = raw ? 'Show formatted' : 'Show source';
+    body.classList.remove('clamped');
+    body.classList.toggle('expanded', expanded);
+    // "Show more" only exists when there is more to show: a fully-expanded card
+    // (the reader pane) has nothing to collapse, and a short post never clamps.
+    showMore.hidden = expanded || !canClamp;
+    requestAnimationFrame(() => {
+      canClamp = !expanded && body.scrollHeight > body.clientHeight + 4;
+      if (canClamp) body.classList.add('clamped');
+      showMore.hidden = expanded || !canClamp;
+    });
+  };
+  srcBtn.onclick = () => { raw = !raw; paintBody(); };
+  showMore.onclick = e => { e.stopPropagation(); animateHeight(body, toggleBody); };
   body.onclick = e => {
     if (e.target.closest('a')) return;
     animateHeight(body, toggleBody);
