@@ -129,7 +129,9 @@ function buildCard(i) {
 
   if (timeText) card.append(el('div', 'time', timeText));
   card.append(el('div', 'title', title));
-  if (metaText) card.append(el('div', 'meta', metaText));
+  const durMin = (i.finish - i.start) / 60000;
+  // short lessons (e.g. 20-minute homeroom) keep the subject + time readable instead of the metadata
+  if (metaText && (i.allDay || durMin >= 45)) card.append(el('div', 'meta', metaText));
   card.title = [i.subject, range, i.room, i.teacher, greyed ? 'Cancelled' : ''].filter(Boolean).join('\n');
   return card;
 }

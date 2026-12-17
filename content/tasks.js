@@ -1,5 +1,5 @@
 // Learning tasks, mapped to the real GetAllLearningTasksByUserId shape.
-const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), currentYear: false };    // survives re-renders
+const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, showDismissed: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), academicGroupId: null };    // survives re-renders
 let dismissedLoaded = false;
 // Persist dismissed task ids so a falsely-overdue task stays dismissed across reloads.
 async function ensureDismissedLoaded() {
@@ -192,6 +192,8 @@ async function ensureAcademicGroupsLoaded() {
     for (const g of groups ?? []) academicGroupById.set(String(g.id), g);
     const relevant = groups?.find(g => g.isRelevant === true);
     relevantAcademicGroupId = relevant ? String(relevant.id) : null;
+    tasksUi.academicGroupId = relevantAcademicGroupId;
+    setGroups();
   } catch { /* academic groups are a nice-to-have filter extra */ }
   return relevantAcademicGroupId;
 }
@@ -653,12 +655,24 @@ function renderTasks(container) {
   dismissedLabel.append(dismissedBox, el('span', '', 'Show dismissed tasks'));
   dismissedBox.onchange = () => { tasksUi.showDismissed = dismissedBox.checked; redraw(); };
 
-  const currentYearBox = el('input');
-  currentYearBox.type = 'checkbox';
-  currentYearBox.checked = tasksUi.currentYear;
-  const currentYearLabel = el('label', 'row check');
-  currentYearLabel.append(currentYearBox, el('span', '', 'Current year only'));
-  currentYearBox.onchange = () => { tasksUi.currentYear = currentYearBox.checked; redraw(); };
+  const yearSel = el('select', 'year-select');
+  yearSel.append(el('option', '', 'All years'));
+  const yearLabel = el('label', 'row check');
+  yearLabel.append(el('span', '', 'Academic year'));
+  const setGroups = () => {
+    const sel = yearSel.value;
+    yearSel.replaceChildren(el('option', '', 'All years'));
+    for (const id of academicGroupById.keys()) {
+      const g = academicGroupById.get(id);
+      const o = el('option', '', g.n);
+      o.value = String(g.id);
+      yearSel.append(o);
+    }
+    yearSel.value = tasksUi.academicGroupId != null ? String(tasksUi.academicGroupId) : '';
+    if (!yearSel.value) yearSel.value = sel || '';
+  };
+  yearSel.onchange = () => { tasksUi.academicGroupId = yearSel.value || null; redraw(); };
+  setGroups();
 
   const filtersBtn = el('button', 'btn small', 'Filters ▾');
   filtersBtn.type = 'button';
@@ -668,15 +682,21 @@ function renderTasks(container) {
   filterRows.append(
     el('div', 'filter-label', 'Subject'), subjectSel,
     el('div', 'filter-label', 'Group by'), groupSel,
-    hiddenLabel, dismissedLabel, currentYearLabel,
+    yearLabel, yearSel,
+    hiddenLabel, dismissedLabel,
   );
   filtersPanel.append(filterRows);
 
   const openPanel = () => {
     filtersPanel.hidden = false;
     filtersPanel.classList.remove('open');
-    // align the panel with the button that opened it, not with the whole bar
-    filtersPanel.style.left = filtersBtn.offsetLeft + 'px';
+    // position under the button, then clamp inside the viewport so the panel never opens offscreen
+    const barRect = bar.getBoundingClientRect();
+    const panelWidth = Math.max(filtersPanel.offsetWidth, 240);
+    const vw = document.documentElement.clientWidth;
+    let left = filtersBtn.offsetLeft;
+    if (barRect.left + left + panelWidth + 8 > vw) left = Math.max(0, vw - panelWidth - 8 - barRect.left);
+    filtersPanel.style.left = `${Math.max(0, left)}px`;
     // one frame as visible-but-collapsed, then transition in
     requestAnimationFrame(() => filtersPanel.classList.add('open'));
   };
@@ -778,7 +798,7 @@ function renderTasks(container) {
     const tokens = normKey(tasksUi.q).split(/\s+/).filter(Boolean);
     const shown = items.filter(t => taskMatchesStatus(t, tasksUi.status)
       && (!tasksUi.subject || taskSubject(t) === tasksUi.subject)
-      && (!tasksUi.currentYear || taskInRelevantYear(t))
+      && (taskYearId(t) == null || tasksUi.academicGroupId == null || String(taskYearId(t)) === tasksUi.academicGroupId)
       && (!t.hidden || tasksUi.showHidden)
       && (!isDismissed(t) || tasksUi.showDismissed)
       && tokens.every(tok => normKey(`${t.name} ${t.group} ${t.subject}`).includes(tok)));

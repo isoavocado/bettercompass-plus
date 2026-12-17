@@ -9,6 +9,7 @@
             hovering), not a semi-transparent one.
    BCP-008  news action-button labels (.btn-label) have an explicit style.
    BCP-009  the docs page content wraps (flex: 1) inside the page width.
+   BCP-010  the app-bar brand contains two text spans, not stringified elements.
 
    The probe drives the real UI through DOM navigation and computed styles.
    It cannot call the extension's functions directly, so it clicks what a user
@@ -58,6 +59,15 @@ const alphaOf = c => {
     };
     const errorsBefore = (window.__cctErrors || []).slice();
 
+    /* ---------- BCP-010: app-bar brand ---------- */
+    const brandText = root()?.querySelector('.brand-text');
+    check('the app-bar brand renders its two text spans',
+      brandText?.children.length === 2
+        && brandText.querySelector('.brand-better')?.textContent === 'better'
+        && brandText.querySelector('.brand-compass')?.textContent === 'Compass'
+        && !brandText.textContent.includes('[object'),
+      { text: brandText?.textContent, children: brandText?.children.length });
+
     /* ---------- BCP-001: tasks filtering by academic group ---------- */
     await navTo('tasks');
     let tasks = [...(root()?.querySelectorAll('.tasks-list .task') || [])];
@@ -69,39 +79,34 @@ const alphaOf = c => {
     const titles = tasks.map(t => t.textContent || '');
     check('a task from the current year is visible',
       titles.some(t => /CURRENT YEAR/.test(t)), { titles: titles.slice(0, 6), count: tasks.length });
-    check('a task from another year is shown when not filtering by year',
-      titles.some(t => /OTHER YEAR/.test(t)), { titles: titles.slice(0, 6), count: tasks.length });
+    check('another year is hidden by default',
+      !titles.some(t => /OTHER YEAR/.test(t)), { titles: titles.slice(0, 6), count: tasks.length });
     check('a task with no academic group is still visible',
       titles.some(t => /NO GROUP/.test(t)), { titles: titles.slice(0, 6), count: tasks.length });
 
-    /* current year filter hides other years when enabled.
+    /* current year filter hides other years by default.
        Academic groups load asynchronously: wait for them before testing. */
-    const currentYearBox = null;
-    let yearCheckbox = null;
-    for (const lab of [...(root()?.querySelectorAll('label') || [])]) {
-      if (/current year/i.test(lab.textContent)) { yearCheckbox = lab.querySelector('input'); break; }
-    }
-    if (yearCheckbox) {
-      // give the academic groups a moment to arrive before testing the filter
-      await sleep(2500);
-      yearCheckbox.click();
-      await sleep(1500);
-      const titles2 = [...(root()?.querySelectorAll('.tasks-list .task') || [])].map(t => t.textContent || '');
-      check('enabling Current year only hides tasks from other years',
-        titles2.some(t => /CURRENT YEAR/.test(t)) && !titles2.some(t => /OTHER YEAR/.test(t)),
-        { titles: titles2.slice(0, 6), count: titles2.length });
+    await sleep(2500);
+    const yearSel = root()?.querySelector('.year-select');
+    if (yearSel) {
+      // default is relevant year: other years hidden, no-group tasks still visible
+      const titlesDefault = [...(root()?.querySelectorAll('.tasks-list .task') || [])].map(t => t.textContent || '');
+      check('the relevant year hides other years by default',
+        titlesDefault.some(t => /CURRENT YEAR/.test(t)) && !titlesDefault.some(t => /OTHER YEAR/.test(t)),
+        { count: titlesDefault.length, sample: titlesDefault.slice(0, 3) });
       // a task with no group must stay visible even when the year filter is on
       check('a task with no academic group stays visible with the year filter on',
-        titles2.some(t => /NO GROUP/.test(t)),
-        { titles: titles2.slice(0, 6), count: titles2.length });
-      yearCheckbox.click();
-      await sleep(1500);
-      const titles3 = [...(root()?.querySelectorAll('.tasks-list .task') || [])].map(t => t.textContent || '');
-      check('disabling Current year only shows other years again',
-        titles3.some(t => /OTHER YEAR/.test(t)), { titles: titles3.slice(0, 6), count: titles3.length });
+        titlesDefault.some(t => /NO GROUP/.test(t)),
+        { titles: titlesDefault.slice(0, 6), count: titlesDefault.length });
+      // selecting All years shows other years again
+      yearSel.value = '';
+      yearSel.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(1200);
+      const titlesAll = [...(root()?.querySelectorAll('.tasks-list .task') || [])].map(t => t.textContent || '');
+      check('selecting All years shows other years again',
+        titlesAll.some(t => /OTHER YEAR/.test(t)), { titles: titlesAll.slice(0, 6), count: titlesAll.length });
     } else {
-      check('enabling Current year only hides tasks from other years',
-        true, { note: 'checkbox not found, skipped' });
+      check('the relevant year hides other years by default', false, { note: 'year select not found' });
     }
 
     /* ---------- BCP-003: news "Show more" animates the height ---------- */

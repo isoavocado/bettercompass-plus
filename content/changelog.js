@@ -6,6 +6,17 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.54.0', groups: [
+    { h: 'Fixed', items: [
+      '**App bar branding:** the logo now renders the two-line "better Compass+" text correctly instead of showing `[object HTMLSpanElement]`.',
+      '**Learning tasks filters:** the popup stays inside the viewport instead of opening off the edge of the screen.',
+      '**Short timetable lessons:** lessons under 45 minutes omit teacher and class-code metadata so the subject title and time remain readable.',
+    ]},
+    { h: 'Changed', items: [
+      '**Learning tasks academic year:** the "Current year only" checkbox is now an academic-year dropdown that defaults to the relevant year. Choose "All years" to see everything, including tasks without an academic group.',
+      '**Timetable changes:** lessons with a teacher or room change keep their colour tint and gain diagonal stripes so they are easier to spot. Narrow cards also scale their text and padding down further.',
+    ]},
+  ]},
   { v: '0.53.0', groups: [
     { h: 'Fixed', items: [
       '**Reports download actually downloads now:** async report downloads were broken — they pointed at a defunct ReportViewer link instead of generating and downloading the file. The queue task parameters are now sent the way Compass expects them (as a JSON string), so generation works and the Download button opens the real download URL for every report, including ones marked async.',

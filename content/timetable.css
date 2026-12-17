@@ -145,10 +145,10 @@
 .appbar-brand:active { transform: scale(.96); }
 .appbar-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .appbar-brand .ico { color: var(--accent); font-size: 1.25em; }
-.brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 0; }
-.brand-logo { width: 22px; height: 22px; flex: none; object-fit: contain; display: block; }
-.brand-better { opacity: .6; font-weight: 600; font-size: .88em; }
-.brand-compass { font-weight: 750; }
+.brand-text { display: flex; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.05; overflow: hidden; }
+.brand-logo { width: 22px; height: 22px; flex: none; object-fit: contain; display: block; color: var(--accent); }
+.brand-better { opacity: .6; font-weight: 600; font-size: .78em; line-height: 1; }
+.brand-compass { font-weight: 750; line-height: 1.1; }
 .brand-plus {
   padding: 2px 6px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 6px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent);
@@ -264,7 +264,7 @@
 }
 @media (max-width: 640px) {
   .appbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 0 10px; }
-  .brand-name, .brand-plus { display: none; }
+  .brand-text, .brand-plus { display: none; }
   .app-actions { gap: 6px; }
   .app-toggle { width: 34px; padding: 0; font-size: 0; }
   .app-toggle::before { content: "↩"; font-size: 17px; }
@@ -689,7 +689,7 @@
    (which keep their red/danger look) without stealing attention from the lesson itself. */
 .tt-card .meta .teacher.changed { color: #d97706; font-weight: 600; }
 .tt-card .title .room.changed { color: #1d4ed8; font-weight: 600; }
-.tt-card.has-change { background: color-mix(in srgb, #d9770d 8%, transparent); }
+.tt-card.has-change { background: color-mix(in srgb, #d9770d 8%, transparent); background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, #d9770d 28%, transparent) 5px 10px); }
 /* short or narrow lessons shrink their text and padding instead of clipping the details */
 @container tt (max-height: 62px) {
   .tt-card { padding: 2px 5px 2px 6px; }
@@ -707,11 +707,17 @@
   .tt-card .time, .tt-card .meta { font-size: calc(9px * var(--fs, 14) / 14); line-height: 1.1; }
   .tt-card .title { font-size: calc(10px * var(--fs, 14) / 14); line-height: 1.1; }
 }
+@container tt (max-width: 110px) {
+  .tt-card { padding-left: 4px; padding-right: 4px; }
+  .tt-card .time, .tt-card .meta { font-size: calc(9px * var(--fs, 14) / 14); line-height: 1.1; }
+  .tt-card .title { font-size: calc(10px * var(--fs, 14) / 14); line-height: 1.1; }
+}
 @container tt (max-width: 80px) {
   .tt-card { padding: 1px 3px; }
   .tt-card .time, .tt-card .meta { font-size: calc(8px * var(--fs, 14) / 14); line-height: 1; }
   .tt-card .title { font-size: calc(8px * var(--fs, 14) / 14); line-height: 1; }
 }
+@container tt (max-width: 70px) { .tt-card .time { display: none; } }
 @container (max-height: 30px) { .tt-card .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 .tt-gap {
   position: absolute; left: 3px; right: 3px; z-index: 0; container-type: size; pointer-events: none;
@@ -2240,7 +2246,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 
 /* ---------- Tasks filter panel ---------- */
 .staff-bar { position: relative; }
-.filters-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 240px;
+.filters-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 240px; max-width: calc(100vw - 16px);
   padding: 12px 14px; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
   background: var(--surf); box-shadow: 0 8px 24px rgba(0,0,0,.12);
   opacity: 0; transform: translateY(-6px); transition: opacity .18s ease, transform .18s ease; }
@@ -2248,6 +2254,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .filter-rows { display: flex; flex-direction: column; gap: 8px; }
 .filter-label { font-size: calc(11px * var(--fs, 14) / 14); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .filter-rows select { width: 100%; }
+.year-select { width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surf); color: var(--text); font: inherit; }
 .filter-rows .row.check { display: flex; align-items: center; gap: 6px; }
 .chip-icon { display: inline-flex; align-items: center; }
 .chip-icon .ico { width: 1.1em; height: 1.1em; }
