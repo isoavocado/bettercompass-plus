@@ -1,5 +1,5 @@
 // Learning tasks, mapped to the real GetAllLearningTasksByUserId shape.
-const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, showDismissed: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), academicGroupId: null };    // survives re-renders
+const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, showDismissed: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), academicGroupId: null, yearFilterUserSet: false, visibleCategoryIds: new Set() };    // survives re-renders
 let dismissedLoaded = false;
 // Persist dismissed task ids so a falsely-overdue task stays dismissed across reloads.
 async function ensureDismissedLoaded() {
@@ -192,17 +192,10 @@ async function ensureAcademicGroupsLoaded() {
     for (const g of groups ?? []) academicGroupById.set(String(g.id), g);
     const relevant = groups?.find(g => g.isRelevant === true);
     relevantAcademicGroupId = relevant ? String(relevant.id) : null;
-    tasksUi.academicGroupId = relevantAcademicGroupId;
-    setGroups();
+    if (!tasksUi.yearFilterUserSet) tasksUi.academicGroupId = relevantAcademicGroupId;
+    // The page's redraw populates the select; no cross-scope UI callback here.
   } catch { /* academic groups are a nice-to-have filter extra */ }
   return relevantAcademicGroupId;
-}
-function taskYearId(t) { return t.academicGroupId ?? null; }
-function taskInRelevantYear(t) {
-  if (!relevantAcademicGroupId) return true;   // not known yet: don't hide anything
-  const raw = taskYearId(t);
-  if (raw == null || raw === '') return true;  // no academic group: show it (String(null) is "null", so test before coercing)
-  return String(raw) === relevantAcademicGroupId;   // Compass may send the id as a number, the group's as a string
 }
 
 // Circle with a horizontal dash inside — replaces the filled-warning triangle for
@@ -607,7 +600,11 @@ function renderTasks(container) {
   let items = [], page = 0, done = false, busy = false, gen = 0;
   ensureDismissedLoaded();
   ensureTaskCategoriesLoaded().then(() => redraw());
-  ensureAcademicGroupsLoaded().then(() => redraw());
+  ensureAcademicGroupsLoaded().then(() => {
+    setGroups();
+    if (tasksUi.yearFilterUserSet && tasksUi.academicGroupId == null) loadPage(true).then(loadAll);
+    else redraw();
+  });
 
   const search = el('input');
   search.type = 'text';
@@ -664,15 +661,40 @@ function renderTasks(container) {
     yearSel.replaceChildren(el('option', '', 'All years'));
     for (const id of academicGroupById.keys()) {
       const g = academicGroupById.get(id);
-      const o = el('option', '', g.n);
+      const o = el('option', '', g.name || g.importIdentifier || `Academic group ${g.id}`);
       o.value = String(g.id);
       yearSel.append(o);
     }
     yearSel.value = tasksUi.academicGroupId != null ? String(tasksUi.academicGroupId) : '';
     if (!yearSel.value) yearSel.value = sel || '';
   };
-  yearSel.onchange = () => { tasksUi.academicGroupId = yearSel.value || null; redraw(); };
+  yearSel.onchange = () => {
+    tasksUi.academicGroupId = yearSel.value || null;
+    tasksUi.yearFilterUserSet = true;
+    loadPage(true).then(loadAll);
+  };
   setGroups();
+
+  const categoryRows = el('div', 'filter-categories');
+  const drawCategoryFilters = () => {
+    categoryRows.replaceChildren(...[...taskCategoryById.values()].map(c => {
+      const id = String(c.categoryId);
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = tasksUi.visibleCategoryIds.has(id);
+      box.setAttribute('aria-label', `Show only ${c.categoryName || `category ${id}`}`);
+      const dot = el('span', 'category-dot');
+      dot.style.background = c.categoryColour || 'var(--muted)';
+      const label = el('label', 'row check category-check');
+      label.append(box, dot, el('span', '', c.categoryName || `Category ${id}`));
+      box.onchange = () => {
+        if (box.checked) tasksUi.visibleCategoryIds.add(id);
+        else tasksUi.visibleCategoryIds.delete(id);
+        loadPage(true).then(loadAll);
+      };
+      return label;
+    }));
+  };
 
   const filtersBtn = el('button', 'btn small', 'Filters ▾');
   filtersBtn.type = 'button';
@@ -683,12 +705,16 @@ function renderTasks(container) {
     el('div', 'filter-label', 'Subject'), subjectSel,
     el('div', 'filter-label', 'Group by'), groupSel,
     yearLabel, yearSel,
+    el('div', 'filter-label', 'Categories (none selected = all)'), categoryRows,
     hiddenLabel, dismissedLabel,
   );
   filtersPanel.append(filterRows);
 
+  let filterCloseTimer = 0;
   const openPanel = () => {
+    clearTimeout(filterCloseTimer);
     filtersPanel.hidden = false;
+    filtersBtn.setAttribute('aria-expanded', 'true');
     filtersPanel.classList.remove('open');
     // position under the button, then clamp inside the viewport so the panel never opens offscreen
     const barRect = bar.getBoundingClientRect();
@@ -701,16 +727,23 @@ function renderTasks(container) {
     requestAnimationFrame(() => filtersPanel.classList.add('open'));
   };
   const closePanel = () => {
+    clearTimeout(filterCloseTimer);
     filtersPanel.classList.remove('open');
-    setTimeout(() => { filtersPanel.hidden = true; }, 200);
+    filtersBtn.setAttribute('aria-expanded', 'false');
+    filterCloseTimer = setTimeout(() => {
+      if (!filtersPanel.classList.contains('open')) filtersPanel.hidden = true;
+    }, 200);
   };
+  filtersBtn.setAttribute('aria-expanded', 'false');
+  filtersBtn.setAttribute('aria-haspopup', 'true');
   filtersBtn.onclick = e => { e.stopPropagation(); filtersPanel.hidden ? openPanel() : closePanel(); };
-  document.addEventListener('click', ev => {
-    if (!filtersPanel.hidden && !filtersPanel.contains(ev.target) && ev.target !== filtersBtn) {
-      filtersPanel.classList.remove('open');
-      setTimeout(() => { filtersPanel.hidden = true; }, 180);
-    }
-  });
+  // composedPath sees the real controls inside the shadow root; ev.target is
+  // retargeted to the host at document level and made inside clicks look outside.
+  const onDocumentClick = ev => {
+    const path = ev.composedPath();
+    if (!filtersPanel.hidden && !path.includes(filtersPanel) && !path.includes(filtersBtn)) closePanel();
+  };
+  document.addEventListener('click', onDocumentClick);
 
   const bar = el('div', 'staff-bar');
   bar.append(search, filtersBtn, filtersPanel);
@@ -793,12 +826,13 @@ function renderTasks(container) {
   }
 
   function redraw() {
+    setGroups();
+    drawCategoryFilters();
     drawSubjects();
     drawGrades();
     const tokens = normKey(tasksUi.q).split(/\s+/).filter(Boolean);
     const shown = items.filter(t => taskMatchesStatus(t, tasksUi.status)
       && (!tasksUi.subject || taskSubject(t) === tasksUi.subject)
-      && (taskYearId(t) == null || tasksUi.academicGroupId == null || String(taskYearId(t)) === tasksUi.academicGroupId)
       && (!t.hidden || tasksUi.showHidden)
       && (!isDismissed(t) || tasksUi.showDismissed)
       && tokens.every(tok => normKey(`${t.name} ${t.group} ${t.subject}`).includes(tok)));
@@ -855,9 +889,31 @@ function renderTasks(container) {
     more.hidden = true;
     status.textContent = 'Loading…';
     try {
-      // One page with a large limit rather than paging through 20 at a time:
-      // fewer round trips, and no chance of a task falling between two pages.
-      const data = await fetchTasks({ page: 1, limit: FETCH_LIMIT, showHidden: tasksUi.showHidden }, ac.signal);
+      // No academicGroupId means Compass's current relevant year. An explicit
+      // selection sends its numeric id. "All years" fans out across the known
+      // groups because omitting the id does NOT mean all years in this API.
+      const allYears = tasksUi.yearFilterUserSet && tasksUi.academicGroupId == null && academicGroupById.size > 0;
+      const opts = {
+        page: 1,
+        limit: FETCH_LIMIT,
+        showHidden: tasksUi.showHidden,
+        visibleCategoryIds: [...tasksUi.visibleCategoryIds],
+      };
+      let data;
+      if (allYears) {
+        const otherGroups = [...academicGroupById.keys()].filter(id => id !== relevantAcademicGroupId);
+        const responses = await Promise.all([
+          fetchTasks(opts, ac.signal), // relevant year + tasks without a group
+          ...otherGroups.map(id => fetchTasks({ ...opts, academicGroupId: Number(id) }, ac.signal)),
+        ]);
+        data = responses.flatMap(response => Array.isArray(response) ? response : (response?.data ?? []));
+      } else {
+        data = await fetchTasks({
+          ...opts,
+          ...(tasksUi.yearFilterUserSet && tasksUi.academicGroupId != null
+            ? { academicGroupId: Number(tasksUi.academicGroupId) } : {}),
+        }, ac.signal);
+      }
       if (ac.signal.aborted || my !== gen) return;
       const got = normaliseTasks(data, cachedUserId);
       page = 1;
@@ -865,7 +921,7 @@ function renderTasks(container) {
       // put the same task in the list over and over: the list would grow without end.
       const seen = new Set(items.map(t => t.id));
       items.push(...got.filter(t => t.id == null || !seen.has(t.id)));
-      done = got.length < FETCH_LIMIT;
+      done = allYears || got.length < FETCH_LIMIT;
       busy = false;
       redraw();
     } catch (err) {
@@ -885,5 +941,5 @@ function renderTasks(container) {
   more.onclick = () => loadPage(false);
 
   loadPage(true).then(loadAll);                // the subject list and averages need every page, so fetch them all
-  return () => { ac.abort(); clearTimeout(t); };
+  return () => { ac.abort(); clearTimeout(t); clearTimeout(filterCloseTimer); document.removeEventListener('click', onDocumentClick); };
 }

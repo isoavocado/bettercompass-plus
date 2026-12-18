@@ -6,6 +6,16 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.54.1', groups: [
+    { h: 'Fixed', items: [
+      '**Task filters follow Compass\'s API:** academic-year selection now refetches learning tasks with `academicGroupId`; leaving it unset loads the current relevant year. Choosing **All years** queries each known academic group and merges the results.',
+      '**Category filtering:** checkboxes beside General, Homework, Assessment, Summative and Formative now send `visibleCategoryIds` to the learning-tasks request. Unchecked means no category restriction.',
+      '**Filters popup:** choosing an option or category inside the shadow-DOM panel no longer closes it accidentally. Outside clicks close it, and the button aria state tracks open/closed.',
+    ]},
+    { h: 'Changed', items: [
+      '**Task category pills:** category labels keep their colours and have an explicit compact style.',
+    ]},
+  ]},
   { v: '0.54.0', groups: [
     { h: 'Fixed', items: [
       '**App bar branding:** the logo now renders the two-line "better Compass+" text correctly instead of showing `[object HTMLSpanElement]`.',

@@ -262,17 +262,27 @@ def school_documentation():
 def academic_groups():
     """The school's academic year groups.
 
-    The id is a string and isRelevant marks the current year, the way Compass
-    sends them. A task's academicGroupId is a number: the extension has to
-    compare the two without tripping over the difference.
+    The numeric id goes back into the learning-tasks request as academicGroupId.
+    The UI displays name and defaults to the group flagged isRelevant.
     """
-    return [{"id": "1", "name": "Year 8", "isRelevant": True, "yearLevelId": 8},
-            {"id": "2", "name": "Year 9", "isRelevant": False, "yearLevelId": 9}]
+    return [{"id": 1, "importIdentifier": "2026", "name": "2026 Academic", "isRelevant": True},
+            {"id": 2, "importIdentifier": "2025", "name": "2025 Academic", "isRelevant": False}]
+
+
+def task_categories():
+    """Compas's GetAllTaskCategories: categoryId goes into visibleCategoryIds."""
+    return [
+        {"categoryId": 1, "categoryName": "General", "categoryColour": "#16884E"},
+        {"categoryId": 2, "categoryName": "Homework", "categoryColour": "#1f6feb"},
+        {"categoryId": 3, "categoryName": "Assessment", "categoryColour": "#c1272d"},
+        {"categoryId": 4, "categoryName": "Summative", "categoryColour": "#d16c1e"},
+        {"categoryId": 5, "categoryName": "Formative", "categoryColour": "#7a5cba"},
+    ]
 
 
 def learning_tasks():
     """Tasks in the shape the extension expects (groupName, subjectName, students, ...)."""
-    def task(task_id, name, group, subject, due_offset, graded=None, submitted=False, academic_group=None):
+    def task(task_id, name, group, subject, due_offset, graded=None, submitted=False, academic_group=None, category_id=2):
         due = dt.date.today() + dt.timedelta(days=due_offset)
         student = {
             "id": task_id,
@@ -289,7 +299,8 @@ def learning_tasks():
             "name": name,
             "groupName": group,
             "subjectName": subject,
-            # Compass sends a number here; the academic group's own id is a string.
+            "categoryId": category_id,
+            # Compass sends a number here; the academic group's own id is numeric.
             **({"academicGroupId": academic_group} if academic_group is not None else {}),
             "description": "<p>Complete the questions on this sheet.</p>",
             "dueDateTimestamp": dt.datetime(due.year, due.month, due.day, 9).isoformat(),
@@ -321,7 +332,8 @@ def learning_tasks():
         tasks.append(task(700 + n, name, group, subject,
                           (n % 14) - 5,
                           graded=(40 + (n * 7) % 60) if n % 3 else None,
-                          submitted=bool(n % 4), academic_group=academic))
+                          submitted=bool(n % 4), academic_group=academic,
+                          category_id=(n % 5) + 1))
     return tasks
 
 
@@ -668,9 +680,29 @@ class Handler(BaseHTTPRequestHandler):
         if path in answers:
             self._send({"d": answers[path]})
             return
+        if path.endswith("GetAllTaskCategories"):
+            self._send({"d": task_categories()})
+            return
         if path.endswith("GetAllLearningTasksByUserId"):
             # the real service pages the list: page 1, page 2, ... and the last page is short
             every = learning_tasks()
+            academic_group_id = request.get("academicGroupId")
+            if academic_group_id is not None:
+                try:
+                    aid = int(academic_group_id)
+                    every = [t for t in every if t.get("academicGroupId") == aid]
+                except ValueError:
+                    pass
+            else:
+                # No id means the current relevant year, not every academic year.
+                every = [t for t in every if t.get("academicGroupId") in (None, 1)]
+            visible = request.get("visibleCategoryIds")
+            if visible:
+                try:
+                    ids = {int(x) for x in (visible if isinstance(visible, list) else [visible])}
+                    every = [t for t in every if t.get("categoryId") in ids]
+                except (TypeError, ValueError):
+                    pass
             page = max(1, int(request.get("page") or 1))
             limit = int(request.get("limit") or 20)
             start = (page - 1) * limit

@@ -2246,7 +2246,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 
 /* ---------- Tasks filter panel ---------- */
 .staff-bar { position: relative; }
-.filters-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 240px; max-width: calc(100vw - 16px);
+.filters-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 240px; max-width: calc(100vw - 16px); max-height: min(70vh, 560px); overflow-y: auto;
   padding: 12px 14px; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
   background: var(--surf); box-shadow: 0 8px 24px rgba(0,0,0,.12);
   opacity: 0; transform: translateY(-6px); transition: opacity .18s ease, transform .18s ease; }
@@ -2256,6 +2256,10 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .filter-rows select { width: 100%; }
 .year-select { width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surf); color: var(--text); font: inherit; }
 .filter-rows .row.check { display: flex; align-items: center; gap: 6px; }
+.task-type { display: inline-flex; align-items: center; font-size: .8em; line-height: 1.2; }
+.filter-categories { display: flex; flex-direction: column; gap: 7px; padding: 2px 0 4px; }
+.category-check { cursor: pointer; }
+.category-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .chip-icon { display: inline-flex; align-items: center; }
 .chip-icon .ico { width: 1.1em; height: 1.1em; }
 .tw-status { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: calc(13px * var(--fs, 14) / 14); color: var(--muted); }

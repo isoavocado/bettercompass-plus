@@ -269,7 +269,7 @@ const TASK_SORT_DEFAULT = [
 ];
 const TASK_SORT_DUE = [{ property: 'dueDateTimestamp', direction: 'DESC' }];
 
-async function fetchTasks({ page = 1, limit = 20, sort = TASK_SORT_DEFAULT, showHidden = false } = {}, signal) {
+async function fetchTasks({ page = 1, limit = 20, sort = TASK_SORT_DEFAULT, showHidden = false, academicGroupId = null, visibleCategoryIds = [] } = {}, signal) {
   const userId = await resolveUserId();
   if (!userId) throw new Error("Couldn't determine your Compass user ID");
   const res = checkAuth(await fetch(
@@ -287,6 +287,10 @@ async function fetchTasks({ page = 1, limit = 20, sort = TASK_SORT_DEFAULT, show
         userId,
         forceTaskId: 0,
         showHiddenTasks: showHidden,
+        // With no academicGroupId Compass returns the current relevant year.
+        // An explicit id switches years; category ids are numeric API filters.
+        ...(academicGroupId != null && academicGroupId !== '' ? { academicGroupId: Number(academicGroupId) } : {}),
+        ...(visibleCategoryIds.length ? { visibleCategoryIds: visibleCategoryIds.map(Number) } : {}),
         page,
         start: (page - 1) * limit,
         limit,
@@ -303,7 +307,8 @@ async function fetchTasks({ page = 1, limit = 20, sort = TASK_SORT_DEFAULT, show
 const taskCache = new Map();
 const TASK_TTL = 5 * 60 * 1000;
 function getTasks(opts = {}) {
-  const key = JSON.stringify([opts.sort ?? 'default', opts.limit ?? 20, !!opts.showHidden]);
+  const key = JSON.stringify([opts.sort ?? 'default', opts.limit ?? 20, !!opts.showHidden,
+    opts.academicGroupId ?? '', [...(opts.visibleCategoryIds ?? [])].map(Number).sort((a, b) => a - b)]);
   const hit = taskCache.get(key);
   if (hit && Date.now() - hit.at < TASK_TTL) return hit.promise;
   const promise = fetchTasks({ ...opts, page: 1 });

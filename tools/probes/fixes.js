@@ -10,6 +10,8 @@
    BCP-008  news action-button labels (.btn-label) have an explicit style.
    BCP-009  the docs page content wraps (flex: 1) inside the page width.
    BCP-010  the app-bar brand contains two text spans, not stringified elements.
+   BCP-011  year/category choices refetch through the real request filters,
+            while the shadow-DOM filter popup stays open for inside clicks.
 
    The probe drives the real UI through DOM navigation and computed styles.
    It cannot call the extension's functions directly, so it clicks what a user
@@ -108,6 +110,78 @@ const alphaOf = c => {
     } else {
       check('the relevant year hides other years by default', false, { note: 'year select not found' });
     }
+
+    /* ---------- BCP-011: year and category filters refetch tasks ---------- */
+    const rootTasks = root();
+    const filtersPanel = rootTasks?.querySelector('.filters-panel');
+    const filterToggle = [...(rootTasks?.querySelectorAll('button') || [])].find(b => /Filters/.test(b.textContent || ''));
+    if (filterToggle && filtersPanel) {
+      filterToggle.click();
+      await sleep(150);
+      check('the filters panel opens from the button',
+        !filtersPanel.hidden && filtersPanel.classList.contains('open'),
+        { hidden: filtersPanel.hidden });
+    } else {
+      check('the filters panel opens from the button', false, { note: 'panel not found' });
+    }
+
+    const yearOpts = [...(yearSel?.options || [])].map(o => o.value + ':' + (o.textContent || ''));
+    check('the year options show readable names, not object references',
+      yearOpts.some(o => /Academic/.test(o)) && yearOpts.every(o => o.split(':')[1].trim()),
+      { options: yearOpts });
+
+    const openAndWait = async value => {
+      yearSel.value = value;
+      yearSel.dispatchEvent(new Event('change', { bubbles: true }));
+      const end = Date.now() + 4000;
+      while (Date.now() < end) {
+        const ts = [...(root()?.querySelectorAll('.tasks-list .task') || [])].map(t => t.textContent || '');
+        if (value === '2' && ts.some(t => /OTHER YEAR/.test(t))) return ts;
+        if ((value === '' || value === '1') && ts.some(t => /CURRENT YEAR/.test(t))) return ts;
+        await sleep(200);
+      }
+      return [...(root()?.querySelectorAll('.tasks-list .task') || [])].map(t => t.textContent || '');
+    };
+
+    const otherTitles = await openAndWait('2');
+    check('selecting a year refetches that year only',
+      otherTitles.some(t => /OTHER YEAR/.test(t)) && !otherTitles.some(t => /CURRENT YEAR/.test(t)),
+      { titles: otherTitles.slice(0, 6), panelOpen: !filtersPanel.hidden });
+
+    const allTitles = await openAndWait('');
+    check('all years refetches every academic year',
+      allTitles.some(t => /CURRENT YEAR/.test(t)) && allTitles.some(t => /OTHER YEAR/.test(t)),
+    { titles: allTitles.slice(0, 6), panelOpen: !filtersPanel.hidden });
+
+    const catLabels = [...(filtersPanel?.querySelectorAll('.category-check') || [])];
+    check('category checkboxes are next to category names',
+      catLabels.length === 5 && catLabels.some(l => /Homework/.test(l.textContent || '')),
+      { count: catLabels.length, sample: catLabels.map(l => (l.textContent || '').trim()) });
+    const homeworkLabel = catLabels.find(l => /Homework/.test(l.textContent || ''));
+    homeworkLabel?.click();
+    const waitEnd = Date.now() + 4000;
+    let homeworkOnly = false;
+    while (Date.now() < waitEnd) {
+      const chips = [...(root()?.querySelectorAll('.task-type') || [])].map(c => c.textContent || '');
+      homeworkOnly = chips.length > 0 && chips.every(text => text === 'Homework');
+      if (homeworkOnly) break;
+      await sleep(200);
+    }
+    check('selecting a category refetches only that category',
+      homeworkOnly,
+      { panelOpen: !filtersPanel.hidden });
+
+    const freshHomework = [...(filtersPanel?.querySelectorAll('.category-check') || [])].find(l => /Homework/.test(l.textContent || ''));
+    freshHomework?.click();
+    await sleep(1200);
+    const afterUncheck = [...(root()?.querySelectorAll('.task-type') || [])].map(c => c.textContent || '');
+    check('clearing a category filter returns all categories again',
+      afterUncheck.length === 0 || new Set(afterUncheck).size > 1,
+      { count: afterUncheck.length, sample: afterUncheck.slice(0, 3) });
+
+    document.body.click();
+    await sleep(350);
+    check('clicking outside the filters panel closes it', filtersPanel.hidden, { hidden: filtersPanel.hidden });
 
     /* ---------- BCP-003: news "Show more" animates the height ---------- */
     await navTo('news');
