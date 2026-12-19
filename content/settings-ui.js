@@ -283,7 +283,7 @@ function renderSettings(container, ctx) {
   // Glass/blur toggle at the top of the liquid glass settings
   const modeSel = select(lg, 'Glass style', L, 'mode', [['refraction', 'Liquid glass (WebGL bending)'], ['frosted', 'Frosted blur (CSS only)']], () => syncAll());
   lgControls.push(slider(lg, 'Blur radius', L, 'blur', [0, 60], v => `${v}px`));
-  lgControls.push(...colourChoice(lg, 'Colour overlay', L, 'overlayColor', [['auto', 'Automatic (white / black)']]));
+  lgControls.push(...colourChoice(lg, 'Colour overlay', L, 'overlayColor', [['auto', 'Automatic (white / black)'], ['accent2', 'Second accent'], ['accent3', 'Third accent']]));
   lgControls.push(slider(lg, 'Overlay strength', L, 'overlayOpacity', [0, 90], v => `${v}%`));
   // Refraction settings — only visible when WebGL bending is active
   const refrSlider = slider(lg, 'Refraction strength', L, 'refraction', [0, 100], v => `${v}%`, () => syncAll());

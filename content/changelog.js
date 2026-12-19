@@ -6,6 +6,13 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.54.2', groups: [
+    { h: 'Fixed', items: [
+      '**Settings now apply on startup:** frosted glass, theme, scale and other appearance settings were loaded into memory but never applied to the host element until you opened the settings UI. The initial `loadSettings()` now calls `applySettingsToHost()` so saved settings take effect immediately.',
+      '**CSS frosted glass works on all surfaces:** the `data-glass-frosted` rules now cover cards, nav, appbar, windows, menus, tasks, docs tree, notifications and dialogs — not just sidebar/appbar. The reduced-transparency fallback no longer forces solid backgrounds in frosted mode.',
+      '**Overlay colour dropdown uses palette accents:** "Second accent" and "Third accent" from the colour palette are now available for the glass overlay tint, which are better suited for backgrounds than the main accent.',
+    ]},
+  ]},
   { v: '0.54.1', groups: [
     { h: 'Fixed', items: [
       '**Task filters follow Compass\'s API:** academic-year selection now refetches learning tasks with `academicGroupId`; leaving it unset loads the current relevant year. Choosing **All years** queries each known academic group and merges the results.',

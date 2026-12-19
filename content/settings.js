@@ -271,6 +271,10 @@ async function loadSettings() {
     browser.storage.local.get('settings'), browser.storage.local.get('migrations'),
   ]);
   replaceSettings(settingsStore.settings);
+  // Apply the loaded settings to the host element (theme, glass, blur, etc.)
+  // so they take effect immediately on startup, not just when the user changes something.
+  const host = document.getElementById('cct-tt-host');
+  if (host) applySettingsToHost(host);
   // v0.38: the old card grid becomes a readable single column. Keep this separate from Home's
   // layout migrations so loading appearance settings can never rewrite widget positions.
   const legacyNewsGrid = settingsStore.settings?.appearance?.newsLayout === 'grid';
@@ -330,11 +334,12 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   // Liquid glass: blur, overlay colour and strength go in as variables; the glass CSS (and refract.js) read them.
   on('data-liquid', lg);
   on('data-refract', lg && L.mode === 'refraction' && L.refraction > 0 && !refractState.failed);
-  on('data-glass-frosted', lg && L.mode === 'frosted');
-  // Panels may only go see-through while refraction is really on. If it is off (0%, glass off, or WebGL
-  // failed) they must keep the frosted CSS glass — clear data-refract-live here too, so the cards can
-  // never end up fully transparent even if refract.js's update() has not run yet.
-  if (!(lg && L.refraction > 0 && !refractState.failed)) host.removeAttribute('data-refract-live');
+  const frostedOn = lg && L.mode === 'frosted';
+  on('data-glass-frosted', frostedOn);
+  // In frosted (CSS-only) mode there is no WebGL layer, so data-refract-live
+  // must never be present — otherwise the reduced-transparency fallback forces
+  // solid backgrounds and kills the backdrop-filter blur.
+  if (frostedOn || !(lg && L.refraction > 0 && !refractState.failed)) host.removeAttribute('data-refract-live');
   on('data-glass-lessons', lg && L.lessons);
   on('data-glass-rows', lg && L.rows);
   on('data-glass-inner', lg && L.inner);
@@ -347,8 +352,18 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   if (a.palette.mode === 'image' && !pal) palEnsureSeeds(() => { if (palHost) applySettingsToHost(palHost); settings.onPalette?.(); });
   vars['--lg-blur'] = L.blur + 'px';
   vars['--lg-a'] = String(L.overlayOpacity / 100);
-  const hex = HEX.test(L.overlayColor) ? L.overlayColor : null;
-  vars['--lg-tint'] = hex ? [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ') : null;
+  let tint = null;
+  if (L.overlayColor === 'accent2') {
+    const acc = a.palette.mode !== 'off' ? (palIsDark(a) ? (palResolve(a.palette)?.dark?.accent2 ?? a.accent) : (palResolve(a.palette)?.light?.accent2 ?? a.accent)) : a.accent;
+    if (HEX.test(acc)) tint = [1, 3, 5].map(i => parseInt(acc.slice(i, i + 2), 16)).join(', ');
+  } else if (L.overlayColor === 'accent3') {
+    const acc = a.palette.mode !== 'off' ? (palIsDark(a) ? (palResolve(a.palette)?.dark?.accent3 ?? a.accent) : (palResolve(a.palette)?.light?.accent3 ?? a.accent)) : a.accent;
+    if (HEX.test(acc)) tint = [1, 3, 5].map(i => parseInt(acc.slice(i, i + 2), 16)).join(', ');
+  } else {
+    const hex = HEX.test(L.overlayColor) ? L.overlayColor : null;
+    if (hex) tint = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ');
+  }
+  vars['--lg-tint'] = tint;
 
   // What the theme actually resolves to, for the code that has to work out what is on screen.
   const dark = palIsDark(a);

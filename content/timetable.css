@@ -90,7 +90,8 @@
   position: relative; grid-area: nav; min-width: 0; min-height: 0;
   display: flex; flex-direction: column; gap: 10px;
   padding: 14px 10px 12px; overflow-x: hidden; overflow-y: auto;
-  background: var(--surf2); backdrop-filter: blur(var(--panel-blur));
+  background: var(--surf2); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px));
   border-right: 1px solid var(--line); scrollbar-width: thin;
 }
 .nav-group { position: static; display: flex; flex-direction: column; gap: 3px; }
@@ -121,7 +122,8 @@
 .appbar {
   position: relative; z-index: 30; grid-area: appbar; min-width: 0;
   display: flex; align-items: center; gap: 14px; padding: 0 18px;
-  background: var(--surf); backdrop-filter: blur(var(--panel-blur));
+  background: var(--surf); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px));
   border-bottom: 1px solid var(--line);
 }
 /* the page title and date, when they live in the app bar (the classic layout) */
@@ -279,7 +281,8 @@
 @media (max-width: 900px) { .dash { grid-template-columns: 1fr; } }
 
 .card {
-  background: var(--surf); backdrop-filter: blur(var(--panel-blur)); color: var(--text);
+  background: var(--surf); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px)); color: var(--text);
   border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); padding: calc(clamp(12px, .8vw + 7px, 20px) * var(--pad));
 }
 .card-title { margin: 0 0 12px; font-size: calc(14px * var(--fs, 14) / 14); letter-spacing: .02em; }
@@ -439,6 +442,7 @@
 .feed > .day-head, .feed-index > .day-head, .chron-day {
   position: sticky; top: 12px; z-index: 10;
   background: color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(110%);
   backdrop-filter: blur(10px) saturate(110%);
   padding-top: 4px;
 }
@@ -560,7 +564,8 @@
 /* ---------- floating class/lesson window ---------- */
 .win {
   position: fixed; z-index: 2147483001; display: flex; flex-direction: column; container-type: inline-size;
-  background: var(--surf); backdrop-filter: blur(var(--panel-blur)); color: var(--text); overflow: hidden;
+  background: var(--surf); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px)); color: var(--text); overflow: hidden;
   border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
 }
 .win-bar {
@@ -1150,17 +1155,23 @@
 :host([data-liquid]) { --surf: rgba(var(--lg-tint), var(--lg-a)); --surf2: var(--surf); }
 :host([data-liquid]) .bg:not(.has-image) { background: var(--lg-gradient); }
 :host([data-liquid]) .main { background: transparent; }
-:host([data-liquid]) :is(.card:not(.in-widget), .nav, .win, .glass, .task, .res-file, .res-head, .res-folder) { background: rgba(var(--lg-tint), 0.42); backdrop-filter: blur(var(--lg-blur)) saturate(130%); }
+:host([data-liquid]) :is(.card:not(.in-widget), .nav, .win, .glass, .task, .res-file, .res-head, .res-folder) { background: rgba(var(--lg-tint), 0.42); -webkit-backdrop-filter: blur(var(--lg-blur, 12px));
+  backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%); }
 :host([data-liquid]) :is(.card:not(.in-widget), .nav, .win, .menu, .glass, .task, .res-file, .res-head, .res-folder) { border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow); }
 /* Frosted-blur mode: a readable frosted surface without WebGL refraction. Cards stay at a solid
    frosted opacity so the backdrop blur is visible instead of the cards looking clear. */
-:host([data-glass-frosted]) :is(.card:not(.in-widget), .nav, .win, .glass, .task, .res-file, .res-head, .res-folder) {
+:host([data-glass-frosted]) :is(.card:not(.in-widget), .nav, .appbar, .win, .menu, .glass, .task, .res-file, .res-head, .res-folder, .notify-dropdown, .search-results, .bc-dialog) {
   background: color-mix(in srgb, var(--bg) 70%, rgba(var(--lg-tint), var(--lg-a)));
-  backdrop-filter: blur(var(--lg-blur)) saturate(130%);
+  -webkit-backdrop-filter: blur(var(--lg-blur, 12px));
+  backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%);
+}
+:host([data-glass-frosted]) :is(.card:not(.in-widget), .nav, .appbar, .win, .menu, .glass, .task, .res-file, .res-head, .res-folder, .notify-dropdown, .search-results, .bc-dialog) {
+  border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow);
 }
 /* A menu floats above the page, so it must not blur the page that is already frosted:
    a second blur layer re-blurs the first. It keeps a nearly-opaque surface instead. */
-:host([data-liquid]) .menu { background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: none; }
+:host([data-glass-frosted]) .menu { background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: none; }
+:host([data-glass-frosted]) .btn { backdrop-filter: none; box-shadow: 0 4px 12px rgba(31, 38, 135, .18); }
 /* Buttons sit inside frosted cards. Their own blur would stack on the card's, so they
    keep the card's surface (the button background is already opaque) and only add depth. */
 :host([data-liquid]) .btn { backdrop-filter: none; box-shadow: 0 4px 12px rgba(31, 38, 135, .18); }
@@ -1169,12 +1180,14 @@
 :host([data-glass-frosted]) [hidden] { display: none !important; }
 /* glass on more surfaces (Settings > Liquid glass > "Also give the glass look to") */
 :host([data-glass-lessons]) :is(.period, .tt-card) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .75)); backdrop-filter: blur(calc(var(--lg-blur) * .6)) saturate(140%);
+  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .75)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
+  backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6)) saturate(140%);
   border-top: 1px solid var(--bc-glass, var(--lg-border)); border-right: 1px solid var(--bc-glass, var(--lg-border)); border-bottom: 1px solid var(--bc-glass, var(--lg-border));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 14px rgba(0, 0, 0, .12);
 }
 :host([data-glass-rows]) :is(.lesson-row, .staff-row, .grade-row, .set-tab, .pal-mode, .pal-scheme, .pal-seed, .tabs .btn:not(.active), .sub-row) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .55)); backdrop-filter: blur(calc(var(--lg-blur) * .5)) saturate(130%);
+  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .55)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
+  backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5)) saturate(130%);
   border-color: var(--bc-glass, var(--lg-border));
 }
 :host([data-glass-rows]) :is(.lesson-row, .grade-row, .set-tab):hover { background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .9)); }
@@ -1182,7 +1195,8 @@
   background-color: color-mix(in srgb, var(--accent) 22%, rgba(var(--lg-tint), calc(var(--lg-a) * .6)));
 }
 :host([data-glass-inner]) :is(.lw-card, .lw-hero) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .7)); backdrop-filter: blur(calc(var(--lg-blur) * .6)) saturate(130%);
+  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .7)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
+  backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6)) saturate(130%);
   border-top-color: var(--bc-glass, var(--lg-border)); border-right-color: var(--bc-glass, var(--lg-border)); border-bottom-color: var(--bc-glass, var(--lg-border));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
 }
@@ -1737,7 +1751,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .class-card .class-av { flex: none; width: 44px; height: 44px; }
 .class-card .class-text { min-width: 0; flex: 1; }
 .pv { position: fixed; inset: 0; z-index: 2147483300; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
-.pv-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .78); backdrop-filter: blur(6px); animation: pv-fade calc(.25s * var(--tk, 1)) ease both; }
+.pv-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: pv-fade calc(.25s * var(--tk, 1)) ease both; }
 .pv-fig { position: relative; margin: 0; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; animation: pv-in calc(.35s * var(--tk, 1)) var(--ease, ease) both; }
 .pv-img { max-width: min(92vw, 900px); max-height: 78vh; object-fit: contain; border-radius: var(--radius); background: var(--card); box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
 .pv-cap { color: #fff; font-weight: 600; text-align: center; }
@@ -2025,7 +2039,8 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .top .sub { transition: opacity .18s ease, transform .18s ease; }
 .top.scrolled {
   padding-top: 8px; padding-bottom: 8px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(var(--panel-blur));
+  background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px));
 }
 .top.scrolled h1 { font-size: calc(15px * var(--fs, 14) / 14); }
 .top.scrolled .sub { opacity: 0; transform: translateY(-4px); height: 0; overflow: hidden; }
@@ -2040,7 +2055,8 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
   position: fixed; z-index: 100; top: 0; left: 0;
   display: flex; flex-direction: column; gap: 6px; padding: 8px;
   border: 1px solid var(--line); border-radius: 18px;
-  background: var(--surf2); backdrop-filter: blur(var(--panel-blur));
+  background: var(--surf2); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px));
   box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
   opacity: 0; visibility: hidden; transform: translateY(-8px) scale(.96); transform-origin: top left;
   transition: opacity calc(.18s * var(--tk, 1)) var(--ease, ease), transform calc(.18s * var(--tk, 1)) var(--ease, ease), visibility 0s calc(.18s * var(--tk, 1));
@@ -2063,7 +2079,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .widget[data-wdensity="compact"] { --pad: .7; }
 .widget[data-wdensity="relaxed"] { --pad: 1.35; }
 .widget.w-nohead .whead { display: none; }
-.widget.w-bg-glass { background: color-mix(in srgb, var(--card) 55%, transparent); backdrop-filter: blur(var(--lg-blur, 12px)); }
+.widget.w-bg-glass { background: color-mix(in srgb, var(--card) 55%, transparent); -webkit-backdrop-filter: blur(var(--lg-blur, 12px)); backdrop-filter: blur(var(--lg-blur, 12px)); }
 .widget.w-bg-tint { background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
 .widget.w-bg-accent { background: var(--accent); color: var(--on-accent, #fff); }
 .widget.w-bg-accent .muted, .widget.w-bg-accent .feed-meta { color: color-mix(in srgb, var(--on-accent, #fff) 75%, transparent); }
@@ -2101,7 +2117,7 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .bc-overlay {
   position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: start center;
   padding: clamp(16px, 8vh, 88px) 16px 16px; overflow: auto;
-  background: var(--bc-overlay); backdrop-filter: blur(5px);
+  background: var(--bc-overlay); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
   animation: bc-fade-in calc(.22s * var(--tk, 1)) var(--ease, ease) both;
 }
 .bc-overlay.closing { animation: bc-fade-out calc(.2s * var(--tk, 1)) var(--ease, ease) both; }
