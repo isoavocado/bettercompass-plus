@@ -6,6 +6,11 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.54.3', groups: [
+    { h: 'Fixed', items: [
+      '**Frosted glass now works on cards with background images:** the "soft scroll edges" setting (on by default) added a `mask-image` to `.main` that created a backdrop root, blocking `backdrop-filter` from seeing the real background. When liquid glass is on without the WebGL refraction layer (frosted/CSS-only mode), the mask is now disabled so cards can blur the actual background.',
+    ]},
+  ]},
   { v: '0.54.2', groups: [
     { h: 'Fixed', items: [
       '**Settings now apply on startup:** frosted glass, theme, scale and other appearance settings were loaded into memory but never applied to the host element until you opened the settings UI. The initial `loadSettings()` now calls `applySettingsToHost()` so saved settings take effect immediately.',

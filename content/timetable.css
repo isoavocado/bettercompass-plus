@@ -1152,6 +1152,10 @@
   --lg-border: rgba(255, 255, 255, .1);
   --lg-shadow: 0 8px 32px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
+/* When liquid glass is on without the live WebGL layer (frosted/CSS-only mode),
+   the mask on .main (from the soft-edges setting) creates a backdrop root that
+   blocks backdrop-filter from seeing the real background. Disable it here. */
+:host([data-liquid]:not([data-refract-live])) .main { -webkit-mask-image: none; mask-image: none; }
 :host([data-liquid]) { --surf: rgba(var(--lg-tint), var(--lg-a)); --surf2: var(--surf); }
 :host([data-liquid]) .bg:not(.has-image) { background: var(--lg-gradient); }
 :host([data-liquid]) .main { background: transparent; }
