@@ -182,11 +182,16 @@ function renderSettings(container, ctx) {
   const nfwRow = el('div', 'set-row set-segmented-row');
   nfwRow.append(el('span', '', 'News feed width'));
   const pills = el('div', 'set-segmented');
+  const syncNfwPills = () => {
+    for (const pill of pills.querySelectorAll('.seg-opt')) {
+      pill.classList.toggle('seg-active', !!pill.querySelector('input')?.checked);
+    }
+  };
   for (const [value, text] of NFW_PRESETS) {
     const box = el('input');
     box.type = 'radio'; box.name = 'newsFeedWidth'; box.value = value;
     box.checked = A().newsFeedWidth === value;
-    box.onchange = () => { A().newsFeedWidth = value; apply(); };
+    box.onchange = () => { A().newsFeedWidth = value; apply(); syncNfwPills(); };
     const pill = el('label', 'seg-opt' + (box.checked ? ' seg-active' : ''));
     pill.append(box, el('span', '', text));
     pills.append(pill);
@@ -265,27 +270,28 @@ function renderSettings(container, ctx) {
   let aberrationSlider = null, refractAdv = [], refractRows = [];
   const syncAll = () => {
     const frosted = L.mode === 'frosted';
-    const webgl = L.on && !frosted && !refractState.failed;
-    // Glass style toggle is always at the top; refraction settings only show in WebGL mode
+    const gpu = L.on && !frosted && !refractState.failed;
+    // Glass style toggle is always at the top; refraction settings only show in GPU mode
     for (const c of lgControls) c.disabled = !L.on;
-    if (aberrationSlider) aberrationSlider.disabled = !webgl;
-    for (const c of refractAdv) c.disabled = !webgl;
-    for (const r of refractRows) r.hidden = !webgl;
+    if (aberrationSlider) aberrationSlider.disabled = !gpu;
+    for (const c of refractAdv) c.disabled = !gpu;
+    for (const r of refractRows) r.hidden = !gpu;
     for (const c of moCtl.tilt) c.disabled = F.cardHover !== 'tilt';
     for (const c of moCtl.orbs) c.disabled = !F.orbs;
     for (const c of moCtl.glow) c.disabled = !F.glow;
     for (const c of moCtl.squish) c.disabled = F.squish === 'off';
+    const backendName = refractState.backend === 'webgpu' ? 'WebGPU' : refractState.backend === 'webgl' ? 'WebGL (fallback)' : 'WebGPU with WebGL fallback';
     refractNote.textContent = refractState.failed
-      ? `Refraction was switched off because: ${refractState.error || 'WebGL is not available'}. Plain frosted glass is used instead.`
-      : frosted ? 'Frosted blur (CSS only) — no WebGL refraction.' : 'Liquid glass uses WebGL refraction. Set refraction to 0% for plain frosted glass.';
+      ? `Refraction was switched off because: ${refractState.error || 'no GPU glass renderer is available'}. Plain frosted glass is used instead.`
+      : frosted ? 'Frosted blur (CSS only) — no GPU refraction.' : `Liquid glass uses ${backendName}. Set refraction to 0% for plain frosted glass.`;
   };
   toggle(lg, 'Turn on Liquid glass', L, 'on', () => syncAll());
   // Glass/blur toggle at the top of the liquid glass settings
-  const modeSel = select(lg, 'Glass style', L, 'mode', [['refraction', 'Liquid glass (WebGL bending)'], ['frosted', 'Frosted blur (CSS only)']], () => syncAll());
+  const modeSel = select(lg, 'Glass style', L, 'mode', [['refraction', 'Liquid glass (WebGPU, WebGL fallback)'], ['frosted', 'Frosted blur (CSS only)']], () => syncAll());
   lgControls.push(slider(lg, 'Blur radius', L, 'blur', [0, 60], v => `${v}px`));
   lgControls.push(...colourChoice(lg, 'Colour overlay', L, 'overlayColor', [['auto', 'Automatic (white / black)'], ['accent2', 'Second accent'], ['accent3', 'Third accent']]));
   lgControls.push(slider(lg, 'Overlay strength', L, 'overlayOpacity', [0, 90], v => `${v}%`));
-  // Refraction settings — only visible when WebGL bending is active
+  // Refraction settings — only visible when GPU bending is active
   const refrSlider = slider(lg, 'Refraction strength', L, 'refraction', [0, 100], v => `${v}%`, () => syncAll());
   refractRows.push(refrSlider.parentElement);
   aberrationSlider = slider(lg, 'Chromatic aberration', L, 'aberration', [0, 100], v => `${v}%`);
@@ -320,7 +326,7 @@ function renderSettings(container, ctx) {
   credit.append(link, document.createTextNode(' (MIT licence).'));
   const diagOut = el('p', 'set-desc set-diag');
   const diagBtn = button('Check refraction', async () => { diagOut.textContent = 'Checking…'; diagOut.textContent = await refractDiagnose(); console.log('[Compass Timetable] refraction check\n' + diagOut.textContent); });
-  diagBtn.title = 'Runs a small test of the WebGL glass in this browser';
+  diagBtn.title = 'Runs a small test of the GPU glass in this browser';
   const diagRow = el('div', 'set-actions');
   diagRow.append(diagBtn);
   refractRows.push(diagRow, diagOut, credit);

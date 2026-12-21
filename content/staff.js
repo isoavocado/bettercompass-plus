@@ -315,7 +315,7 @@ function renderStaff(container) {
   const result = el('div', 'user-result');
   async function doLookup() {
     const id = Number(idBox.value.trim());
-    if (!Number.isInteger(id) || id <= 0) { result.replaceChildren(el('p', 'status error', 'Enter a numeric user ID, for example 11810.')); return; }
+    if (!Number.isInteger(id) || id <= 0) { result.replaceChildren(el('p', 'status error', 'Enter a numeric user ID, for example 12345.')); return; }
     result.replaceChildren(el('p', 'status', 'Looking up…'));
     try {
       const u = normaliseUserDetails(await getUserDetails(id), id);

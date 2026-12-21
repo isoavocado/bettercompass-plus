@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BetterCompass+",
-  "version": "0.54.3",
+  "version": "0.54.4",
   "description": "Replaces the Compass UI with a custom, modern layout built from Compass's own API.",
   "permissions": [
     "storage",
@@ -58,6 +58,7 @@
         "content/backup.js",
         "content/settings-ui.js",
         "content/refract-gl.js",
+        "content/refract-gpu.js",
         "content/refract.js",
         "content/fx.js",
         "content/icons-data.js",

@@ -565,17 +565,17 @@ def my_reports():
     year = dt.date.today().year
     return [
         {"cycleId": 1001, "schoolId": 55, "schoolName": "Mock High",
-         "t": f"{year} - Semester 1 Report", "userIdForSchool": 139995,
+         "t": f"{year} - Semester 1 Report", "userIdForSchool": 100001,
          "l": "/Services/Reports/ReportViewer?cycleId=1001", "canDownload": True,
          "generationSessionId": "aaaaaaa1-bbbb-cccc-dddd-eeeeeeeeeeee"},
         {"cycleId": 1002, "schoolId": 55, "schoolName": "Mock High",
-         "t": f"{year} - Semester 2 Report", "userIdForSchool": 139995,
+         "t": f"{year} - Semester 2 Report", "userIdForSchool": 100001,
          "l": "", "canDownload": True, "generationSessionId": ""},
         {"cycleId": 1003, "schoolId": 55, "schoolName": "Mock High",
-         "t": f"{year - 1} - Yearly Report", "userIdForSchool": 139995,
+         "t": f"{year - 1} - Yearly Report", "userIdForSchool": 100001,
          "l": "", "canDownload": False, "generationSessionId": ""},
         {"cycleId": 1004, "schoolId": 55, "schoolName": "Mock High",
-         "t": f"{year} - Async Report", "userIdForSchool": 139995,
+         "t": f"{year} - Async Report", "userIdForSchool": 100001,
          "l": "", "canDownload": False, "asyncDownload": True, "generationSessionId": ""},
     ]
 
@@ -736,7 +736,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.endswith("GetUserDetailsBlobByUserId"):
             self._send({"d": {"userId": 1, "userFirstName": "Test", "userLastName": "Student",
-                              "userPreferredName": "Test", "userDisplayCode": "139995",
+                              "userPreferredName": "Test", "userDisplayCode": "100001",
                               "userYearLevel": "Year 9", "userYearLevelId": 9,
                               "userFormGroup": "9A", "userCampus": "Main campus"}})
             return

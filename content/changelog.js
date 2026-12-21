@@ -6,6 +6,16 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.54.4', groups: [
+    { h: 'Changed', items: [
+      '**Liquid glass now uses WebGPU:** the refraction renderer runs on WebGPU when the browser supports it and falls back to WebGL automatically. The settings note shows which renderer is active.',
+      '**Liquid glass follows the page while scrolling:** the glass layer is redrawn in screen pixels on scroll, so panels keep bending the background that is actually behind them.',
+      '**More surfaces get liquid glass refraction:** the sidebar, app bar, task rows, docs tree rows and glass home widgets now join the cards and panels.',
+    ]},
+    { h: 'Fixed', items: [
+      '**News feed width buttons update when clicked:** the segmented control now moves its highlight to the chosen preset instead of leaving it on the old one.',
+    ]},
+  ]},
   { v: '0.54.3', groups: [
     { h: 'Fixed', items: [
       '**Frosted glass now works on cards with background images:** the "soft scroll edges" setting (on by default) added a `mask-image` to `.main` that created a backdrop root, blocking `backdrop-filter` from seeing the real background. When liquid glass is on without the WebGL refraction layer (frosted/CSS-only mode), the mask is now disabled so cards can blur the actual background.',

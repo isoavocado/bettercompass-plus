@@ -149,6 +149,7 @@ function gaussWeights(sigma) {                 // 13 one-sided taps, normalised 
 
 class GlassGL {
   constructor(gl) {
+    this.backend = 'webgl';
     this.gl = gl;
     const compile = (type, src) => {
       const s = gl.createShader(type);
@@ -180,6 +181,7 @@ class GlassGL {
     const loc = gl.getAttribLocation(prog, 'aPos');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.disable(gl.BLEND);
     this.tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -240,46 +242,46 @@ class GlassGL {
     this.blurTex = this.tex;
   }
 
-  // Start a frame on the page-sized canvas: clear it, and let draw() clip each panel with a scissor.
-  // `clearRects` are the areas that hold glass (where the panels were and where they are going).
-  // Clearing only those is much cheaper than wiping the whole page every frame, which was the
-  // single most expensive thing in the loop.
-  begin(clearRects = null) {
+  maxTextureSize() {
+    const gl = this.gl, lim = gl.getParameter?.(gl.MAX_TEXTURE_SIZE);
+    return lim && Number.isFinite(lim) && lim > 512 ? lim : 8192;
+  }
+
+  isContextLost() {
+    return !!this.gl.isContextLost?.();
+  }
+
+  // Start a frame on the viewport-sized canvas: clear it, and let draw() clip each panel with a scissor.
+  begin() {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
     gl.clearColor(0, 0, 0, 0);
-    if (!clearRects || !clearRects.length) {
-      gl.clear(gl.COLOR_BUFFER_BIT);
-    } else {
-      gl.enable(gl.SCISSOR_TEST);
-      for (const r of clearRects) {
-        const x = Math.max(0, Math.floor(r.x));
-        const y = Math.max(0, Math.floor(r.y));
-        const w = Math.max(0, Math.ceil(r.w));
-        const h = Math.max(0, Math.ceil(r.h));
-        if (!w || !h) continue;
-        gl.scissor(x, y, w, h);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-      }
-    }
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.SCISSOR_TEST);
     this.paged = true;
   }
 
-  // Draws one panel. Page mode (after begin()): o.vx/o.vy is the panel's lower-left corner on the canvas (GL coordinates),
-  // o.clip = {x, y, w, h} the part of it that may show. Otherwise it fills a canvas of exactly o.w x o.h (used by the checks).
+  // Draws one panel in screen/top-left coordinates (device px), the same interface as GlassGPU.
+  // o.clip = { x, y, w, h } is the part of the canvas where the panel may show.
   draw(o) {
-    const gl = this.gl, u = this.u;
+    const gl = this.gl, u = this.u, H = gl.canvas.height;
+    const x = Math.round(o.x), yTop = Math.round(o.y);
+    const w = Math.max(1, Math.round(o.w)), h = Math.max(1, Math.round(o.h));
+    const vx = x, vy = H - (yTop + h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    if (o.vx !== undefined) {
-      gl.viewport(o.vx, o.vy, o.w, o.h);
-      if (o.clip) gl.scissor(o.clip.x, o.clip.y, o.clip.w, o.clip.h);
+    gl.viewport(vx, vy, w, h);
+    if (o.clip) {
+      const cx = Math.max(0, Math.floor(o.clip.x));
+      const cy = Math.max(0, Math.floor(H - (o.clip.y + o.clip.h)));
+      const cw = Math.min(gl.canvas.width - cx, Math.ceil(o.clip.w));
+      const ch = Math.min(gl.canvas.height - cy, Math.ceil(o.clip.h));
+      if (cw <= 0 || ch <= 0) return;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(cx, cy, cw, ch);
     } else {
       gl.disable(gl.SCISSOR_TEST);
-      gl.viewport(0, 0, o.w, o.h);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
     }
     gl.useProgram(this.prog);
     gl.activeTexture(gl.TEXTURE0);

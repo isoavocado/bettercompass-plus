@@ -5,8 +5,8 @@ Kept in the repo so the list survives context compaction. Sent by the user overn
 visually. **Respect the AI provider's 40 requests-per-minute limit** — do not fan out
 more than a handful of concurrent agent/browser calls, or the 429 rate limit bites.
 
-The school is `ecmelb-vic.compass.education`. The user ID used in the samples is 11810;
-the class activity ID in the samples is 18444.
+The school is `your-school.compass.education`. The user ID used in the samples is 12345;
+the class activity ID in the samples is 10001.
 
 ---
 
@@ -54,7 +54,7 @@ await fetch('/Services/Feed.svc/GetFeedItemsByActivityId', {
   method: 'POST',
   credentials: 'include',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ count: 5, activityId: '18444' }),
+  body: JSON.stringify({ count: 5, activityId: '10001' }),
 });
 ```
 
@@ -87,7 +87,7 @@ await fetch('/Services/Activity.svc/GetHeaderImageUrlByActivityId', {
   method: 'POST',
   credentials: 'include',
   headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-  body: JSON.stringify({ activityId: '18444' }),
+  body: JSON.stringify({ activityId: '10001' }),
 });
 ```
 
@@ -98,7 +98,7 @@ full URL is:
 https://<host>/Assets12.9.44.10/Pix/ActivityHeader/Health.svg
 ```
 
-(For the example above the host is `ecmelb-vic.compass.education`. The `Assets12.9.44.10`
+(For the example above the host is `your-school.compass.education`. The `Assets12.9.44.10`
 segment looks like a fixed build folder, but treat it as a constant and confirm against a
 second activity.)
 

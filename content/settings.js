@@ -40,7 +40,7 @@ const SETTINGS_DEFAULT = {
     // Optional "Liquid glass" look (tokens adapted from the Liquid Glass Framework, MIT)
     liquid: {
       on: false,
-      mode: 'refraction',      // 'refraction' = WebGL liquid glass | 'frosted' = plain CSS blur
+      mode: 'refraction',      // 'refraction' = WebGPU liquid glass (WebGL fallback) | 'frosted' = plain CSS blur
       blur: 20,                // px, how frosted the glass is
       overlayColor: 'auto',    // colour laid over the glass: auto (white in light mode, black in dark) or #rrggbb
       overlayOpacity: 30,      // % strength of that colour
@@ -480,7 +480,7 @@ async function loadFontFile() {
   } catch (err) { console.warn('[Compass Timetable] could not load the font file:', err); }
 }
 const uiScale = () => settings.appearance.scale / 100;
-const refractState = { failed: false, active: false, error: '', status: '' };   // set by refract.js when WebGL isn't usable
+const refractState = { failed: false, active: false, error: '', status: '', backend: '', gpuNote: '' };   // set by refract.js when no glass renderer is usable
 
 function resetSettings() {
   replaceSettings(null);

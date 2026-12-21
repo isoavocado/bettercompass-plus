@@ -3,7 +3,7 @@
 .DS_Store
 
 # probe harness output (reports, screenshots, browser logs)
-tools/out/
+tools/out*/
 tools/out.log
 __pycache__/
 *.pyc

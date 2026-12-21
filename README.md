@@ -58,6 +58,10 @@ python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
 
 ## Development
 
+### Local dummy-data preview
+
+Run `python3 tools/preview_server.py` and open <http://127.0.0.1:8765/>. The preview serves the same dummy Compass API as the probes and loads the current `manifest.json`, content scripts and stylesheet directly from disk. Refresh after a new checkout or release; no zip install, real Compass login or external weather request is needed. Use `--port 9000` to choose another port. Stop it with Ctrl-C.
+
 - No build step and no dependencies: plain JavaScript content scripts that share one global scope (listed in order in `manifest.json`), one stylesheet (`content/timetable.css`) loaded into a shadow root, and a small event page (`background.js`).
 - Because every script shares one scope, a duplicate top-level name silently replaces the earlier one. Run `python3 dupcheck.py` before committing; it must print `none`.
 - `DESIGN.md` documents every colour, size, radius and component. `HANDOFF.md` is the architecture and conventions guide.

@@ -14,7 +14,7 @@ together, how to debug it, and what is still open.
 
 ```
 /home/benb/Documents/Codes/compass-timetable-v0_35_0/            <- the parent folder
-├── compass-timetable/                                          <- THE REPOSITORY (work here)
+├── bettercompass-plus/                                         <- THE REPOSITORY (work here)
 │   ├── HANDOFF.md          <- this file
 │   ├── BUGLIST.md          <- every bug, with the real cause
 │   ├── README.md           <- for people who install it
@@ -28,12 +28,11 @@ together, how to debug it, and what is still open.
 │   ├── content/            <- every content script + the stylesheet
 │   └── tools/              <- the probe harness (development only, never shipped)
 │
-├── bettercompass-plus-V0.43.5.zip   <- the previous release
-├── bettercompass-plus-V0.43.6.zip   <- the current one
-└── bettercompass-plus/               <- an OLD snapshot (v0.35.0 era). Not the working copy.
+└── releases/                       <- every release zip (not in git)
+    └── bettercompass-plus-v0.54.4.zip   <- the current one
 ```
 
-The release zips are built **into the parent folder**, one level above the
+The release zips are built **into `../releases/`**, one level above the
 repository, so they do not end up inside the next zip.
 
 ### The git remote
@@ -125,7 +124,7 @@ numbers.
 
 | Path | What it is |
 |---|---|
-| `../bettercompass-plus-VX.Y.Z.zip` | The built releases. |
+| `../releases/bettercompass-plus-vX.Y.Z.zip` | The built releases. |
 | `https://github.com/isoavocado/bettercompass-plus/releases` | The same zips, with the notes. |
 | `~/.clinerules` | Cline's own rules, if any. |
 | `/tmp/rel/`, `/tmp/rel39/`, `/tmp/rel40/`, `/tmp/rel41/` | Scratch folders used to build the zips. Disposable. |
@@ -186,7 +185,7 @@ It is a **content-script extension**, not a page-styled overlay:
 ## 2. Quick start
 
 ```bash
-cd /home/benb/Documents/Codes/compass-timetable-v0_35_0/compass-timetable
+cd /home/benb/Documents/Codes/compass-timetable-v0_35_0/bettercompass-plus
 
 # checks (always run these before shipping)
 for f in content/*.js; do node --check "$f"; done
@@ -211,12 +210,12 @@ Everything is pushed, so it is one command:
 
 ```bash
 cd /home/benb/Documents/Codes/compass-timetable-v0_35_0
-mkdir -p compass-timetable
-cd compass-timetable
+mkdir -p bettercompass-plus
+cd bettercompass-plus
 git clone https://github.com/isoavocado/bettercompass-plus.git .
 ```
 
-The release zips in the parent folder are not in git, so copy them back from
+The release zips in `../releases/` are not in git, so copy them back from
 there (or download them from the GitHub releases page).
 
 
@@ -557,7 +556,7 @@ be no `.lg-layer` in the page.
   `:host([data-refract-live])` rules in step with `refract.js`.
 - **Changelog entries:** the title is the bare version number. No em dashes,
   no "(like macOS)" asides.
-- **Release zips** are named `bettercompass-plus-VX.Y.Z.zip` and carry the
+- **Release zips** are named `bettercompass-plus-vX.Y.Z.zip` and carry the
   version in `manifest.json`.
 - **The version lives in two places:** `manifest.json` and the top entry of
   `CHANGELOG` in `content/changelog.js`. The "Installed" badge compares them,
@@ -592,7 +591,7 @@ All are same-origin POSTs with `credentials: 'same-origin'`.
 ## 10. Releasing
 
 ```bash
-cd /home/benb/Documents/Codes/compass-timetable-v0_35_0/compass-timetable
+cd /home/benb/Documents/Codes/compass-timetable-v0_35_0/bettercompass-plus
 
 # 1. checks
 for f in content/*.js; do node --check "$f"; done
@@ -619,7 +618,7 @@ python3 - <<'PY'
 import subprocess, pathlib, zipfile
 repo = pathlib.Path('.')
 stage = pathlib.Path('/tmp/rel/stage'); stage.mkdir(parents=True, exist_ok=True)
-out = pathlib.Path('../bettercompass-plus-VX.Y.Z.zip')
+out = pathlib.Path('../releases/bettercompass-plus-vX.Y.Z.zip')
 files = subprocess.run(['git','ls-tree','-r','--name-only','vX.Y.Z'],
                        capture_output=True, text=True).stdout.split()
 files = [f for f in files if not f.startswith('tools/')]
@@ -631,10 +630,10 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         z.write(stage / name, name)
 print(len(files), 'files')
 PY
-unzip -t ../bettercompass-plus-VX.Y.Z.zip | tail -1
+unzip -t ../releases/bettercompass-plus-vX.Y.Z.zip | tail -1
 
 # 6. the release
-gh release create vX.Y.Z ../bettercompass-plus-VX.Y.Z.zip \
+gh release create vX.Y.Z ../releases/bettercompass-plus-vX.Y.Z.zip \
   --title "vX.Y.Z" --notes-file /tmp/notes.md --latest
 
 # 7. check it

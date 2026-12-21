@@ -111,7 +111,7 @@ const demoBanner = () => ({ d: 'assetPath/Pix/ActivityHeader/Art.svg' });
 const demoClassNews = () => [
   { feedItemId: 9001, title: 'Demo class news', itemContent: '<p>This is demo class news.</p>', createdTimestamp: today.toISOString(), start: today.toISOString(), viewCount: 3, userIdCreator: 901, overrideCreatorName: 'Demo Teacher', tags: [], isRead: false, isSaved: false, canComment: false, canReact: false, commentCount: 0, comments: [], reactionCount: [], attachments: [], poll: null, chronicleEntryId: null, feedItemIdParent: null, feedItems: null, sourceSchoolId: null },
 ];
-const demoUserDetails = () => ({ userId: 1, userFirstName: 'Demo', userLastName: 'Student', userPreferredName: 'Demo', userDisplayCode: '139995', userYearLevel: 'Year 9', userYearLevelId: 9, userFormGroup: '9A', userCampus: 'Main campus', userHouse: 'Blue', userHouseColour: '#2951a5', userPhotoPath: '' });
+const demoUserDetails = () => ({ userId: 1, userFirstName: 'Demo', userLastName: 'Student', userPreferredName: 'Demo', userDisplayCode: '100001', userYearLevel: 'Year 9', userYearLevelId: 9, userFormGroup: '9A', userCampus: 'Main campus', userHouse: 'Blue', userHouseColour: '#2951a5', userPhotoPath: '' });
 const demoApprovals = () => ({ total: 0, data: [] });
 const demoReports = () => [];
 

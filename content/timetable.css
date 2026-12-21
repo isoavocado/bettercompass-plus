@@ -1337,14 +1337,13 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 .grade-meta { font-size: calc(12px * var(--fs, 14) / 14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grades-foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: calc(12px * var(--fs, 14) / 14); }
 
-/* real refraction: one document-sized canvas (in the background layer, wrapped in .lg-wrap) draws the glass.
-   While scrolling, the canvas is only translated on the compositor — the shader is not re-run per frame.
-   .lg-wrap clips it to the scroll area's visible box and carries the same soft-edge fade .main has. */
+/* real refraction: one viewport-sized canvas (in the background layer, wrapped in .lg-wrap) draws the glass.
+   The canvas is redrawn in screen pixels while scrolling, so sticky panels and the sidebar stay correct too. */
 .lg-wrap { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.lg-layer { position: absolute; top: 0; left: 0; pointer-events: none; will-change: transform; }
-/* Only panels inside the scroll area that the WebGL layer actually drew go see-through. The nav and app bar
-   (outside .main) and any panel too big for the canvas (data-glass-css) keep their CSS frosted glass. */
-:host([data-refract][data-refract-live]) .main :is(.card:not(.in-widget), .glass):not([data-glass-css]) { background: transparent; backdrop-filter: none; }
+.lg-layer { position: absolute; top: 0; left: 0; pointer-events: none; }
+/* Only surfaces that the GPU layer actually drew go see-through: the page panels, the sidebar and the app bar.
+   Any panel too big for the canvas (data-glass-css) and floating windows/menus keep their CSS frosted glass. */
+:host([data-refract][data-refract-live]) :is(.main :is(.card:not(.in-widget), .glass, .task, .res-file, .res-head, .res-folder, .widget.w-bg-glass), .nav, .appbar):not([data-glass-css]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .set-diag { white-space: pre-wrap; font-family: ui-monospace, monospace; }
 
 /* user details (staff page rows + the "look up a user ID" card) */

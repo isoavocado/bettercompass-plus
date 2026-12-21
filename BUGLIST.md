@@ -230,7 +230,7 @@ await fetch('/Services/ChronicleV2.svc/GetUserChronicleFeedThin', {
   credentials: 'include',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
-    targetUserId: 11810,
+    targetUserId: 12345,
     startDate: '2026-01-01T00:00:00.000Z',
     endDate: '2026-12-31T12:59:59.000Z',
     filterCategoryIds: [-1],
