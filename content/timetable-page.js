@@ -11,8 +11,7 @@ function renderTimetablePage(container) {
   const ui = ttPageUi;
   if (!ui.anchor) ui.anchor = startOfDay(new Date());
   let seq = 0, dead = false;
-  container.classList.add('fill');            // the calendar fills the viewport instead of leaving a gap below
-  container.parentElement?.classList.add('page-fill');
+  container.classList.add('fill');            // the calendar fills the viewport height; the page keeps its normal margins and max width
 
   const page = el('div', 'tpg fill');
   const bar = el('div', 'tpg-bar');
@@ -71,16 +70,17 @@ function renderTimetablePage(container) {
     const events = await getEvents(mon, sun);
     if (dead || mine !== seq) return;
     const view = buildView(events, mon, sun, { skipWeekends: true });
-    // week view should always fill the viewport vertically, not inherit the widget's height
-    view.style.height = '100%'; view.style.minHeight = '100%';
+    // the week grid fills the viewport height through .tpg-body.fill > .tt (see timetable.css)
     body.replaceChildren(...notice(events), view);
     // If the week is taller than the viewport, tell the user there's more below.
+    // Compare the real layout heights rather than the scroller's scrollHeight: the page
+    // entrance briefly translates the page down, which made scrollHeight look too big and
+    // added the hint even when the whole week already fit on screen.
     requestAnimationFrame(() => {
       if (dead || mine !== seq) return;
-      const scroller = view.closest('.main');
-      if (scroller && scroller.scrollHeight > scroller.clientHeight + 1) {
-        const hint = el('div', 'tt-scroll-notice', 'Scroll to view more lessons');
-        view.appendChild(hint);
+      const heads = view.querySelector('.tt-heads'), grid = view.querySelector('.tt-main');
+      if (heads && grid && heads.offsetHeight + grid.offsetHeight > view.clientHeight + 1) {
+        view.appendChild(el('div', 'tt-scroll-notice', 'Scroll to view more lessons'));
       }
     });
   }

@@ -1909,6 +1909,9 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 /* the mode's content (the week grid, the month grid or the term grid) */
 .tpg-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .tpg-body.fill { flex: 1; min-height: 0; }
+/* week view: the timetable fills the remaining viewport height instead of stopping
+   at the height of its shortest lessons (the month grid already does the same) */
+.tpg-body.fill > .tt { flex: 1 1 auto; height: auto; min-height: 0; }
 .tpg-nav { display: flex; gap: 6px; }
 .tpg-label { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
 .tpg-label .wk { margin-right: 10px; font-size: calc(12px * var(--fs, 14) / 14); }

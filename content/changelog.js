@@ -6,6 +6,12 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.54.5', groups: [
+    { h: 'Fixed', items: [
+      '**Calendar week view fills the viewport:** the week timetable now stretches to the bottom of the screen instead of stopping at the height of its shortest lessons. The "Scroll to view more lessons" hint only shows when the week really is taller than the screen.',
+      '**Calendar page respects page margins and max width:** the calendar no longer forces itself edge-to-edge; it follows the Page margins and Max page width settings like every other page.',
+    ]},
+  ]},
   { v: '0.54.4', groups: [
     { h: 'Changed', items: [
       '**Liquid glass now uses WebGPU:** the refraction renderer runs on WebGPU when the browser supports it and falls back to WebGL automatically. The settings note shows which renderer is active.',
