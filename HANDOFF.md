@@ -29,7 +29,7 @@ together, how to debug it, and what is still open.
 │   └── tools/              <- the probe harness (development only, never shipped)
 │
 └── releases/                       <- every release zip (not in git)
-    └── bettercompass-plus-v0.54.5.zip   <- the current one
+    └── bettercompass-plus-v0.55.0.zip   <- the current one
 ```
 
 The release zips are built **into `../releases/`**, one level above the

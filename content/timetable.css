@@ -84,6 +84,26 @@
   transition: grid-template-columns .25s var(--ease);
 }
 .shell[hidden] { display: none; }
+/* drag handle on the sidebar's right edge: only where the sidebar is a vertical rail */
+.nav-resize {
+  position: absolute; top: var(--appbar-h); bottom: 0;
+  left: calc(var(--rail-w) - 5px); width: 10px; z-index: 35;
+  display: flex; align-items: center; justify-content: center;
+  cursor: col-resize; touch-action: none;
+}
+.nav-resize::after {
+  content: ""; width: 2px; height: 100%; border-radius: 999px; background: transparent;
+  transition: background .15s, width .15s, box-shadow .15s;
+}
+.nav-resize:hover::after, .nav-resize:focus-visible::after, .shell.resizing .nav-resize::after {
+  width: 3px; background: color-mix(in srgb, var(--accent) 65%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.nav-resize:focus-visible { outline: none; }
+.shell.resizing { transition: none; }
+.shell.nav-collapsed .nav-resize { display: none; }
+:host([data-layout="studio"]) .nav-resize,
+:host([data-layout="dock"]) .nav-resize { display: none; }
 .body { grid-area: body; display: flex; min-width: 0; min-height: 0; }
 
 .nav {
@@ -260,6 +280,7 @@
   .nav-group + .nav-group { padding: 0 0 0 8px; border-top: 0; border-left: 1px solid var(--page-line); }
   .nav > .nav-more-btn, .nav-item { flex: none; }
   .nav-toggle { display: none; }
+  .nav-resize { display: none; }
   .shell.nav-collapsed { grid-template-columns: minmax(0, 1fr); }
   .shell.nav-collapsed .lbl { display: inline; }
   .shell.nav-collapsed .nav-item { justify-content: flex-start; padding: 9px 12px; }
@@ -909,12 +930,68 @@
 /* sliding highlight behind the active sidebar page */
 .nav { position: relative; }
 .nav-item { position: relative; z-index: 1; }
-/* The pill moves with transform only. Its size is written inline (see placeNavPill), and
+/* The pill moves with translate only. Its size is written inline (see placeNavPill), and
    transitioning width/height re-ran layout on every nav change, so only the position slides. */
-.nav-pill { display: none; position: absolute; left: 0; top: 0; z-index: 0; border-radius: 10px; background: var(--accent); pointer-events: none;
-  transition: transform calc(.4s * var(--tk)) var(--ease), opacity .2s; }
-:host([data-navpill]) .nav-pill { display: block; }
-:host([data-navpill]) .nav-item.active { background: transparent; color: var(--on-accent, #fff); }
+.nav-pill { display: none; position: absolute; left: 0; top: 0; }
+
+/* Jelly sidebar. Every sidebar button is its own see-through pill (no outline); the label stays
+   still on hover, only its fill lightens. The active highlight is a solid accent slider bar,
+   slightly larger than the buttons, that grows smoothly when hovered and that you can drag
+   up and down the sidebar. It only wobbles while moving (jelly squash-and-stretch during the
+   drag, a springy scale wobble when it slides to a new page). Springiness and bounciness come
+   from the --jelly-* variables set in applySettingsToHost. */
+.nav .nav-item {
+  z-index: auto;                            /* no stacking context: the label can sit above the pill */
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 58%, transparent);
+}
+/* Labels and icons paint above the accent pill (z-index 2), so the active text is readable on the pill
+   and the other labels stay visible while the pill slides or is dragged past them. Clicks fall through
+   to the pill underneath so it can still be grabbed. */
+.nav .nav-item > :not(.ripple) { position: relative; z-index: 3; pointer-events: none; }
+.nav .nav-item:hover { background: color-mix(in srgb, var(--card) 74%, transparent); }
+:host([data-navpill]) .nav .nav-item.active { background: transparent; color: var(--on-accent, #fff); }
+:host(:not([data-navpill])) .nav .nav-item.active {
+  background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent);
+}
+:host([data-navpill]) .nav-pill {
+  display: block;
+  z-index: 2; pointer-events: auto; cursor: grab; touch-action: none;
+  border-radius: 999px; background: var(--accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent);
+  transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s,
+              scale calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1)),
+              rotate calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1));
+}
+:host([data-navpill]) .nav-pill.dragging {
+  cursor: grabbing;
+  transition: opacity .2s;                 /* translate/scale/rotate follow the pointer directly */
+}
+/* Hovering the pill grows it smoothly (no wobble): a plain eased scale transition that follows
+   the springiness/bounciness sliders. Wobble is kept for sliding and dragging only. */
+:host([data-navpill]) .nav-pill:hover:not(.dragging):not(.wobble) {
+  scale: calc(1.02 + .025 * var(--jelly-b, 1));
+  transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s,
+              scale calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.32, .72, 0, 1),
+              rotate calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.32, .72, 0, 1);
+}
+@keyframes nav-pill-wobble {
+  0% { scale: 1 1; }
+  22% { scale: calc(1 + .09 * var(--jelly-b, 1)) calc(1 - .12 * var(--jelly-b, 1)); }
+  46% { scale: calc(1 - .06 * var(--jelly-b, 1)) calc(1 + .08 * var(--jelly-b, 1)); }
+  70% { scale: calc(1 + .035 * var(--jelly-b, 1)) calc(1 - .035 * var(--jelly-b, 1)); }
+  100% { scale: 1 1; }
+}
+:host([data-navpill]) .nav-pill.wobble {
+  animation: nav-pill-wobble calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.3, .7, .3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :host([data-navpill]) .nav-pill {
+    transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s;
+  }
+  :host([data-navpill]) .nav-pill.wobble { animation: none; }
+  :host([data-navpill]) .nav-pill:hover:not(.dragging):not(.wobble) { scale: none; }
+}
 
 /* floating glow shapes, cursor glow, parallax, smooth scrolling */
 .bg-orbs { display: none; position: absolute; inset: 0; pointer-events: none; }
@@ -2114,7 +2191,6 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 :host([data-layout="dock"]) .nav-group + .nav-group { padding: 0 0 0 8px; border-top: 0; border-left: 1px solid var(--page-line); }
 :host([data-layout="dock"]) .nav > .nav-more-btn { flex: none; }
 :host([data-layout="dock"]) .nav-item { border-radius: 999px; padding: 8px 14px; white-space: nowrap; flex: none; }
-:host([data-layout="dock"]) .nav-pill { border-radius: 999px; }
 :host([data-layout="dock"]) .nav-toggle { display: none; }    /* collapsing a bottom bar makes no sense */
 :host([data-layout="dock"]) .shell.nav-collapsed .lbl { display: inline; }
 :host([data-layout="dock"]) .page { --page-max: 1280px; }

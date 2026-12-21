@@ -6,6 +6,11 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.55.0', groups: [
+    { h: 'Changed', items: [
+      '**Redesigned animations on the sidebar:** the active highlight is now a solid pill you can drag and throw up and down the sidebar with springy motion, sidebar buttons are see-through pills, and the sidebar edge can be dragged to resize it.',
+    ]},
+  ]},
   { v: '0.54.5', groups: [
     { h: 'Fixed', items: [
       '**Calendar week view fills the viewport:** the week timetable now stretches to the bottom of the screen instead of stopping at the height of its shortest lessons. The "Scroll to view more lessons" hint only shows when the week really is taller than the screen.',

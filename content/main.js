@@ -302,6 +302,8 @@
       else if (ui.moreMenu.classList.contains('open')) moreMenuPlace();
     }
     refreshIcons(host.shadowRoot);          // nav, brand, More items and page icons follow the icon style
+    ui.shell.style.setProperty('--rail-w', settings.nav.width + 'px');
+    ui.navResize?.setAttribute('aria-valuenow', String(settings.nav.width));
     const c = settings.nav.collapsed;
     ui.shell.classList.toggle('nav-collapsed', c);
     ui.navToggle.querySelector('.ico').textContent = c ? '»' : '«';
@@ -357,6 +359,7 @@
       const nav = el('aside', 'nav');
       nav.setAttribute('aria-label', 'Pages');
       nav.append(el('div', 'nav-pill'));
+      setupNavPillDrag(nav);
       const buttonById = new Map(VIEWS.map(v => {
         const b = el('button', 'nav-item');
         b.append(iconNode(v.icon), el('span', 'lbl', v.label));
@@ -832,8 +835,17 @@
       bgEl.append(el('div', 'bg-img'), orbs, el('div', 'bg-dim'));
       bgEl.hidden = true;
 
+      const navResize = el('div', 'nav-resize');
+      navResize.setAttribute('role', 'separator');
+      navResize.setAttribute('aria-orientation', 'vertical');
+      navResize.setAttribute('aria-label', 'Resize sidebar');
+      navResize.setAttribute('aria-valuemin', String(SETTING_LIMITS.navWidth[0]));
+      navResize.setAttribute('aria-valuemax', String(SETTING_LIMITS.navWidth[1]));
+      navResize.title = 'Drag to resize the sidebar';
+      navResize.tabIndex = 0;
+
       const shellEl = el('div', 'shell');
-      shellEl.append(appbar, nav, body);
+      shellEl.append(appbar, nav, navResize, body);
       shellEl.hidden = true;
 
       fab = el('button', 'fab', 'Custom view');
@@ -865,11 +877,61 @@
       document.addEventListener('click', onStudioOutside);
       function onWindowResize() { if (ui?.moreMenu?.classList.contains('open')) moreMenuPlace(); }
       window.addEventListener('resize', onWindowResize);
+      shellEl.addEventListener('transitionend', e => {
+        if (e.propertyName === 'grid-template-columns' && !shellEl.classList.contains('resizing')) placeNavPill(ui?.nav);
+      });
       ui = {
-        shell: shellEl, bg: bgEl, appbar, nav, title, sub, main, page, pageHead, pageBody, pageActions,
+        shell: shellEl, bg: bgEl, appbar, nav, navResize, title, sub, main, page, pageHead, pageBody, pageActions,
         appToggle, search, navButtons, navToggle, navGroups, moreBtn, moreMenu, moreMenuIn, studioMenus,
         sessionSlot, appbarTitle, pageHeading,
       };
+      // Drag the sidebar's right edge to resize it. The width is saved in nav.width (CSS px, so
+      // the UI scale is divided out of the pointer movement), clamped to SETTING_LIMITS.navWidth.
+      let navResizeDrag = null;
+      const setNavWidth = (w, commit) => {
+        const [minW, maxW] = SETTING_LIMITS.navWidth;
+        const width = Math.max(minW, Math.min(maxW, Math.round(w)));
+        settings.nav.width = width;
+        ui.shell.style.setProperty('--rail-w', width + 'px');
+        ui.navResize.setAttribute('aria-valuenow', String(width));
+        placeNavPill(ui.nav);
+        if (ui.moreMenu?.classList.contains('open')) moreMenuPlace();
+        if (commit) {
+          saveSettings();
+          // keyboard/double-click resizes animate the grid column, so keep the pill's width in step
+          const end = performance.now() + 360;
+          const step = () => { if (performance.now() < end) { placeNavPill(ui.nav); requestAnimationFrame(step); } };
+          requestAnimationFrame(step);
+        }
+      };
+      navResize.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || ui.shell.classList.contains('nav-collapsed') || !navResize.getClientRects().length) return;
+        e.preventDefault();
+        const z = parseFloat(getComputedStyle(ui.shell).getPropertyValue('--z')) || 1;
+        navResizeDrag = { id: e.pointerId, x: e.clientX, w: settings.nav.width, z };
+        ui.shell.classList.add('resizing');
+        try { navResize.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      window.addEventListener('pointermove', e => {
+        if (!navResizeDrag || e.pointerId !== navResizeDrag.id) return;
+        setNavWidth(navResizeDrag.w + (e.clientX - navResizeDrag.x) / navResizeDrag.z, false);
+      });
+      const endNavResize = e => {
+        if (!navResizeDrag || (e && e.pointerId !== undefined && e.pointerId !== navResizeDrag.id)) return;
+        navResizeDrag = null;
+        ui.shell.classList.remove('resizing');
+        saveSettings();
+        placeNavPill(ui.nav);
+      };
+      window.addEventListener('pointerup', endNavResize);
+      window.addEventListener('pointercancel', endNavResize);
+      navResize.addEventListener('keydown', e => {
+        const step = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
+        if (!step || ui.shell.classList.contains('nav-collapsed')) return;
+        e.preventDefault();
+        setNavWidth(settings.nav.width + step, true);
+      });
+      navResize.addEventListener('dblclick', () => setNavWidth(SETTINGS_DEFAULT.nav.width, true));
       root.append(style, bgEl, shellEl, fab, moreMenu);   // the dropdown lives outside the scaled .shell, so nothing clips it
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();

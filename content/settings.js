@@ -63,7 +63,7 @@ const SETTINGS_DEFAULT = {
       cardHover: 'lift',       // none | lift | scale | tilt
       tilt: 8,                 // degrees for the tilt hover
       buttons: 'both',         // none | press | fill | both
-      ripple: false, navPill: true, smooth: true,
+      ripple: false, navPill: true, navSpring: 50, navBounce: 50, smooth: true,
       windowAnim: 'pop',       // none | pop | slide | zoom
       orbs: false, orbSpeed: 100, orbOpacity: 28,
       glow: false, glowSize: 220, glowIntensity: 18, glowColor: 'white',    // white | accent | #rrggbb
@@ -86,7 +86,7 @@ const SETTINGS_DEFAULT = {
     cancelled: 'grey',         // grey | hide | normal
     tint: 35,                  // card colour strength, %
   },
-  nav: { hidden: [], collapsed: false, order: [] },   // visibility, icon-only rail, and optional pinned-page order
+  nav: { hidden: [], collapsed: false, order: [], width: 232 },   // visibility, icon-only rail, pinned-page order, sidebar width in px
   sound: {
     on: false, volume: 40, pack: 'soft',          // soft | retro | none; per-effect switches below
     effects: { click: true, nav: true, window: true, toggle: true, expand: true, success: true, error: true, notify: true },
@@ -106,7 +106,7 @@ const NAV_VIEW_IDS = new Set(NAV_VIEW_ORDER);
 const SETTING_LIMITS = {
   fontSize: [11, 22], scale: [70, 150], radius: [0, 24],
   pxPerHour: [30, 240], minPxPerHour: [20, 120], startHour: [0, 23], endHour: [1, 24],
-  minGapMin: [5, 60], tint: [0, 100],
+  minGapMin: [5, 60], tint: [0, 100], navWidth: [160, 420],
   bgBlur: [0, 40], bgDim: [0, 80],
   pageMargin: [0, 48], pageGap: [0, 48], pageMaxWidth: [0, 2000],
 };
@@ -136,7 +136,7 @@ const FX_SCHEMA = {
   pageEnter: ['enum', ['none', 'fade', 'rise', 'scale', 'blur', 'slide']],
   cardHover: ['enum', ['none', 'lift', 'scale', 'tilt']], tilt: ['num', 2, 20],
   buttons: ['enum', ['none', 'press', 'fill', 'both']],
-  ripple: ['bool'], navPill: ['bool'], smooth: ['bool'],
+  ripple: ['bool'], navPill: ['bool'], navSpring: ['num', 0, 100], navBounce: ['num', 0, 100], smooth: ['bool'],
   windowAnim: ['enum', ['none', 'pop', 'slide', 'zoom']],
   orbs: ['bool'], orbSpeed: ['num', 25, 300], orbOpacity: ['num', 5, 60],
   glow: ['bool'], glowSize: ['num', 60, 500], glowIntensity: ['num', 3, 60], glowColor: ['color'],
@@ -241,6 +241,7 @@ function sanitiseSettings(raw) {
   const savedOrder = Array.isArray(raw.nav?.order)
     ? raw.nav.order.filter(x => NAV_VIEW_IDS.has(x)) : [];
   out.nav.order = [...new Set([...savedOrder, ...NAV_VIEW_ORDER])];
+  out.nav.width = num(raw.nav?.width, 'navWidth', out.nav.width);
   out.advanced.demo = bool(raw.advanced?.demo, out.advanced.demo);
   return out;
 }
@@ -396,6 +397,13 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   vars['--tk'] = String(100 / F.speed);                       // duration multiplier
   vars['--ease'] = EASE[F.feel];
   vars['--stagger'] = F.stagger + 'ms';
+  // Jelly sidebar: springiness sets how quickly it moves and settles, bounciness how far it
+  // stretches, bounces and overshoots. Both scale around the default of 50.
+  const jellySpring = 0.25 + (F.navSpring / 50) * 0.75;
+  vars['--jelly-slide'] = (0.42 / jellySpring).toFixed(3) + 's';
+  vars['--jelly-back'] = (0.55 / jellySpring).toFixed(3) + 's';
+  vars['--jelly-b'] = (F.navBounce / 50).toFixed(2);
+  vars['--jelly-spring'] = `cubic-bezier(.34, ${(1 + F.navBounce / 100 * 1.12).toFixed(2)}, .64, 1)`;
   vars['--orb-speed'] = String(100 / F.orbSpeed);
   vars['--orb-op'] = String(F.orbOpacity / 100);
   vars['--glow-size'] = F.glowSize + 'px';

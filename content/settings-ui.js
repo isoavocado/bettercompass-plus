@@ -236,7 +236,7 @@ function renderSettings(container, ctx) {
   buildTab = 'motion';
   const F = A().fx;
   const mo = section('Motion & effects', 'Make the interface feel fluid. All of this works with or without Liquid glass, and is switched off by your system’s “reduce motion” setting.');
-  const moCtl = { tilt: [], orbs: [], glow: [], squish: [] };
+  const moCtl = { tilt: [], orbs: [], glow: [], squish: [], jelly: [] };
   slider(mo, 'Animation speed', F, 'speed', [25, 250, 5], v => `${v}%`);
   select(mo, 'Feel', F, 'feel', [['ios', 'iOS (smooth deceleration)'], ['spring', 'Spring (slight overshoot)'], ['bouncy', 'Bouncy'], ['smooth', 'Smooth'], ['snappy', 'Snappy'], ['linear', 'Linear']]);
   select(mo, 'Page entrance', F, 'pageEnter', [['none', 'None'], ['fade', 'Fade'], ['rise', 'Rise'], ['scale', 'Scale up'], ['blur', 'Blur in'], ['slide', 'Slide in']]);
@@ -248,7 +248,7 @@ function renderSettings(container, ctx) {
   select(mo, 'Buttons', F, 'buttons', [['none', 'Plain'], ['press', 'Squish when pressed'], ['fill', 'Fill with accent on hover'], ['both', 'Both']]);
   select(mo, 'Windows and menus open with', F, 'windowAnim', [['none', 'No animation'], ['pop', 'Pop'], ['slide', 'Slide'], ['zoom', 'Zoom']]);
   const moChecks = el('div', 'set-checks');
-  toggle(moChecks, 'Sliding sidebar highlight', F, 'navPill', () => placeNavPill(root.querySelector('.nav')));
+  toggle(moChecks, 'Sliding sidebar highlight', F, 'navPill', () => { syncAll(); placeNavPill(root.querySelector('.nav')); });
   toggle(moChecks, 'Click ripple on buttons', F, 'ripple');
   toggle(moChecks, 'Ring spreads from where you press a card', F, 'shockwave');
   toggle(moChecks, 'Smooth scrolling', F, 'smooth');
@@ -256,6 +256,8 @@ function renderSettings(container, ctx) {
   toggle(moChecks, 'Floating glow shapes', F, 'orbs', () => syncAll());
   toggle(moChecks, 'Cursor glow on cards', F, 'glow', () => syncAll());
   mo.append(moChecks);
+  moCtl.jelly.push(slider(mo, 'Sidebar springiness', F, 'navSpring', [0, 100], v => `${v}%`));
+  moCtl.jelly.push(slider(mo, 'Sidebar bounciness', F, 'navBounce', [0, 100], v => `${v}%`));
   moCtl.orbs.push(slider(mo, 'Shape speed', F, 'orbSpeed', [25, 300, 5], v => `${v}%`));
   moCtl.orbs.push(slider(mo, 'Shape opacity', F, 'orbOpacity', [5, 60], v => `${v}%`));
   moCtl.glow.push(slider(mo, 'Glow size', F, 'glowSize', [60, 500, 10], v => `${v}px`));
@@ -280,6 +282,7 @@ function renderSettings(container, ctx) {
     for (const c of moCtl.orbs) c.disabled = !F.orbs;
     for (const c of moCtl.glow) c.disabled = !F.glow;
     for (const c of moCtl.squish) c.disabled = F.squish === 'off';
+    for (const c of moCtl.jelly) c.disabled = !F.navPill;
     const backendName = refractState.backend === 'webgpu' ? 'WebGPU' : refractState.backend === 'webgl' ? 'WebGL (fallback)' : 'WebGPU with WebGL fallback';
     refractNote.textContent = refractState.failed
       ? `Refraction was switched off because: ${refractState.error || 'no GPU glass renderer is available'}. Plain frosted glass is used instead.`

@@ -329,15 +329,195 @@ function fxEnter(main) {
   }, 1800 * (100 / F.speed));
 }
 
+// Restarts the springy squash-and-stretch wobble on the active highlight.
+function wobbleNavPill(pill) {
+  const host = pill?.getRootNode?.()?.host;
+  if (!host?.hasAttribute('data-navpill')) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  pill.classList.remove('wobble');
+  void pill.offsetWidth;                                  // restart the animation
+  pill.classList.add('wobble');
+}
+
 // Slides the accent highlight to the active sidebar item.
 // The pill's size is written straight away (it follows the item), but only its position
 // is animated: width and height are layout, so transitioning them re-laid-out the sidebar
-// on every nav change. The pill slides with transform, which is compositor-only.
+// on every nav change. The pill slides with translate, which is compositor-only.
 function placeNavPill(nav) {
   const pill = nav?.querySelector('.nav-pill'), item = nav?.querySelector('.nav-item.active');
   if (!pill) return;
+  if (pill.classList.contains('dragging')) return;       // the pointer owns the pill mid-drag
   // the studio layout hides the sidebar, so there is nothing to slide the pill to
-  if (!item || item.hidden || !nav.getClientRects().length) { pill.style.opacity = '0'; return; }
+  if (!item || item.hidden || !nav.getClientRects().length) { pill.style.opacity = '0'; pill._placed = false; return; }
   pill.style.opacity = '1';
-  Object.assign(pill.style, { width: item.offsetWidth + 'px', height: item.offsetHeight + 'px', transform: `translate(${item.offsetLeft}px, ${item.offsetTop}px)` });
+  // The bar is 4px bigger than the button on every side, so it reads as a pill sitting on
+  // the buttons rather than a fill inside one.
+  const grow = 4;
+  const x = item.offsetLeft - grow, y = item.offsetTop - grow;
+  const w = item.offsetWidth + grow * 2, h = item.offsetHeight + grow * 2;
+  const moved = pill._placed && (pill._x !== x || pill._y !== y);
+  Object.assign(pill.style, { width: w + 'px', height: h + 'px', translate: `${x}px ${y}px` });
+  pill._x = x; pill._y = y; pill._placed = true;
+  const skip = pill._skipWobble; pill._skipWobble = false;
+  if (moved && !skip) wobbleNavPill(pill);            // only wobble when it lands on another button
+}
+
+// Lets you drag the active highlight bar up and down the sidebar. It stretches and tilts like
+// jelly while dragged; when you let go it keeps its momentum and smoothly springs back to where
+// you released it, then opens the closest sidebar button. Only active while data-navpill is on.
+function setupNavPillDrag(nav) {
+  const pill = nav?.querySelector('.nav-pill');
+  if (!pill || pill._dragReady) return;
+  pill._dragReady = true;
+  let drag = null, coast = null, raf = 0, coastRaf = 0;
+  const enabled = () => !!nav.getRootNode()?.host?.hasAttribute('data-navpill');
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const items = () => [...nav.querySelectorAll('.nav-item[data-id]')].filter(b => !b.hidden && b.getClientRects().length);
+  const hostY = clientY => clientY - nav.getBoundingClientRect().top + nav.scrollTop;
+  // Slider values around their 50% defaults: b scales stretch and bounce, sf scales speed.
+  const feel = () => { const F = fx(); return { F, b: F.navBounce / 50, sf: 0.25 + (F.navSpring / 50) * 0.75 }; };
+  // Stretch and tilt the pill like jelly. vel is px/ms; st.s is the smoothed stretch.
+  const shape = (now, vel, st, b, sf) => {
+    const target = Math.max(-0.28, Math.min(0.28, vel * 0.12 * b));
+    st.s += (target - st.s) * Math.min(.85, 0.32 * sf);
+    const shiver = Math.sin(now / 42) * Math.abs(st.s) * 0.35;
+    const m = Math.abs(st.s) + Math.abs(shiver);
+    pill.style.scale = `${(1 - m * 0.65).toFixed(3)} ${(1 + m * 1.3).toFixed(3)}`;
+    pill.style.rotate = `${Math.max(-6, Math.min(6, vel * 2.4 * b + shiver * 20)).toFixed(2)}deg`;
+  };
+  // Let go of the pill: it is no longer dragged and its shape springs back via CSS.
+  const release = () => {
+    pill.classList.remove('dragging');
+    pill.style.scale = ''; pill.style.rotate = '';
+  };
+
+  const tick = () => {
+    raf = 0;
+    if (!drag) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.t);
+    drag.vel += ((drag.y - drag.lastY) / dt - drag.vel) * 0.35;      // px per ms
+    drag.lastY = drag.y; drag.t = now;
+    if (!calm()) { const { b, sf } = feel(); shape(now, drag.vel, drag, b, sf); }
+    raf = requestAnimationFrame(tick);
+  };
+
+  const onMove = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) drag.moved = true;
+    const y = Math.max(drag.minY, Math.min(drag.maxY, hostY(e.clientY) - drag.offY));
+    drag.y = y;
+    pill.style.translate = `${drag.x}px ${y}px`;
+  };
+  // The sidebar button closest to a pill top at y.
+  const nearest = y => {
+    const centre = y + pill.offsetHeight / 2;
+    let best = null, bestD = Infinity;
+    for (const b of items()) {
+      const dist = Math.abs(b.offsetTop + b.offsetHeight / 2 - centre);
+      if (dist < bestD) { bestD = dist; best = b; }
+    }
+    return best;
+  };
+  // Open the page of that button. The page switches at once, even if the pill is still flying.
+  const open = best => {
+    const cur = nav.querySelector('.nav-item.active[data-id]');
+    if (best && best !== cur) {
+      pill._skipWobble = true;
+      best.click();
+      // If the click did not re-place the pill (e.g. Settings opens the drawer), put it back.
+      if (pill._skipWobble) { pill._skipWobble = false; placeNavPill(nav); }
+    } else {
+      placeNavPill(nav);
+    }
+  };
+  // Put the pill back on the button closest to y and open its page.
+  const settle = y => { release(); open(nearest(y)); };
+
+  // After release the pill rides one damped spring back to where the pointer let go: the throw
+  // speed carries it past the release point, then it glides back without stopping in between.
+  // It bounces off the ends of the list and settles on the button closest to the release point.
+  // Springiness sets the pace (natural frequency), bounciness the damping ratio (overshoot).
+  const coastStep = now => {
+    coastRaf = 0;
+    if (!coast) return;
+    const dt = Math.min(32, Math.max(1, now - coast.t));
+    coast.t = now;
+    const { F, b, sf } = feel();
+    const w = 2 * Math.PI * (0.8 + (F.navSpring / 100) * 1.2);   // natural frequency, Hz: fast return
+    const zeta = 1 - (F.navBounce / 100) * 0.7;                  // damping ratio: one overshoot, not a long wobble
+    const k = w * w, c = 2 * zeta * w;
+    const rest = 0.15 + 0.25 * b;                                // how much speed comes back off an end
+    let y = coast.y, v = coast.v * 1000, D = dt / 1000;          // y in px, v in px per second
+    for (let t = 0; t < D; t += 1 / 240) {
+      const h = Math.min(1 / 240, D - t);
+      v += (-k * (y - coast.originY) - c * v) * h;
+      y += v * h;
+      if (y < coast.minY) { y = coast.minY + (coast.minY - y) * rest; v = Math.abs(v) * rest; }
+      else if (y > coast.maxY) { y = coast.maxY - (y - coast.maxY) * rest; v = -Math.abs(v) * rest; }
+    }
+    coast.y = y;
+    coast.v = v / 1000;
+    pill.style.translate = `${coast.x}px ${y}px`;
+    if (!calm()) shape(now, coast.v, coast, b, sf);
+    if ((Math.abs(y - coast.originY) < 0.4 && Math.abs(coast.v) < 0.015) || now - coast.start > 5000) {
+      const endY = coast.originY;
+      coast = null; settle(endY); return;
+    }
+    coastRaf = requestAnimationFrame(coastStep);
+  };
+
+  const finish = e => {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const d = drag; drag = null;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', finish);
+    window.removeEventListener('pointercancel', finish);
+    if (e && e.type !== 'pointerup') { release(); placeNavPill(nav); return; }
+    const cur = nav.querySelector('.nav-item.active[data-id]');
+    if (!d.moved) {
+      release();
+      if (cur) cur.click(); else placeNavPill(nav);
+      return;
+    }
+    if (!calm() && Math.abs(d.vel) > 0.08) {                   // a real throw: spring from release
+      const t0 = performance.now();
+      coast = { x: d.x, y: d.y, v: d.vel, originY: d.y, minY: d.minY, maxY: d.maxY,
+                s: d.s, t: t0, start: t0 };
+      coastRaf = requestAnimationFrame(coastStep);
+      open(nearest(d.y));                                     // switch the page now, do not wait for the spring
+      return;
+    }
+    settle(d.y);
+  };
+
+  pill.addEventListener('pointerdown', e => {
+    if (!enabled() || drag || (e.button !== undefined && e.button !== 0)) return;
+    const cur = nav.querySelector('.nav-item.active[data-id]');
+    const targets = items();
+    if (!cur || !pill._placed || !targets.length) return;
+    e.preventDefault();
+    pill.classList.remove('wobble');
+    pill.style.scale = ''; pill.style.rotate = '';
+    pill.classList.add('dragging');
+    const y = coast ? coast.y : pill._y;                      // catch the pill mid-flight
+    if (coast) { if (coastRaf) cancelAnimationFrame(coastRaf); coast = null; coastRaf = 0; }
+    const h = pill.offsetHeight;
+    const first = targets[0], last = targets[targets.length - 1];
+    drag = {
+      id: e.pointerId, x: pill._x, y, offY: hostY(e.clientY) - y,
+      minY: first.offsetTop - 4, maxY: Math.max(first.offsetTop - 4, last.offsetTop + last.offsetHeight + 4 - h),
+      startX: e.clientX, startY: e.clientY, moved: false,
+      vel: 0, s: 0, lastY: y, t: performance.now(),
+    };
+    try { pill.setPointerCapture(e.pointerId); } catch (err) {}
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    raf = requestAnimationFrame(tick);
+  });
+  pill.addEventListener('lostpointercapture', () => { if (drag) finish({ pointerId: drag.id, type: 'pointercancel' }); });
+  // Drop the wobble class when the animation ends, so the hover grow can play again afterwards.
+  pill.addEventListener('animationend', e => { if (e.animationName === 'nav-pill-wobble') pill.classList.remove('wobble'); });
 }
