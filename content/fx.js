@@ -1,11 +1,18 @@
 // Motion & effects engine: cursor glow, 3D tilt, click ripple, parallax, page entrance, sliding nav highlight.
 // The look is CSS (timetable.css) keyed off attributes that applySettingsToHost() sets; this file does the parts CSS can't.
 // Parallax/glow ideas adapted from the Liquid Glass Framework (MIT) - see THIRD_PARTY_NOTICES.md.
-const FX_TILT = '.card:not(.in-widget), .feed-item, .staff-row, .class-card';     // everything that can tilt (home widgets too)
+// Newer feature cards and panels (docs, health, classes, reports, events, etc.) share the same motion
+// selectors as styles/glass-surfaces.json so they follow the hover, press, glow and flair settings.
+const FX_PAGE_CARDS = '.feed-item, .staff-row, .class-card, .class-news-item, .chron-entry, .doc-tree-wrap, .doc-preview-wrap, .res-tree > .res-folder, .classes-groups, .subject-body, .health-stat, .health-row, .health-original, .health-original-row, .ev-panel, .planner-col, .planner-card, .room, .lw-card, .feed-index, .feed-reader-item, .wsettings, .toast';
+const FX_CARDS = '.card:not(.in-widget, .widget), ' + FX_PAGE_CARDS;
+const FX_ROWS = '.tg-head, .doc-row, .ev-row, .rep-row, .lesson-row, .notify-row, .notify-item, .react-btn, .chron-top, .set-tab, .pal-mode, .pal-scheme, .pal-seed, .group-row, .tpg-num, .tpg-item, .tpg-day, .tpg-more, .cl-head, .room-head, .feed-index-item, .res-head, .res-file, .health-sum, .health-original-sum, .subject-row';
+const FX_TILT = '.card:not(.in-widget), ' + FX_PAGE_CARDS;   // home widgets tilt too (hover lift/scale leaves them be)
+const FX_GLOW = FX_TILT + ', .win';
+const FX_RIPPLE = '.btn, .nav-item, .app-icon-btn, .nav-quick-btn, .studio-group-btn, .profile-menu-item, .bc-palette-result, .search-result, .customise-btn, .class-news-item, ' + FX_ROWS;
 const TILT_FULL_EDGE = 260;           // px: a card this size or smaller tilts by the full amount, bigger ones proportionally less
 const noTilt = el => el.closest('.editing, .reordering, .arranging') || el.classList.contains('dragging');
 const fx = () => settings.appearance.fx;
-const FX_STAGGER = '.widgets, .settings-page, .att-page, .feed, .tasks-list, .staff-list, .classes-grid';
+const FX_STAGGER = '.widgets, .settings-page, .att-page, .feed, .feed-index, .tasks-list, .staff-list, .classes-grid, .ev-list, .rep-list, .notify-list, .health-list, .doc-list, .cl-list, .news-columns, .planner-cols, .tpg-body';
 
 // Content fades out where it scrolls off the bottom, instead of being cut by a hard line.
 // Only at the ends that actually have more content: at rest nothing is faded.
@@ -29,7 +36,7 @@ const SQUISH = {
   stretch: { k: 200, c: 13, press: .02,  follow: .11,  rot: 0,   st: 1.5 },
   wobble:  { k: 190, c: 7,  press: .03,  follow: .02,  rot: 3.2, st: .3 },
 };
-const SQUISH_TARGET = '.card, .feed-item, .staff-row, .class-card';
+const SQUISH_TARGET = '.card, ' + FX_CARDS + ', ' + FX_ROWS;
 const SQUISH_SKIP = 'button, a, input, select, textarea, label, summary, [contenteditable], .whandle, .wresize, .wedit, .win-grip, .range-slider';
 
 function initSquish(root) {
@@ -114,7 +121,7 @@ function initSquish(root) {
     if (!card || card.closest('.editing, .reordering, .arranging') || card.classList.contains('dragging')) return;
     for (const n of path) {                                    // pressing a real control: no squish
       if (n === card) break;
-      if (n.matches?.(SQUISH_SKIP)) return;
+      if (n.matches?.(SQUISH_SKIP) && !n.matches?.('.class-news-head')) return;
     }
     const r = card.getBoundingClientRect();
     if (F.shockwave) ring(card, e, r);
@@ -165,7 +172,7 @@ function initFx(root, scroller) {
   const onMove = e => {
     const F = fx();
     const t = F.cardHover === 'tilt' ? e.target?.closest?.(FX_TILT) ?? null : null;
-    last = { glow: F.glow ? e.target?.closest?.('.card, .win') ?? null : null, tilt: t && !noTilt(t) ? t : null, x: e.clientX, y: e.clientY };
+    last = { glow: F.glow ? e.target?.closest?.(FX_GLOW) ?? null : null, tilt: t && !noTilt(t) ? t : null, x: e.clientX, y: e.clientY };
     if (!F.glow && glowEl) clearGlow();
     if (F.cardHover !== 'tilt' && tiltEl) dropTilt();
     if (raf || (!last.glow && !last.tilt && !glowEl && !tiltEl)) return;
@@ -224,7 +231,7 @@ function initFx(root, scroller) {
   // ripple from the click point on buttons and sidebar items
   const onDown = e => {
     if (!fx().ripple) return;
-    const t = e.target?.closest?.('.btn, .nav-item');
+    const t = e.target?.closest?.(FX_RIPPLE);
     if (!t || t.disabled) return;
     const r = t.getBoundingClientRect(), z = uiScale();
     const size = Math.max(r.width, r.height) * 2 / z;
@@ -290,23 +297,27 @@ function initFx(root, scroller) {
 // The elements that take part in the page entrance. They are marked one by one
 // when the entrance starts, so anything that appears later (a widget filling in,
 // a list re-rendering) does not start the whole animation again.
-const FX_ENTER_PLAIN = '.page-body > :not(.widgets):not(.settings-page):not(.att-page):not(.feed-page):not(.staff-page)';
-const FX_ENTER_BOXES = ':is(.widgets, .settings-page, .att-page, .feed, .tasks-list, .staff-list, .classes-grid)';
+const FX_ENTER_PLAIN = '.page-body > :not(.widgets):not(.settings-page):not(.att-page)';
+const FX_ENTER_BOXES = ':is(.widgets, .settings-page, .att-page, .feed, .feed-index, .tasks-list, .staff-list, .classes-grid, .ev-list, .rep-list, .notify-list, .health-list, .doc-list, .cl-list, .planner-cols, .tpg-body)';
 
-// Marks the cards that take part in the entrance. A list is only marked once:
-// the first batch of cards to arrive in it animates in, and a later re-render of
-// the same list does not (that is what made the entrance look like it played
-// again and again).
+// An entrance item that fades from opacity 0 is a backdrop root: every glass panel
+// inside it (even one that loads later) loses its blur until the fade ends. With
+// liquid glass on, entrance items therefore get .fx-keep and only move or scale.
 function markEntrance(main) {
+  const glassOn = !!main.getRootNode?.()?.host?.hasAttribute?.('data-liquid');
+  const keep = (node, cls) => {
+    node.classList.add(cls);
+    if (glassOn) node.classList.add('fx-keep');
+  };
   for (const node of main.querySelectorAll(FX_ENTER_PLAIN)) {
-    if (!node.classList.contains('fx-in')) node.classList.add('fx-in');
+    if (!node.classList.contains('fx-in')) keep(node, 'fx-in');
   }
   main._fxSeen ??= new Set();
   for (const box of main.querySelectorAll(FX_ENTER_BOXES)) {
     if (main._fxSeen.has(box) || !box.children.length) continue;
     main._fxSeen.add(box);
     [...box.children].forEach((c, i) => {
-      c.classList.add('fx-in-s');
+      keep(c, 'fx-in-s');
       if (!c.style.getPropertyValue('--i')) c.style.setProperty('--i', String(Math.min(i, 14)));
     });
   }
@@ -317,16 +328,19 @@ function fxEnter(main) {
   if (F.pageEnter === 'none') { main.classList.remove('fx-enter'); return; }
   main.classList.remove('fx-enter');
   // clear the marks from the last entrance
-  for (const node of main.querySelectorAll('.fx-in, .fx-in-s')) node.classList.remove('fx-in', 'fx-in-s');
+  for (const node of main.querySelectorAll('.fx-in, .fx-in-s, .fx-keep')) node.classList.remove('fx-in', 'fx-in-s', 'fx-keep');
   main._fxSeen = new Set();
   markEntrance(main);
   void main.offsetWidth;
   main.classList.add('fx-enter');
   clearTimeout(main._fxTimer);
+  // Keep the entrance class until the longest staggered child has finished; cutting it
+  // short at a fixed time snapped the last cards of big lists in at once.
+  const enterMs = 1200 + 14 * F.stagger * (100 / F.speed) + 900 * (100 / F.speed);
   main._fxTimer = setTimeout(() => {
     main.classList.remove('fx-enter');
-    for (const node of main.querySelectorAll('.fx-in, .fx-in-s')) node.classList.remove('fx-in', 'fx-in-s');
-  }, 1800 * (100 / F.speed));
+    for (const node of main.querySelectorAll('.fx-in, .fx-in-s, .fx-keep')) node.classList.remove('fx-in', 'fx-in-s', 'fx-keep');
+  }, Math.max(1800, enterMs));
 }
 
 // Restarts the springy squash-and-stretch wobble on the active highlight.

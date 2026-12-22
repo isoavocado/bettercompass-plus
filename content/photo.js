@@ -15,7 +15,7 @@ function triggerDownload(blob, filename) {
 }
 
 async function fetchPhoto(url) {
-  const res = await fetch(url, { credentials: 'same-origin' });
+  const res = await netFetch('Photo', url, { credentials: 'same-origin' }, { file: true, noBody: true });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.blob();
 }
@@ -103,16 +103,34 @@ function openPhotoViewer(url, name, root) {
   fig.append(img, cap, status);
   view.append(backdrop, fig, bar);
 
+  const scope = root?.host ? root : document;
+  const previous = scope.activeElement instanceof HTMLElement ? scope.activeElement : null;
+  const inerted = root?.host
+    ? [...root.children].filter(n => n !== view).map(n => ({ node: n, inert: n.inert }))
+    : [];
   const end = () => {
-    removeEventListener('keydown', esc, true);
+    removeEventListener('keydown', onKey, true);
     closePhotoViewer = null;
     view.remove();
+    for (const { node, inert } of inerted) node.inert = inert;
+    if (previous?.isConnected) previous.focus();
   };
-  function esc(e) {
-    if (e.key !== 'Escape') return;
-    e.stopImmediatePropagation();                         // closes the viewer only, not the window behind it
-    e.preventDefault();
-    end();
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      e.stopImmediatePropagation();                         // closes the viewer only, not the window behind it
+      e.preventDefault();
+      end();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const items = [...view.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
+      .filter(n => !n.hidden);
+    if (!items.length) { e.preventDefault(); view.focus(); return; }
+    const active = scope.activeElement;
+    const first = items[0], last = items[items.length - 1];
+    if (!view.contains(active)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && (active === first || active === view)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
   }
   img.onerror = () => { status.textContent = 'This photo could not be loaded.'; save.disabled = true; };
   img.src = url;
@@ -123,9 +141,11 @@ function openPhotoViewer(url, name, root) {
     save.disabled = false;
   };
   close.onclick = backdrop.onclick = end;
-  addEventListener('keydown', esc, true);
+  addEventListener('keydown', onKey, true);
   closePhotoViewer = end;
   (root?.host ? root : document.body).append(view);          // inside the extension's shadow root when we have it
+  for (const { node } of inerted) node.inert = true;
+  view.tabIndex = -1;
   close.focus();
 }
 

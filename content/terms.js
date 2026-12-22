@@ -23,7 +23,7 @@ function parseSchoolTerms(raw) {
 }
 
 async function fetchTerms(signal) {
-  const res = checkAuth(await fetch('/Services/ReferenceDataCache.svc/GetAllTerms?sessionstate=readonly&page=1&start=0&limit=100', {
+  const res = checkAuth(await netFetch('School terms', '/Services/ReferenceDataCache.svc/GetAllTerms?sessionstate=readonly&page=1&start=0&limit=100', {
     signal, credentials: 'same-origin', headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' },
   }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

@@ -277,9 +277,15 @@ const WIDGETS = {
       let dead = false, seq = 0;
 
       const label = el('span', 'range-label');
-      const prev = el('button', 'btn small', '‹');
+      const prev = el('button', 'btn small');
+      prev.append(iconNode('left'));
+      prev.title = 'Earlier';
+      prev.setAttribute('aria-label', 'Earlier');
       const today = el('button', 'btn small', 'Today');
-      const next = el('button', 'btn small', '›');
+      const next = el('button', 'btn small');
+      next.append(iconNode('right'));
+      next.title = 'Later';
+      next.setAttribute('aria-label', 'Later');
       ctx.actions.append(label, prev, today, next);
       const content = el('div', 'tt-content');
       body.append(content);
@@ -341,7 +347,7 @@ const WIDGETS = {
       body.append(box);
       const draw = () => {
         const c = countdownInfo(cfg, new Date());
-        if (!c) { box.replaceChildren(el('p', 'status', 'No date yet. Press Customise, then ⚙ to pick one.')); return; }
+        if (!c) { box.replaceChildren(el('p', 'status', 'No date yet. Press Customise, then use the gear to pick one.')); return; }
         const nodes = [el('div', 'cd-num', c.big)];
         if (c.unit) nodes.push(el('div', 'cd-unit', c.unit));
         if (c.name) nodes.push(el('div', 'cd-name', c.name));

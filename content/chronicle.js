@@ -13,6 +13,8 @@
 // A Compass service answers with one group per entry; each group holds the
 // entry itself, with the text in `inputFields` ("Overview" and "Details").
 
+let chronicleFocusId = null;     // entry picked from global search
+
 // 1 is good (green), 3 is bad (red), 2 is in between (amber). Anything else is grey.
 const CHRONICLE_TONES = { 1: 'tone-ok', 2: 'tone-warn', 3: 'tone-bad' };
 
@@ -85,7 +87,7 @@ function buildChronicleEntry(item, { expanded = false, onToggle = null } = {}) {
 
   const chev = el('span', 'chron-chev');
   chev.setAttribute('aria-hidden', 'true');
-  chev.textContent = '▾';
+  chev.append(iconNode('down'));
   top.append(chev);
 
   // when it happened, who did it, and under what name
@@ -168,7 +170,18 @@ function renderChronicle(container) {
           currentGroup = rows;
           lastLabel = label;
         }
-        currentGroup.append(buildChronicleEntry(item));
+        const isHit = chronicleFocusId != null && String(item.id) === String(chronicleFocusId);
+        const entry = buildChronicleEntry(item);
+        currentGroup.append(entry);
+        if (isHit) {
+          chronicleFocusId = null;
+          requestAnimationFrame(() => {
+            entry.querySelector('.chron-top')?.click();
+            entry.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            entry.classList.add('search-hit');
+            setTimeout(() => entry.classList.remove('search-hit'), 2400);
+          });
+        }
       }
       done = got.length < PAGE;
       status.textContent = items.length ? '' : 'No chronicle entries.';

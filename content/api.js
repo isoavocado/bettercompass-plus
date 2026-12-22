@@ -47,7 +47,7 @@ async function resolveUserId() {
 // start/end are local-midnight Dates, inclusive.
 async function fetchEvents(userId, start, end, signal) {
   const days = Math.round((end - start) / 864e5) + 1;
-  const res = checkAuth(await fetch(
+  const res = checkAuth(await netFetch('Calendar events',
     `/Services/Calendar.svc/GetCalendarEventsByUser?sessionstate=readonly&ExcludeNonRelevantPd=true&_dc=${Date.now()}`,
     {
       method: 'POST',
@@ -131,8 +131,9 @@ function getEvents(start, end) {
 const getWeekEvents = monday => getEvents(monday, addDays(monday, 4));
 
 // ---- news feed (Services/Feed.svc) ----
+const FEED_WRITE_LABELS = { GetFeedItems: 'News feed', SetRead: 'News read state', SaveToUser: 'News saved state', ReactToItem: 'News reaction' };
 async function feedPost(method, body, signal) {
-  const res = checkAuth(await fetch(`/Services/Feed.svc/${method}`, {
+  const res = checkAuth(await netFetch(FEED_WRITE_LABELS[method] ?? `News: ${method}`, `/Services/Feed.svc/${method}`, {
     method: 'POST',
     signal,
     credentials: 'same-origin',
@@ -187,7 +188,7 @@ const setFeedSaved = async (feedItemId, isSaved) =>
 // Feed.svc/GetFeedItemsByActivityId answers with the same item shape as the main feed.
 // These items cannot be saved or marked read, so there are no write calls for them.
 async function fetchClassFeed(activityId, count = 10, signal) {
-  const res = checkAuth(await fetch('/Services/Feed.svc/GetFeedItemsByActivityId', {
+  const res = checkAuth(await netFetch('Class news feed', '/Services/Feed.svc/GetFeedItemsByActivityId', {
     method: 'POST', signal, credentials: 'same-origin',
     headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8' },
     body: JSON.stringify({ count, activityId: String(activityId) }),
@@ -216,7 +217,7 @@ async function fetchChronicle({ start = 0, pageSize = 20, signal } = {}) {
   const userId = await resolveUserId();
   if (!userId) throw new Error("Couldn't determine your Compass user ID");
   const year = new Date().getFullYear();
-  const res = checkAuth(await fetch('/Services/ChronicleV2.svc/GetUserChronicleFeedThin', {
+  const res = checkAuth(await netFetch('Chronicle', '/Services/ChronicleV2.svc/GetUserChronicleFeedThin', {
     method: 'POST',
     signal,
     credentials: 'same-origin',
@@ -239,7 +240,7 @@ async function fetchChronicle({ start = 0, pageSize = 20, signal } = {}) {
 
 // ---- staff directory ----
 async function fetchStaff(signal) {
-  const res = checkAuth(await fetch('/Services/User.svc/GetAllStaffWithoutActiveAt', {
+  const res = checkAuth(await netFetch('Staff', '/Services/User.svc/GetAllStaffWithoutActiveAt', {
     method: 'POST',
     signal,
     credentials: 'same-origin',
@@ -268,11 +269,12 @@ const TASK_SORT_DEFAULT = [
   { property: 'dueDateTimestamp', direction: 'DESC' },
 ];
 const TASK_SORT_DUE = [{ property: 'dueDateTimestamp', direction: 'DESC' }];
+const TASK_SORT_DUE_ASC = [{ property: 'dueDateTimestamp', direction: 'ASC' }];
 
 async function fetchTasks({ page = 1, limit = 20, sort = TASK_SORT_DEFAULT, showHidden = false, academicGroupId = null, visibleCategoryIds = [] } = {}, signal) {
   const userId = await resolveUserId();
   if (!userId) throw new Error("Couldn't determine your Compass user ID");
-  const res = checkAuth(await fetch(
+  const res = checkAuth(await netFetch('Learning tasks',
     `/Services/LearningTasks.svc/GetAllLearningTasksByUserId?sessionstate=readonly&_dc=${Date.now()}`,
     {
       method: 'POST',
@@ -320,7 +322,7 @@ function getTasks(opts = {}) {
 // The school's academic year groups: id, importIdentifier ("2025"), name, isRelevant.
 // Auto-show the year flagged isRelevant when filtering tasks by year.
 async function getAcademicGroups() {
-  const res = checkAuth(await fetch(
+  const res = checkAuth(await netFetch('Academic years',
     `/Services/ReferenceDataCache.svc/GetAllAcademicGroups?sessionstate=readonly&page=1&start=0&limit=25&_dc=${Date.now()}`,
     { credentials: 'same-origin', headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' } }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -345,7 +347,7 @@ async function uploadTaskFile(file, signal) {
   const form = new FormData();
   form.append('FileUploadType', '7');                                   // 7 = learning task submission
   form.append('fileuploadfield-1269-inputEl', file, file.name);        // field name Compass's own form uses
-  const res = checkAuth(await fetch('/Services/FileUpload/FileUploadHandler', {
+  const res = checkAuth(await netFetch('Task file upload', '/Services/FileUpload/FileUploadHandler', {
     method: 'POST', signal, credentials: 'same-origin', body: form,      // no Content-Type: the browser adds the boundary
   }));
   if (!res.ok) throw new Error(`upload failed (HTTP ${res.status})`);
@@ -366,7 +368,7 @@ async function uploadTaskFile(file, signal) {
 
 // Step 1 for a link: Compass turns the address into a file id, the same kind of id an uploaded file gets.
 async function uploadTaskLink(address, signal) {
-  const res = checkAuth(await fetch('/Services/FileAssets.svc/UploadSubmissionUrlWithPost?sessionstate=readonly', {
+  const res = checkAuth(await netFetch('Task link upload', '/Services/FileAssets.svc/UploadSubmissionUrlWithPost?sessionstate=readonly', {
     method: 'POST', signal, credentials: 'same-origin',
     headers: {
       Accept: 'application/json, text/javascript, */*; q=0.01',
@@ -387,7 +389,7 @@ const TASK_FILE_TYPE = { file: 1, link: 4 };
 
 // Step 2: attach the uploaded file (or link) to the task as a submission.
 async function createTaskSubmission({ taskSubmissionItemId, taskStudentId, fileId, fileName, submissionFileType = TASK_FILE_TYPE.file }, signal) {
-  const res = checkAuth(await fetch('/Services/LearningTasks.svc/CreateTaskStudentSubmission', {
+  const res = checkAuth(await netFetch('Task submission', '/Services/LearningTasks.svc/CreateTaskStudentSubmission', {
     method: 'POST', signal, credentials: 'same-origin',
     headers: {
       Accept: 'application/json, text/javascript, */*; q=0.01',
@@ -418,7 +420,8 @@ function getActionCentre(method) {
   const hit = actionCache.get(method);
   if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.promise;
   const promise = (async () => {
-    const res = checkAuth(await fetch(`/Services/ActionCentre.svc/${method}`, {
+    const actionLabels = { GetEvents: 'Events', GetPastEvents: 'Past events', GetUpcomingClubs: 'Clubs' };
+    const res = checkAuth(await netFetch(actionLabels[method] ?? 'Action centre', `/Services/ActionCentre.svc/${method}`, {
       method: 'POST', credentials: 'same-origin',
       headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
       body: '{}',
@@ -443,7 +446,7 @@ const asList = data => Array.isArray(data) ? data
 
 async function fetchLocations(signal) {
   // Compass's UI sends limit=25 and a cache-version "v"; we ask for everything and omit "v".
-  const res = checkAuth(await fetch('/Services/ReferenceDataCache.svc/GetAllLocations?sessionstate=readonly&page=1&start=0&limit=10000', {
+  const res = checkAuth(await netFetch('Locations', '/Services/ReferenceDataCache.svc/GetAllLocations?sessionstate=readonly&page=1&start=0&limit=10000', {
     signal,
     credentials: 'same-origin',
     headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' },
@@ -466,7 +469,7 @@ function getLocations() {
 // ---- lesson detail (Services/Activity.svc) ----
 // instanceId is the calendar event's own instanceId (activityId + UTC ddMMyyyyHHmm).
 async function fetchLesson(instanceId, signal) {
-  const res = checkAuth(await fetch('/Services/Activity.svc/GetLessonsByInstanceIdQuick?sessionstate=readonly', {
+  const res = checkAuth(await netFetch('Lesson details', '/Services/Activity.svc/GetLessonsByInstanceIdQuick?sessionstate=readonly', {
     method: 'POST',
     signal,
     credentials: 'same-origin',
@@ -502,7 +505,7 @@ const activityIdOf = instanceId => {
 };
 
 async function fetchClassLessons(instanceId, signal) {
-  const res = checkAuth(await fetch('/Services/Activity.svc/GetLessonsByInstanceId?sessionstate=readonly', {
+  const res = checkAuth(await netFetch('Class lessons', '/Services/Activity.svc/GetLessonsByInstanceId?sessionstate=readonly', {
     method: 'POST',
     signal,
     credentials: 'same-origin',
@@ -553,7 +556,7 @@ function getClassResources(activityId) {
   const hit = classResourceCache.get(key);
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.promise;
   const promise = (async () => {
-    const res = checkAuth(await fetch('/Services/Wiki.svc/GetActivityAndSubjectResourcesNode?sessionstate=readonly', {
+    const res = checkAuth(await netFetch('Class resources', '/Services/Wiki.svc/GetActivityAndSubjectResourcesNode?sessionstate=readonly', {
       method: 'POST', credentials: 'same-origin',
       headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
       body: JSON.stringify({ activityId: key }),
@@ -573,7 +576,7 @@ const resourceFileUrl = (fileAssetId, nodeId) => `/Services/FileAssets.svc/Downl
 async function fetchPlanHtml(fileAssetId, nodeId, signal) {
   const params = new URLSearchParams({ sessionstate: 'readonly', id: String(fileAssetId) });
   if (nodeId != null && nodeId !== '') params.set('nodeId', String(nodeId));
-  const res = checkAuth(await fetch(`/Services/FileAssets.svc/DownloadFile?${params}`, {
+  const res = checkAuth(await netFetch('Lesson plan', `/Services/FileAssets.svc/DownloadFile?${params}`, {
     signal,
     credentials: 'same-origin',
     headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' },
@@ -598,7 +601,7 @@ function getPlanHtml(fileAssetId, nodeId) {
 // There is no service for these: they live in the star menu on the Compass home page,
 // so they are read out of the page's own HTML.
 async function fetchSchoolFavourites(signal) {
-  const res = checkAuth(await fetch('/', { signal, credentials: 'same-origin', headers: { Accept: 'text/html' } }));
+  const res = checkAuth(await netFetch('School favourites', '/', { signal, credentials: 'same-origin', headers: { Accept: 'text/html' } }, { noBody: true }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const html = await res.text();
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -635,7 +638,7 @@ function getSchoolFavourites() {
 // "assetPath/Pix/ActivityHeader/Health.svg". The full address is that path under the
 // site's Assets folder.
 async function fetchActivityHeaderPath(activityId, signal) {
-  const res = checkAuth(await fetch('/Services/Activity.svc/GetHeaderImageUrlByActivityId', {
+  const res = checkAuth(await netFetch('Class banner', '/Services/Activity.svc/GetHeaderImageUrlByActivityId', {
     method: 'POST', signal, credentials: 'same-origin',
     headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify({ activityId: String(activityId) }),
@@ -672,11 +675,11 @@ const FILE_TTL = 10 * 60 * 1000;
 async function fetchResourceFile(fileAssetId, nodeId, signal) {
   const params = new URLSearchParams({ sessionstate: 'readonly', id: String(fileAssetId) });
   if (nodeId != null && nodeId !== '') params.set('nodeId', String(nodeId));
-  const res = checkAuth(await fetch(`/Services/FileAssets.svc/DownloadFile?${params}`, {
+  const res = checkAuth(await netFetch('File preview', `/Services/FileAssets.svc/DownloadFile?${params}`, {
     signal,
     credentials: 'same-origin',
     headers: { Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' },
-  }));
+  }, { file: true, noBody: true }));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return { blob: await res.blob(), type: (res.headers.get('content-type') || '').toLowerCase() };
 }
@@ -699,7 +702,7 @@ function releaseResourceFiles() {
 // Queue a long-running report task: returns a sessionId GUID to plug into
 // /Services/Reports/Download?generationSessionId=<sessionId>
 async function queueReportTask({ type = 9, parameters }) {
-  const res = checkAuth(await fetch(
+  const res = checkAuth(await netFetch('Report generation',
     '/Services/LongRunningFileRequest.svc/QueueTask',
     {
       method: 'POST', credentials: 'same-origin',
@@ -720,7 +723,7 @@ async function queueReportTask({ type = 9, parameters }) {
 
 // Get the school's class (form) groups: [{id, n, y}]
 async function getStudentFormGroups() {
-  const res = checkAuth(await fetch(
+  const res = checkAuth(await netFetch('Form groups',
     '/Services/User.svc/GetStudentFormGroups?sessionstate=readonly&_dc=' + Date.now(),
     {
       method: 'POST', credentials: 'same-origin',
@@ -737,7 +740,7 @@ async function getStudentFormGroups() {
 // body: { academicGroupId, userId, page, start, limit, sort }
 // returns { total, data: [...] } of StandardClass objects
 async function getStandardClassesOfUserInAcademicGroup(body) {
-  const res = checkAuth(await fetch(
+  const res = checkAuth(await netFetch('Class list',
     '/Services/Subjects.svc/GetStandardClassesOfUserInAcademicGroup?_dc=' + Date.now(),
     {
       method: 'POST', credentials: 'same-origin',
@@ -754,7 +757,7 @@ async function getStandardClassesOfUserInAcademicGroup(body) {
 // body: { subjectId, page, start, limit }
 // returns { total, data: [...] } of StandardClass objects
 async function getStandardClassesOfSubject(subjectId) {
-  const res = checkAuth(await fetch(
+  const res = checkAuth(await netFetch('Class list',
     '/Services/Subjects.svc/GetStandardClassesOfSubject?_dc=' + Date.now(),
     {
       method: 'POST', credentials: 'same-origin',
@@ -768,9 +771,9 @@ async function getStandardClassesOfSubject(subjectId) {
 }
 
 // ---- attendance (AttendanceV2.svc, Attendance.svc, ReferenceData.svc) ----
-async function svcPost(path, body, { readonly = true, signal } = {}) {
+async function svcPost(path, body, { readonly = true, signal, label } = {}) {
   const url = `${path}?${readonly ? 'sessionstate=readonly&' : ''}_dc=${Date.now()}`;
-  const res = checkAuth(await fetch(url, {
+  const res = checkAuth(await netFetch(label || healthLabelFor(path), url, {
     method: 'POST', signal, credentials: 'same-origin',
     headers: { Accept: '*/*', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify(body),
@@ -842,3 +845,14 @@ const getUserDetails = userId => {
   return attCached('user|' + id, 30 * 60 * 1000, () =>
     svcPost('/Services/User.svc/GetUserDetailsBlobByUserId', { targetUserId: id }, { readonly: false }));
 };
+
+// Drop every in-memory Compass response cache. Used when Demo mode changes the data source
+// or settings are reset, so pages and search fetch fresh answers.
+function clearApiCaches() {
+  for (const m of [eventCache, feedCache, classFeedCache, taskCache, actionCache, lessonCache, classLessonCache, classResourceCache, planCache, activityHeaderCache, attCache]) m.clear();
+  staffCache = null;
+  locationCache = null;
+  favouritesCache.at = 0;
+  favouritesCache.promise = null;
+  releaseResourceFiles();
+}

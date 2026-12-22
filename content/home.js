@@ -1,5 +1,5 @@
 // Home page: widgets sit in explicit cells of a 12-column grid (x/y = column/row, w/h = columns/rows),
-// so nothing re-wraps when you resize or move one. Types are registered in widgets.js / widgets-live.js.
+// so nothing re-wraps when you resize or move one. Types are registered in widgets.js / widgets-live.js / widgets-school.js / brief.js.
 // Layout is stored in browser.storage.local under "layout".
 const homeUi = { editing: false };       // survives re-renders (e.g. after a nickname change)
 let layoutCache = null, layoutDirty = false, layoutTimer = 0;
@@ -65,6 +65,13 @@ function sanitiseWidgetConfig(type, saved) {
       cfg.time = str(cfg.time, 5);
       cfg.weekdaysOnly = !!cfg.weekdaysOnly;
       cfg.showTime = !!cfg.showTime;
+      break;
+    case 'brief':
+      cfg.place = str(cfg.place, 120);
+      cfg.units = cfg.units === 'f' ? 'f' : 'c';
+      for (const k of ['showDay', 'showWeather', 'showTasks', 'showHolidays', 'showAbsence']) cfg[k] = typeof cfg[k] === 'boolean' ? cfg[k] : true;
+      cfg.holidayDays = clamp(Math.round(Number(cfg.holidayDays)) || 14, 1, 60);
+      cfg.absenceDays = clamp(Math.round(Number(cfg.absenceDays)) || 7, 1, 30);
       break;
     default:
       break;
@@ -195,8 +202,9 @@ function renderHome(container, ctx) {
 
   // ---------- toolbar ----------
   const hint = el('span', 'status hint',
-    'Drag ⠿ to move · drag the corner to resize (double-click it for the default size) · ⚙ to customise');
-  const addBtn = el('button', 'btn', '+ Add widget');
+    'Use the grip to move · drag the corner to resize (double-click it for the default size) · use the gear to customise');
+  const addBtn = el('button', 'btn');
+  addBtn.append(iconNode('plus'), el('span', '', 'Add widget'));
   const addMenu = el('div', 'add-menu');
   addMenu.hidden = true;
   const addWrap = el('div', 'add-wrap');
@@ -447,14 +455,22 @@ function renderHome(container, ctx) {
     applyWidgetStyle(frame, w);
     placeNode(frame, w);
 
-    const handle = el('span', 'whandle', '⠿');
+    const handle = el('span', 'whandle');
+    handle.append(iconNode('grip'));
     handle.title = 'Drag to move';
-    const title = el('h3', 'wtitle', w.title || def.label);
+    const title = el('h2', 'wtitle', w.title || def.label);
+    title.id = `widget-title-${w.id}`;
     const actions = el('div', 'wactions');                 // widget-specific buttons go here
-    const gear = el('button', 'btn small', '⚙');
+    const gear = el('button', 'btn small');
+    gear.type = 'button';
+    gear.append(iconNode('settings'));
     gear.title = 'Customise this widget';
-    const del = el('button', 'btn small', '✕');
+    gear.setAttribute('aria-label', `Customise ${title.textContent}`);
+    const del = el('button', 'btn small');
+    del.type = 'button';
+    del.append(iconNode('close'));
     del.title = 'Remove this widget';
+    del.setAttribute('aria-label', `Remove ${title.textContent}`);
     const edit = el('div', 'wedit');
     edit.append(gear, del);
     const head = el('header', 'whead');
@@ -463,6 +479,9 @@ function renderHome(container, ctx) {
     const settingsBox = el('div', 'wsettings');
     settingsBox.hidden = true;
     const body = el('div', 'wbody');
+    body.tabIndex = 0;
+    body.setAttribute('role', 'region');
+    body.setAttribute('aria-labelledby', title.id);
     const resize = el('div', 'wresize');
     resize.title = 'Drag to resize · double-click for the default size';
     frame.append(head, settingsBox, body, resize);
@@ -530,7 +549,7 @@ function renderHome(container, ctx) {
     disposers.clear();
     frames.clear();
     grid.replaceChildren();
-    if (!layout.length) grid.append(el('p', 'status', 'No widgets yet. Choose Customise, then + Add widget.'));
+    if (!layout.length) grid.append(el('p', 'status', 'No widgets yet. Choose Customise, then Add widget.'));
     layout.sort(gridByPosition);
     for (const w of layout) {
       const f = buildFrame(w);

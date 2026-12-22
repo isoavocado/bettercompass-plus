@@ -1,8 +1,9 @@
 // Backup and restore of your settings and layout (Settings > Advanced). Everything is already saved in this browser as you
 // go; a backup is for moving to another computer or keeping a copy. Caches (timetable, photos, weather, terms) are not included.
-const BACKUP_KEYS = ['settings', 'layout', 'custom', 'arrange', 'windowGeo', 'prefs', 'migrations'];
+const BACKUP_KEYS = ['settings', 'layout', 'custom', 'arrange', 'windowGeo', 'prefs', 'migrations', 'taskPlan'];
 
 async function buildBackup({ withImage = false } = {}) {
+  if (typeof flushTaskPlan === 'function') await flushTaskPlan();
   const data = await browser.storage.local.get([...BACKUP_KEYS, ...(withImage ? ['bgImage'] : [])]);
   for (const k of Object.keys(data)) if (data[k] === undefined || data[k] === '') delete data[k];
   return { app: 'compass-timetable', backup: 1, version: browser.runtime.getManifest().version, exported: new Date().toISOString(), data };
@@ -21,7 +22,7 @@ function checkBackup(obj) {
     out.settings = { ...s, rev: `import-${Date.now()}` };
   }
   if (Array.isArray(d.layout)) out.layout = sanitiseLayout(d.layout) ?? [];
-  for (const k of ['custom', 'arrange', 'windowGeo', 'prefs', 'migrations']) {
+  for (const k of ['custom', 'arrange', 'windowGeo', 'prefs', 'migrations', 'taskPlan']) {
     if (isPlainObject(d[k]) && JSON.stringify(d[k]).length < 600000) out[k] = JSON.parse(JSON.stringify(d[k]));
   }
   if (typeof d.bgImage === 'string' && BG_OK.test(d.bgImage)) out.bgImage = d.bgImage;

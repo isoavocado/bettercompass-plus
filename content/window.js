@@ -6,17 +6,56 @@ browser.storage.local.get('windowGeo')
   .then(r => Object.assign(winGeo, r?.windowGeo ?? {}))
   .catch(() => {});
 
+let winSeq = 0;
+// All open floating windows share one modal stack per shadow root. Only the top
+// window and its scrim stay interactive; the page stays inert until the last one closes.
+const winModals = new WeakMap();
+function modalFor(root) {
+  let state = winModals.get(root);
+  if (!state) { state = { stack: [], baseInert: new Map(), returnFocus: null }; winModals.set(root, state); }
+  return state;
+}
+function syncWindowInert(root) {
+  if (!root) return null;
+  const state = modalFor(root);
+  if (!state.stack.length) {
+    for (const [node, inert] of state.baseInert) if (node.isConnected) node.inert = inert;
+    state.baseInert.clear();
+    return null;
+  }
+  const top = state.stack[state.stack.length - 1];
+  const keep = new Set([top.win, top.scrim]);
+  const stackNodes = new Set(state.stack.flatMap(r => [r.win, r.scrim]));
+  for (const node of root.children) {
+    if (keep.has(node)) { node.inert = false; continue; }
+    if (!stackNodes.has(node) && !state.baseInert.has(node)) state.baseInert.set(node, node.inert);
+    node.inert = true;
+  }
+  return top;
+}
 function makeWindow(root, { name = 'win', onClose, width = 560, from = null } = {}) {
+  const state = root ? modalFor(root) : null;
+  const canGrow = !!(from && typeof from.getBoundingClientRect === 'function');
+  if (state && !state.stack.length) state.returnFocus = root.activeElement instanceof HTMLElement ? root.activeElement : null;
   const win = el('section', 'win');
+  const scrim = el('div', 'win-scrim');
+  scrim.setAttribute('aria-hidden', 'true');
   win.setAttribute('role', 'dialog');
+  win.setAttribute('aria-modal', 'true');
+  win.tabIndex = -1;
   const bar = el('div', 'win-bar');
   const titles = el('div', 'win-titles');
   const heading = el('h2');
+  heading.id = `bc-win-title-${++winSeq}`;
+  win.setAttribute('aria-labelledby', heading.id);
   const sub = el('div', 'sub');
   titles.append(heading, sub);
   const tools = el('div', 'win-tools');
-  const closeBtn = el('button', 'btn small', '✕');
+  const closeBtn = el('button', 'btn small');
+  closeBtn.type = 'button';
+  closeBtn.append(iconNode('close'));
   closeBtn.title = 'Close (Esc)';
+  closeBtn.setAttribute('aria-label', 'Close window');
   bar.append(titles, tools, closeBtn);
   const body = el('div', 'win-body');
   win.append(bar, body);
@@ -54,7 +93,7 @@ function makeWindow(root, { name = 'win', onClose, width = 560, from = null } = 
   // Recompute the grow/shrink start offsets from where the window actually is,
   // not where it opened — dragging must not make the close animation snap back.
   const syncFromVars = () => {
-    if (!from || typeof from.getBoundingClientRect !== 'function') return;
+    if (!canGrow) return;
     const r = from.getBoundingClientRect();
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const w = geo.w, h = geo.h;
@@ -99,43 +138,102 @@ function makeWindow(root, { name = 'win', onClose, width = 560, from = null } = 
   });
 
   const onResize = () => { geo = clampGeo(geo); apply(); };
-  const esc = e => { if (e.key === 'Escape') close(); };
-  let closed = false;
+  const focusables = () => [...win.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter(n => !n.hidden && n.getAttribute('aria-hidden') !== 'true');
+  const onKey = e => {
+    // A dialog above the window (palette, photo viewer) makes it inert: keys belong to that dialog.
+    if (win.inert) return;
+    // Only the top-most floating window handles keys when more than one is open.
+    const top = state?.stack[state.stack.length - 1];
+    if (top && top.win !== win) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const items = focusables();
+    if (!items.length) { e.preventDefault(); win.focus(); return; }
+    const active = root?.activeElement;
+    const first = items[0], last = items[items.length - 1];
+    if (!win.contains(active)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && (active === first || active === win)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  };
+  // Clicking outside the top-most window closes it, like a menu. Only pointerdown is
+  // checked so dragging the title bar or a resize grip and releasing outside does not close it.
+  const onOutside = e => {
+    if (closed || e.button > 0) return;
+    const top = state?.stack[state.stack.length - 1];
+    if (top && top.win !== win) return;
+    const path = e.composedPath?.() ?? [];
+    if (path.includes(win)) return;
+    // A dialog above the window (command palette, photo viewer) is not the page:
+    // clicking inside it must not close the window underneath.
+    if (path.some(n => n?.classList?.contains('bc-overlay') || n?.classList?.contains('pv'))) return;
+    close();
+  };
+  let closed = false, removed = false;
+  const finishRemove = () => {
+    if (removed) return;
+    removed = true;
+    win.remove();
+    scrim.remove();
+    if (state) {
+      const i = state.stack.indexOf(record);
+      if (i >= 0) state.stack.splice(i, 1);
+    }
+    const top = syncWindowInert(root);
+    if (top) {
+      if (root && top.win !== win && !top.win.contains(root.activeElement)) top.win.focus({ preventScroll: true });
+    } else if (state?.returnFocus?.isConnected) {
+      state.returnFocus.focus();
+      state.returnFocus = null;
+    }
+  };
   function close() {
     if (closed) return;
     closed = true;
     removeEventListener('resize', onResize);
-    document.removeEventListener('keydown', esc, true);
+    document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('pointerdown', onOutside, true);
+    scrim.removeEventListener('pointerdown', onOutside);
     onClose?.();
     sfx('window');
-    if (settings.appearance.fx.windowAnim === 'none') win.remove();
+    if (settings.appearance.fx.windowAnim === 'none') finishRemove();
     else {
       // refresh the shrink target so it leaves from the CURRENT position, not the
       // position it opened at — dragging the window must not break the animation
-      if (from) syncFromVars();
+      if (canGrow) syncFromVars();
       win.classList.add('closing');
-      // the window shrinks back into the thing it came from, so it is taken away
+      // the window shrinks back into the thing it came from (or fades out) and is taken away
       // only when that movement has finished
-      const ms = win.classList.contains('win-grow') ? 260 : 200;
-      setTimeout(() => win.remove(), ms * (100 / settings.appearance.fx.speed));
+      const ms = win.classList.contains('win-grow') ? 260 : win.classList.contains('win-fade') ? 180 : 200;
+      setTimeout(finishRemove, ms * (100 / settings.appearance.fx.speed));
     }
   }
+  const record = { win, scrim };
   sfx('window');
   closeBtn.onclick = () => { sfx('click'); close(); };
   addEventListener('resize', onResize);
-  document.addEventListener('keydown', esc, true);
+  document.addEventListener('keydown', onKey, true);
+  document.addEventListener('pointerdown', onOutside, true);
+  scrim.addEventListener('pointerdown', onOutside);
 
   apply();
-  root.append(win);
+  state?.stack.push(record);
+  root.append(scrim, win);
+  syncWindowInert(root);
+  win.focus({ preventScroll: true });
   // The window grows out of the thing that was clicked, like an app opening on a phone: it starts small,
-  // positioned over the source, and expands into place. Falls back to the plain pop when there is no source.
-  if (from && typeof from.getBoundingClientRect === 'function') {
+  // positioned over the source, and expands into place. With no usable source (for example a search
+  // result whose row is not on screen) it fades in instead of zooming from the whole page.
+  let grew = false;
+  if (canGrow) {
     const r = from.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
       syncFromVars();
       win.classList.add('win-grow');
+      grew = true;
     }
   }
+  if (!grew) win.classList.add('win-fade');
   return {
     win, body, tools, close,
     setTitle(title, subtitle = '') { heading.textContent = title; sub.textContent = subtitle; },
@@ -153,6 +251,8 @@ function makeSplit(container, leftEl, rightEl, name, { min = 180, max = 480, def
   handle.title = 'Drag to resize · double-click to reset';
   handle.setAttribute('role', 'separator');
   handle.setAttribute('aria-orientation', 'vertical');
+  handle.setAttribute('aria-label', 'Resize panes');
+  handle.tabIndex = 0;
   container.insertBefore(handle, rightEl);
   leftEl.classList.add('win-pane');
   rightEl.classList.add('win-pane');
@@ -161,9 +261,11 @@ function makeSplit(container, leftEl, rightEl, name, { min = 180, max = 480, def
   const vertical = () => container.clientWidth < 560;          // narrow window: panes stack, divider goes horizontal
   const apply = w => {
     const px = (w / z()) + 'px';
-    if (vertical()) { leftEl.style.height = px; leftEl.style.width = ''; }
+    const stacked = vertical();
+    if (stacked) { leftEl.style.height = px; leftEl.style.width = ''; }
     else { leftEl.style.width = px; leftEl.style.height = ''; }
     leftEl.style.flex = 'none';
+    handle.setAttribute('aria-orientation', stacked ? 'horizontal' : 'vertical');
     handle.setAttribute('aria-valuenow', String(Math.round(w)));
   };
   apply(Math.min(max, Math.max(min, splitGeo[name] ?? def)));
@@ -188,5 +290,16 @@ function makeSplit(container, leftEl, rightEl, name, { min = 180, max = 480, def
   handle.addEventListener('pointerup', end);
   handle.addEventListener('pointercancel', end);
   handle.addEventListener('dblclick', () => { apply(def); save(def); });
+  handle.addEventListener('keydown', e => {
+    const step = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -16
+      : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 16 : 0;
+    if (!step) return;
+    e.preventDefault();
+    // offsetWidth/offsetHeight are untransformed CSS pixels, so this stays correct
+    // during the open animation and at any interface scale.
+    const current = (vertical() ? leftEl.offsetHeight : leftEl.offsetWidth) * z();
+    const next = Math.min(max, Math.max(min, current + step));
+    apply(next); save(next);
+  });
   return handle;
 }

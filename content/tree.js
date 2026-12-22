@@ -13,14 +13,7 @@
 // Service data may contain a shared web address. Compass sometimes prefixes it with
 // "uri:" (e.g. "uri: https://forms.cloud.microsoft/link"), so strip that first.
 // Only HTTP(S) links are safe to open.
-function cleanLinkUrl(raw) {
-  let u = String(raw ?? '');
-  if (u.startsWith('uri:')) u = u.slice(4).trimStart();
-  try {
-    const url = new URL(u, location.origin);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
-  } catch { return ''; }
-}
+function cleanLinkUrl(raw) { return BC.cleanLinkUrl(raw, location.origin); }
 function safeResourceUrl(raw) { return cleanLinkUrl(raw); }
 
 const TREE_FILE_ICONS = [
@@ -37,7 +30,7 @@ const TREE_FILE_ICONS = [
 // the generic "DownloadFile", so a plain window.open loses the extension and name).
 async function downloadResource(url, filename) {
   try {
-    const res = await fetch(url, { credentials: 'same-origin' });
+    const res = await netFetch('File download', url, { credentials: 'same-origin' }, { file: true, noBody: true });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const blob = await res.blob();
     const blobUrl = URL.createObjectURL(blob);
@@ -99,8 +92,10 @@ function buildFileTree(opts = {}) {
   const addFile = (node, parent) => {
     const row = el('div', 'res-file');
     row.dataset.id = String(node.id);
-    row.role = 'button';
+    // A group, not a button: the row contains its own Open/Download button.
+    row.role = 'group';
     row.tabIndex = 0;
+    row.setAttribute('aria-label', nameOf(node));
     row.append(treeFileIcon(node), el('span', 'res-name', nameOf(node)));
     const ext = treeFileExt(node);
     if (ext) row.append(el('span', 'chip', ext));
@@ -122,7 +117,7 @@ function buildFileTree(opts = {}) {
     }
     if (onPick && !isLink) {
       row.addEventListener('click', ev => onPick(node, 'file', ev));
-      row.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onPick(node, 'file', ev); } });
+      row.addEventListener('keydown', ev => { if (ev.target === row && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); onPick(node, 'file', ev); } });
     } else if (isLink) {
       row.onclick = ev => { ev.stopPropagation(); window.open(url, '_blank', 'noopener'); };
       row.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); window.open(url, '_blank', 'noopener'); } };

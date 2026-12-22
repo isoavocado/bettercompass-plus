@@ -4,6 +4,8 @@ function openBcCustomise(root, { onHomeLayout, views = [], show } = {}) {
   let resetArmed = 0;
   const ctl = openBcDialog(root, {
     label: 'Customise BetterCompass', className: 'bc-customise-overlay', dialogClass: 'bc-customise',
+    // A side panel, not a modal: the page stays usable and shifts left to make room.
+    modal: false, panel: true, backdropClose: false,
     onClose: () => clearTimeout(resetArmed),
   });
   const { dialog, close } = ctl;
@@ -22,8 +24,15 @@ function openBcCustomise(root, { onHomeLayout, views = [], show } = {}) {
   footer.append(home, done);
   dialog.append(header, body, footer);
 
-  // the real settings, mounted in the drawer
-  const disposeSettings = renderSettings(body, { views, show });
+  // The real settings, mounted in the drawer. Rebuilt in place after a reset so the controls
+  // show the defaults and the drawer stays open.
+  let disposeSettings = () => {};
+  const mountSettings = () => {
+    disposeSettings?.();
+    body.replaceChildren();
+    disposeSettings = renderSettings(body, { views, show, rebuild: () => mountSettings() });
+  };
+  mountSettings();
 
-  return { ...ctl, dispose: disposeSettings };
+  return { ...ctl, dispose: () => disposeSettings?.() };
 }

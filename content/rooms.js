@@ -2,14 +2,16 @@
 const locationsUi = { q: '', archived: false };     // survives re-renders
 
 function normaliseLocations(data) {
-  return asList(data).filter(l => l && l.id != null).map(l => {
-    const name = l.longName || l.roomName || l.n || String(l.id);
+  return asList(data).filter(l => l && (l.id ?? l.locationId) != null).map(l => {
+    const id = l.id ?? l.locationId;
+    const name = l.longName || l.roomName || l.locationName || l.n || String(id);
+    const building = l.building || l.buildingName || '';
     return {
-      id: l.id,
+      id,
       name,
-      building: l.building || '',
+      building,
       archived: !!l.archived,
-      key: normKey(`${name} ${l.roomName ?? ''} ${l.n ?? ''} ${l.building ?? ''}`),
+      key: normKey(`${name} ${l.roomName ?? ''} ${l.locationName ?? ''} ${l.n ?? ''} ${building}`),
     };
   }).sort((a, b) =>
     a.building.localeCompare(b.building, undefined, { numeric: true }) ||
@@ -24,6 +26,7 @@ function renderRooms(container) {
   const search = el('input');
   search.type = 'text';
   search.placeholder = 'Search rooms, e.g. AC01…';
+  search.setAttribute('aria-label', 'Search locations');
   search.value = locationsUi.q;
   for (const t of ['keydown', 'keyup', 'keypress']) search.addEventListener(t, e => e.stopPropagation());
 
@@ -67,6 +70,7 @@ function renderRooms(container) {
 
   function buildRoom(loc) {
     const row = el('div', 'room' + (loc.archived ? ' archived' : ''));
+    row.dataset.roomId = String(loc.id);
     const head = el('div', 'room-head');
     head.append(el('div', 'feed-title', loc.name), el('div', 'feed-meta', loc.archived ? 'Archived' : ''));
     row.append(head);
@@ -96,9 +100,11 @@ function renderRooms(container) {
     }
     const nodes = [];
     for (const [name, locs] of groups) {
-      const sec = el('section', 'task-group');
+      const sec = el('section', 'task-group glass');
       sec.dataset.id = name;
-      sec.append(el('h3', 'task-group-title', name), ...locs.map(buildRoom));
+      const grid = el('div', 'room-grid');
+      grid.append(...locs.map(buildRoom));
+      sec.append(el('h3', 'task-group-title', name), grid);
       nodes.push(sec);
     }
     list.replaceChildren(...nodes);

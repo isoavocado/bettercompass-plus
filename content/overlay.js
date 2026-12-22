@@ -1,7 +1,7 @@
-// Shared modal surface for the command palette and Customise drawer.
+// Shared dialog surface for the command palette (modal) and Customise settings (side panel).
 // Lives inside the existing shadow root and restores focus to the control that opened it.
 let bcDialogSeq = 0;
-function openBcDialog(root, { label, className = '', dialogClass = '', initialFocus = null, backdropClose = true, onEscape = null, onClose = null } = {}) {
+function openBcDialog(root, { label, className = '', dialogClass = '', initialFocus = null, backdropClose = true, modal = true, panel = false, onEscape = null, onClose = null } = {}) {
   const previous = root.activeElement instanceof HTMLElement ? root.activeElement : null;
   const overlay = el('div', `bc-overlay ${className}`.trim());
   const dialog = el('section', `bc-dialog ${dialogClass}`.trim());
@@ -9,12 +9,14 @@ function openBcDialog(root, { label, className = '', dialogClass = '', initialFo
   dialog.id = headingId;
   dialog.tabIndex = -1;
   dialog.setAttribute('role', 'dialog');
-  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-modal', String(modal));
   dialog.setAttribute('aria-label', label || 'Dialog');
+  if (panel) root.host?.setAttribute('data-customise-open', '');
   overlay.append(dialog);
   root.append(overlay);
-  // Inert the other shadow-root children, not the host: host.inert would also disable this dialog.
-  const inerted = [...root.children].filter(n => n !== overlay).map(n => ({ node: n, inert: n.inert }));
+  // Modal dialogs inert the other shadow-root children (not the host: host.inert would also
+  // disable this dialog). A side panel leaves the page usable and pushes it aside instead.
+  const inerted = modal ? [...root.children].filter(n => n !== overlay).map(n => ({ node: n, inert: n.inert })) : [];
   for (const { node } of inerted) node.inert = true;
 
   let closed = false;
@@ -23,10 +25,16 @@ function openBcDialog(root, { label, className = '', dialogClass = '', initialFo
   const keydown = e => {
     if (closed) return;
     if (e.key === 'Escape') {
-      if (onEscape?.() === true) { e.preventDefault(); e.stopPropagation(); return; }
-      e.preventDefault(); e.stopPropagation(); close(); return;
+      // A non-modal side panel only takes Escape when focus is inside it. Dialogs, windows,
+      // search boxes, dropdowns and menus on the page handle their own Escape first.
+      if (!modal && !dialog.contains(root.activeElement)) return;
+      // stopImmediatePropagation: the page-level Escape handler is also on document
+      // and would otherwise treat this as "nothing open" and disable the extension.
+      e.stopImmediatePropagation();
+      if (onEscape?.() === true) { e.preventDefault(); return; }
+      e.preventDefault(); close(); return;
     }
-    if (e.key !== 'Tab') return;
+    if (!modal || e.key !== 'Tab') return;
     const items = focusables();
     if (!items.length) { e.preventDefault(); dialog.focus(); return; }
     const active = root.activeElement;
@@ -35,7 +43,7 @@ function openBcDialog(root, { label, className = '', dialogClass = '', initialFo
     else if (e.shiftKey && (active === first || active === dialog)) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
   };
-  const backdrop = e => { if (backdropClose && e.target === overlay) close(); };
+  const backdrop = e => { if (modal && backdropClose && e.target === overlay) close(); };
   function close() {
     if (closed) return;
     closed = true;
@@ -45,6 +53,7 @@ function openBcDialog(root, { label, className = '', dialogClass = '', initialFo
     const anim = dialog.getAnimations?.().find(a => a.playState === 'running' && a.effect?.getTiming?.().duration > 0);
     const finish = () => {
       overlay.remove();
+      if (panel) root.host?.removeAttribute('data-customise-open');
       for (const { node, inert } of inerted) node.inert = inert;
       onClose?.();
       if (previous?.isConnected) previous.focus();
@@ -65,11 +74,11 @@ function openBcDialog(root, { label, className = '', dialogClass = '', initialFo
   return { overlay, dialog, close };
 }
 
-// Search pages and common preferences without leaving the current view.
-function openBcPalette(root, { views = [], show, setActive, customise, apply } = {}) {
+// Search pages, content and common preferences without leaving the current view.
+function openBcPalette(root, { views = [], show, setActive, customise, apply, focusSearch } = {}) {
   const input = el('input', 'bc-palette-input');
   input.type = 'search';
-  input.placeholder = 'Search pages, actions and preferences…';
+  input.placeholder = 'Search pages, tasks, news, people…';
   input.autocomplete = 'off';
   input.setAttribute('aria-label', 'Command palette search');
   input.setAttribute('role', 'combobox');
@@ -81,8 +90,15 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply } =
   input.setAttribute('aria-controls', list.id);
   const hint = el('div', 'bc-palette-hint', '↑↓ to move · Enter to choose · Esc to close');
   const ctl = openBcDialog(root, { label: 'Command palette', className: 'bc-palette-overlay', dialogClass: 'bc-palette' });
-  const head = el('label', 'bc-palette-search');
-  head.append(iconNode('search'), input, el('kbd', '', navigator.platform?.includes('Mac') ? '⌘K' : 'Ctrl K'));
+  const searchCtx = { root, show };
+  const head = el('div', 'bc-palette-search');
+  const filterBtn = el('button', 'bc-palette-filter');
+  filterBtn.type = 'button';
+  filterBtn.title = 'Search filters';
+  filterBtn.setAttribute('aria-label', 'Search filters');
+  filterBtn.setAttribute('aria-expanded', 'false');
+  filterBtn.append(iconNode('filter'));
+  head.append(iconNode('search'), input, filterBtn, el('kbd', '', navigator.platform?.includes('Mac') ? '⌘K' : 'Ctrl K'));
   ctl.dialog.append(head, list, hint);
   input.focus();
   for (const type of ['keydown', 'keyup', 'keypress']) input.addEventListener(type, e => e.stopPropagation());
@@ -92,30 +108,37 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply } =
     return (ai < 0 ? views.length : ai) - (bi < 0 ? views.length : bi);
   });
   const commands = [
-    ...ordered.map(v => ({ id: `page-${v.id}`, group: 'Navigation', icon: v.icon, title: v.label,
+    ...ordered.map(v => ({ id: `page-${v.id}`, kind: 'page', pageId: v.id, group: 'Navigation', icon: v.icon, title: v.label,
       meta: settings.nav.hidden.includes(v.id) ? 'Hidden page' : 'Page', keywords: `${v.id} go open`,
       run: () => show?.(v.id, true) })),
-    { id: 'customise', group: 'Actions', icon: 'settings', title: 'Customise BetterCompass', meta: 'Action', keywords: 'appearance widgets preferences', run: customise },
-    { id: 'original', group: 'Actions', icon: 'compass', title: 'Show original Compass', meta: 'Action', keywords: 'default disable classic', run: () => setActive?.(false) },
-    { id: 'home-layout', group: 'Actions', icon: 'home', title: 'Edit Home widget layout', meta: 'Action', keywords: 'arrange widgets bento', run: () => { homeUi.editing = true; show?.('home'); } },
-    { id: 'nav-reset', group: 'Actions', icon: 'more', title: 'Reset navigation order', meta: 'Action', keywords: 'sidebar restore defaults', run: () => {
-      settings.nav.order = views.map(v => v.id); apply?.();
-    } },
-    { id: 'theme', group: 'Preferences', icon: 'palette', title: 'Cycle colour theme', meta: settings.appearance.theme, keywords: 'light dark auto', run: () => {
-      const modes = ['auto', 'light', 'dark'];
-      settings.appearance.theme = modes[(modes.indexOf(settings.appearance.theme) + 1) % modes.length]; apply?.();
-    } },
-    { id: 'icons', group: 'Preferences', icon: 'sparkle', title: 'Cycle icon style', meta: settings.appearance.iconStyle, keywords: 'line bold fill duotone emoji', run: () => {
-      const ids = (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : []).map(x => x[0]);
-      if (ids.length) settings.appearance.iconStyle = ids[(ids.indexOf(settings.appearance.iconStyle) + 1) % ids.length];
-      apply?.();
-    } },
-    { id: 'layout', group: 'Preferences', icon: 'window', title: 'Cycle interface layout', meta: settings.appearance.layout, keywords: 'classic studio dock', run: () => {
-      const layouts = ['classic', 'studio', 'dock'];
-      settings.appearance.layout = layouts[(layouts.indexOf(settings.appearance.layout) + 1) % layouts.length]; apply?.();
-    } },
+    ...[
+      { id: 'health', group: 'Actions', icon: 'medical', title: 'Open Health check', meta: 'Page', keywords: 'network log diagnostics requests shapes', run: () => show?.('health', true) },
+      { id: 'search-new', group: 'Actions', icon: 'search', title: 'New search', meta: 'Search', keywords: 'find app bar content query', run: () => focusSearch?.() },
+      { id: 'sidebar', group: 'Actions', icon: 'window', title: 'Toggle sidebar', meta: settings.nav.collapsed ? 'Expand' : 'Collapse', keywords: 'collapse expand side bar nav icons', run: () => {
+        settings.nav.collapsed = !settings.nav.collapsed; apply?.();
+      } },
+      { id: 'customise', group: 'Actions', icon: 'settings', title: 'Customise BetterCompass', meta: 'Action', keywords: 'appearance widgets preferences', run: customise },
+      { id: 'original', group: 'Actions', icon: 'compass', title: 'Show original Compass', meta: 'Action', keywords: 'default disable classic', run: () => setActive?.(false) },
+      { id: 'home-layout', group: 'Actions', icon: 'home', title: 'Edit Home widget layout', meta: 'Action', keywords: 'arrange widgets bento', run: () => { homeUi.editing = true; show?.('home'); } },
+      { id: 'nav-reset', group: 'Actions', icon: 'more', title: 'Reset navigation order', meta: 'Action', keywords: 'sidebar restore defaults', run: () => {
+        settings.nav.order = views.map(v => v.id); apply?.();
+      } },
+      { id: 'theme', group: 'Preferences', icon: 'palette', title: 'Cycle colour theme', meta: settings.appearance.theme, keywords: 'light dark auto', run: () => {
+        const modes = ['auto', 'light', 'dark'];
+        settings.appearance.theme = modes[(modes.indexOf(settings.appearance.theme) + 1) % modes.length]; apply?.();
+      } },
+      { id: 'icons', group: 'Preferences', icon: 'sparkle', title: 'Cycle icon style', meta: settings.appearance.iconStyle, keywords: 'line bold fill duotone emoji', run: () => {
+        const ids = (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : []).map(x => x[0]);
+        if (ids.length) settings.appearance.iconStyle = ids[(ids.indexOf(settings.appearance.iconStyle) + 1) % ids.length];
+        apply?.();
+      } },
+      { id: 'layout', group: 'Preferences', icon: 'window', title: 'Cycle interface layout', meta: settings.appearance.layout, keywords: 'classic studio dock', run: () => {
+        const layouts = ['classic', 'studio', 'dock'];
+        settings.appearance.layout = layouts[(layouts.indexOf(settings.appearance.layout) + 1) % layouts.length]; apply?.();
+      } },
+    ].map(c => ({ kind: 'command', ...c })),
   ];
-  let matches = [], active = 0, lastGroup = '';
+  let matches = [], active = 0;
   const syncActive = (scroll = true) => {
     const buttons = [...list.querySelectorAll('.bc-palette-result')];
     buttons.forEach((b, i) => {
@@ -125,21 +148,39 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply } =
     });
     if (!buttons.length) input.removeAttribute('aria-activedescendant');
   };
+  function repaint() { if (ctl.overlay.isConnected) paint(); }
   const paint = () => {
-    const q = normKey(input.value), tokens = q.split(/\s+/).filter(Boolean);
-    matches = commands.filter(c => tokens.every(t => normKey(`${c.title} ${c.group} ${c.keywords}`).includes(t))).slice(0, 50);
+    if (!searchRecentsLoaded()) loadRecentSearches().then(repaint);
+    const raw = input.value.trim();
+    const tokens = searchTokens(raw);
+    const hl = raw.length >= 2 ? tokens : [];
+    const recent = [];
+    if (!raw && searchRecentsLoaded() && searchRecents().length) {
+      const list0 = searchRecents();
+      for (const term of list0) recent.push({ group: 'Recent', icon: 'clock', title: term, meta: 'Recent search',
+        keepOpen: true, run: () => { input.value = term; active = 0; paint(); input.focus(); } });
+      recent.push({ group: 'Recent', icon: 'trash', title: 'Clear recent searches', meta: 'Action',
+        keepOpen: true, run: () => { clearRecentSearches(); paint(); input.focus(); } });
+    }
+    const cmdMatches = commands.filter(c => {
+      if (c.kind === 'page' && !searchPageOn(c.pageId)) return false;
+      if (c.kind === 'command' && !settings.search.commands) return false;
+      return tokens.every(t => normKey(`${c.title} ${c.group} ${c.keywords}`).includes(t));
+    });
+    const { entries: content, pending } = contentSearchEntries(raw, tokens, { limit: 5, onUpdate: repaint });
+    matches = [...recent, ...cmdMatches, ...content].slice(0, 80);
     active = Math.min(active, Math.max(0, matches.length - 1));
-    list.replaceChildren(); lastGroup = '';
-    if (!matches.length) list.append(el('div', 'bc-palette-empty', 'No matching pages or commands.'));
-    matches.forEach((c, i) => {
-      if (c.group !== lastGroup) { list.append(el('div', 'bc-palette-group', c.group)); lastGroup = c.group; }
-      const b = el('button', 'bc-palette-result');
-      b.type = 'button'; b.id = `bc-command-${c.id}`; b.setAttribute('role', 'option');
-      b.append(iconNode(c.icon), el('span', 'bc-palette-title', c.title), el('span', 'bc-palette-meta', c.meta || ''));
-      const choose = () => { ctl.close(); c.run?.(); };
-      b.onclick = choose;
-      b.onpointermove = () => { active = i; syncActive(false); };
-      list.append(b);
+    renderSearchList(list, matches, {
+      variant: 'palette', tokens: hl, pending,
+      emptyText: pending ? 'Searching Compass…' : 'No matching pages, commands or content.',
+      onChoose: c => {
+        if (raw.length >= 2) rememberSearch(raw);
+        if (c.keepOpen) { c.run?.(); return; }
+        ctl.close(); c.run?.(searchCtx);
+      },
+      onHover: (c, i) => { active = i; syncActive(false); },
+      decorate: (b, c, i) => { b.id = `bc-command-${i}`; b.setAttribute('role', 'option'); },
+      onMore: tokens.length && raw.length >= 2 ? repaint : null,
     });
     syncActive(false);
   };
@@ -154,6 +195,12 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply } =
     else active = (active + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
     syncActive();
   });
+  const filterPanel = buildSearchFilters(() => { active = 0; paint(); }, { commands: true, views });
+  filterPanel.classList.add('bc-palette-filters');
+  filterPanel.hidden = true;
+  head.append(filterPanel);
+  const filterPopover = attachFilterPanel({ button: filterBtn, panel: filterPanel, container: head, align: 'right' });
+  filterBtn.onclick = () => filterPopover.toggle();
   paint();
   return ctl;
 }

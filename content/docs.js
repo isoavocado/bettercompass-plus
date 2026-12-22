@@ -1,3 +1,5 @@
+const docsUi = { q: '' };     // survives re-renders; set by global search too
+
 // ---- School Documentation (item 14) ----
 // Left: the school's document tree. Right: the selected folder's contents / a file preview.
 // POST /Services/Wiki.svc/GetSchoolDocumentationNode?sessionstate=readonly  body "{}"
@@ -17,8 +19,10 @@ function docPreviewKind(node) {
 // Centered empty state shown when a folder has no children.
 function emptyDocsState() {
   const box = el('div', 'doc-empty');
+  const emptyIcon = el('div', 'doc-empty-icon');
+  emptyIcon.append(iconNode('folder'));
   box.append(
-    el('div', 'doc-empty-icon', '📂'),
+    emptyIcon,
     el('h3', 'doc-empty-title', 'This folder is empty'),
     el('p', 'doc-empty-sub', 'Documents, forms, and PDFs added to this folder will appear here.')
   );
@@ -37,6 +41,8 @@ function renderSchoolDocs(container) {
   const title = el('h2', 'doc-title', 'School documentation');
   const search = el('input', 'doc-search');
   search.type = 'search'; search.placeholder = 'Search files and folders…';
+  search.setAttribute('aria-label', 'Search school documentation');
+  search.value = docsUi.q;
   bar.append(title, search);
   page.append(bar);
 
@@ -66,7 +72,7 @@ function renderSchoolDocs(container) {
   let treeCtl = null;            // the shared tree
 
   const fetchNode = async () => {
-    const res = checkAuth(await fetch('/Services/Wiki.svc/GetSchoolDocumentationNode?sessionstate=readonly', {
+    const res = checkAuth(await netFetch('School docs', '/Services/Wiki.svc/GetSchoolDocumentationNode?sessionstate=readonly', {
       method: 'POST', credentials: 'same-origin',
       headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
       body: JSON.stringify({}),
@@ -146,6 +152,7 @@ function renderSchoolDocs(container) {
     const title = el('h3', '', node.name || 'Untitled');
     const count = el('span', 'doc-count-pill');
     const sort = el('select', 'doc-sort');
+    sort.setAttribute('aria-label', 'Sort files');
     for (const v of [['name', 'Name'], ['date', 'Date'], ['type', 'Type']]) {
       const o = el('option', '', v[1]); o.value = v[0]; sort.append(o);
     }
@@ -233,6 +240,7 @@ function renderSchoolDocs(container) {
         emptyText: 'No documentation folders.',
       });
       tree.replaceChildren(treeCtl.tree);
+      if (docsUi.q.trim()) treeCtl.filter(docsUi.q);
       // Recent / Pinned quick-access section at the bottom of the left panel,
       // so the tree column stays balanced when a folder has few items.
       const pinned = el('div', 'doc-pinned-section');
@@ -254,7 +262,7 @@ function renderSchoolDocs(container) {
   };
 
   load();
-  search.oninput = e => { treeCtl?.filter(e.target.value); };   // filter the tree as you type
+  search.oninput = e => { docsUi.q = e.target.value; treeCtl?.filter(docsUi.q); };   // filter the tree as you type
   return () => { dead = true; releaseResourceFiles(); };
 }
 

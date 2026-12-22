@@ -5,10 +5,49 @@ const NOTIFY_MAX = 120;
 const NOTIFY_EASE_OUT = 'cubic-bezier(.2, .8, .2, 1)';
 const NOTIFY_EASE_IN = 'cubic-bezier(.4, 0, 1, 1)';
 const notifyReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const notifyNoAnim = () => notifyReducedMotion() || settings.appearance?.fx?.windowAnim === 'none';
 const notifyMotionMs = ms => ms * (100 / (settings.appearance?.fx?.speed ?? 100));
 const notifyState = { items: [], seen: {}, primed: false, loaded: false };
+const notifyUi = { unreadOnly: false };                       // survives re-renders of the notifications page
 const notifyBus = new Set();                                  // functions to call when the list changes
 let notifySaveTimer = 0;
+let notifyViewHooks = null;                                   // { show, root } set by main.js after mount
+
+function setNotifyViewHooks(show, root) {
+  notifyViewHooks = show ? { show, root } : null;
+}
+
+function markAllNotificationsRead() {
+  let changed = false;
+  for (const i of notifyState.items) if (!i.read) { i.read = true; changed = true; }
+  if (changed) saveNotify();
+  return changed;
+}
+
+// Open the page or window a notification is about. Falls back to the Notifications page.
+function openNotification(item) {
+  if (!item) return false;
+  if (!item.read) { item.read = true; saveNotify(); }
+  const hooks = notifyViewHooks;
+  if (!hooks) return false;
+  const t = item.target;
+  try {
+    if (t?.type === 'report') {
+      hooks.show('reports', true);
+      focusSearchHit(hooks.root, root => [...root.querySelectorAll('.rep-row')].find(n => n.dataset.searchId === String(t.id)));
+      return true;
+    }
+    if (t?.type === 'lesson' && t.id) {
+      hooks.show('timetable', true);
+      openLesson({ ...t, start: t.start ? new Date(t.start) : null }, searchAnchor(hooks.root));
+      return true;
+    }
+  } catch (err) {
+    console.warn('[Compass Timetable] could not open notification target', err);
+  }
+  hooks.show('notifications');
+  return true;
+}
 
 async function loadNotify() {
   if (notifyState.loaded) return;
@@ -30,11 +69,11 @@ function saveNotify() {
 const unreadCount = () => notifyState.items.filter(i => !i.read).length;
 
 // returns the new item, or null if this key was already announced (or `quiet`: remember it without listing it)
-function addNotification({ key, kind, title, body = '' }, quiet = false) {
+function addNotification({ key, kind, title, body = '', target = null }, quiet = false) {
   if (notifyState.seen[key]) return null;
   notifyState.seen[key] = Date.now();
   if (quiet) return null;
-  const item = { id: key, kind, title, body, at: Date.now(), read: false };
+  const item = { id: key, kind, title, body, at: Date.now(), read: false, ...(target ? { target } : {}) };
   notifyState.items.unshift(item);
   notifyState.items = notifyState.items.slice(0, NOTIFY_MAX);
   return item;
@@ -48,7 +87,7 @@ async function checkNotifications() {
   const fresh = [], quiet = !notifyState.primed;               // first run: learn what exists without announcing all of it
   try {
     for (const r of normaliseReports(await getMyReports())) {
-      const it = addNotification({ key: `report:${r.id}`, kind: 'report', title: 'A report has been published', body: r.title + (r.school ? ` (${r.school})` : '') }, quiet);
+      const it = addNotification({ key: `report:${r.id}`, kind: 'report', title: 'A report has been published', body: r.title + (r.school ? ` (${r.school})` : ''), target: { type: 'report', id: r.id } }, quiet);
       if (it) fresh.push(it);
     }
   } catch { /* reports not available: carry on */ }
@@ -64,7 +103,9 @@ async function checkNotifications() {
       try { ch = await getInstanceChanges(l.id); } catch { continue; }
       if (!ch) continue;
       const label = `${l.subject}, ${nfWhen(l.start)}`;
-      const push = (kind, title, body, v) => { const it = addNotification({ key: `chg:${l.id}:${kind}:${v}`, kind: 'change', title, body }); if (it) fresh.push(it); };
+      const target = { type: 'lesson', id: l.id, subject: l.subject, code: l.code,
+        start: l.start instanceof Date ? l.start.toISOString() : l.start, bg: l.bg, fg: l.fg };
+      const push = (kind, title, body, v) => { const it = addNotification({ key: `chg:${l.id}:${kind}:${v}`, kind: 'change', title, body, target }); if (it) fresh.push(it); };
       if (ch.cancelled || l.cancelled) push('cancel', 'A lesson was cancelled', label, 'x');
       if (ch.teacher && ch.teacher !== ch.teacherWas) push('teacher', `${ch.teacher} is covering`, `${label}${ch.teacherWas ? `. Usually ${ch.teacherWas}.` : ''}`, ch.teacher);
       if (ch.room && ch.room !== ch.roomWas) push('room', `Room change to ${ch.room}`, `${label}${ch.roomWas ? `. Usually ${ch.roomWas}.` : ''}`, ch.room);
@@ -107,14 +148,18 @@ function initNotifications({ top, root, show }) {
     t.append(ic, text, close);
     const out = () => {
       if (!t.isConnected) return;
-      const a = !notifyReducedMotion() && t.animate ? t.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '24px 0' }], { duration: notifyMotionMs(200), easing: NOTIFY_EASE_IN, fill: 'forwards' }) : null;
+      const a = !notifyNoAnim() && t.animate ? t.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '24px 0' }], { duration: notifyMotionMs(200), easing: NOTIFY_EASE_IN, fill: 'forwards' }) : null;
       if (a) a.onfinish = () => t.remove(); else t.remove();
     };
     close.onclick = e => { e.stopPropagation(); out(); };
-    t.onclick = () => { show('notifications'); out(); };
+    t.onclick = () => {
+      out();
+      if (items.length === 1 && openNotification(items[0])) return;
+      notifyViewHooks?.show ? notifyViewHooks.show('notifications') : show('notifications');
+    };
     toasts.append(t);
     while (toasts.children.length > 3) toasts.firstChild.remove();
-    if (!notifyReducedMotion() && t.animate) t.animate([{ opacity: 0, translate: '32px 0' }, { opacity: 1, translate: '0 0' }], { duration: notifyMotionMs(320), easing: NOTIFY_EASE_OUT });
+    if (!notifyNoAnim() && t.animate) t.animate([{ opacity: 0, translate: '32px 0' }, { opacity: 1, translate: '0 0' }], { duration: notifyMotionMs(320), easing: NOTIFY_EASE_OUT });
     setTimeout(out, 8000);
   };
 
@@ -139,7 +184,9 @@ function renderNotifications(container) {
   const readAll = el('button', 'btn small', 'Mark all as read');
   const clear = el('button', 'btn small', 'Clear all');
   const refresh = el('button', 'btn small', 'Check now');
-  bar.append(refresh, readAll, clear);
+  const unreadOnly = el('button', 'btn small', 'Unread only');
+  unreadOnly.type = 'button';
+  bar.append(refresh, unreadOnly, readAll, clear);
   const list = el('div', 'notify-list');
   const status = el('p', 'status');
   page.append(bar, list, status);
@@ -150,27 +197,41 @@ function renderNotifications(container) {
     return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   };
   const draw = () => {
-    const rows = notifyState.items.map(i => {
-      const row = el('div', `notify-row${i.read ? '' : ' unread'}`);
+    const shown = notifyState.items.filter(i => !notifyUi.unreadOnly || !i.read);
+    unreadOnly.classList.toggle('active', notifyUi.unreadOnly);
+    unreadOnly.setAttribute('aria-pressed', String(notifyUi.unreadOnly));
+    unreadOnly.textContent = notifyUi.unreadOnly ? 'Showing unread' : 'Unread only';
+    const rows = shown.map(i => {
+      const row = el('button', `notify-row${i.read ? '' : ' unread'}`);
+      row.type = 'button';
+      row.title = i.target ? 'Open this notification' : 'Mark as read';
       const ic = el('span', 'rep-ic');
       ic.append(iconNode(i.kind === 'report' ? 'reports' : 'warning'));
       const main = el('span', 'ev-main');
       main.append(el('span', 'ev-name', i.title), ...(i.body ? [el('span', 'ev-meta', i.body)] : []));
       row.append(ic, main, el('span', 'feed-meta', ago(i.at)));
+      row.onclick = () => {
+        if (!i.read) { i.read = true; saveNotify(); }
+        openNotification(i);
+      };
       return row;
     });
     const panel = el('div', 'ev-panel glass');
     panel.append(...rows);
     list.replaceChildren(...(rows.length ? [panel] : []));
-    status.textContent = rows.length ? '' : 'Nothing new. Published reports and changes to your lessons show up here.';
-    clear.disabled = readAll.disabled = !rows.length;
+    status.textContent = rows.length ? '' : (notifyUi.unreadOnly && notifyState.items.length
+      ? 'No unread notifications.'
+      : 'Nothing new. Published reports and changes to your lessons show up here.');
+    clear.disabled = !notifyState.items.length;
+    readAll.disabled = !unreadCount();
   };
-  const markRead = () => { let changed = false; for (const i of notifyState.items) if (!i.read) { i.read = true; changed = true; } if (changed) saveNotify(); };
+  const markRead = () => { markAllNotificationsRead(); };
+  unreadOnly.onclick = () => { notifyUi.unreadOnly = !notifyUi.unreadOnly; draw(); };
   readAll.onclick = () => { markRead(); draw(); };
   clear.onclick = () => { notifyState.items = []; saveNotify(); draw(); };
   refresh.onclick = async () => { refresh.disabled = true; refresh.textContent = 'Checking…'; await checkNotifications().catch(() => {}); refresh.textContent = 'Check now'; refresh.disabled = false; draw(); };
   notifyBus.add(draw);
   loadNotify().then(draw);
-  const timer = setTimeout(markRead, 2000);
-  return () => { clearTimeout(timer); notifyBus.delete(draw); markRead(); };
+  // Read state changes only when the user opens an item or marks all as read.
+  return () => { notifyBus.delete(draw); };
 }

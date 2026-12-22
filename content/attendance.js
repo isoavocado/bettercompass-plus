@@ -6,7 +6,8 @@ const TONE_LABEL = { ok: 'Present', off: 'Off-site / school activity', warn: 'La
 
 // Compass status numbers aren't documented, so decide the colour from the wording (the real text is always in the tooltip).
 function toneOfDescription(status, desc) {
-  const d = String(desc || '');
+  const d = String(desc || '').trim();
+  if (!d && (status == null || status === '' || Number(status) === 0)) return 'none';
   if (Number(status) === 1 || /^present\b/i.test(d)) return 'ok';
   if (/not marked|unmarked/i.test(d)) return 'none';
   // "unapproved"/"unauthorised" is a bad mark, so it is read before "approved" (an
@@ -40,6 +41,7 @@ function normalisePeriods(data) {
       id: p.periodId, name: p.name || p.importIdentifier || 'Period', code: p.importIdentifier || '',
       start: new Date(p.start), finish: new Date(p.finish),
       status: p.status, statusName: p.statusName || x?.n || '', desc: x?.d || '', shortCode: x?.shortCode || '',
+      cancelled: /cancel+ed/i.test(`${p.statusName || x?.n || ''} ${x?.d || ''}`),
       teaching: !!p.teachingTime, onCampus: !!p.onCampus, tone: toneOfPeriod(p),
     };
   }).filter(validRange).sort((a, b) => a.start - b.start);
@@ -119,14 +121,51 @@ const dayLessons = events => {
 };
 
 // ---- one day, laid out by time, coloured by attendance ----
-function buildDayTimeline(periods, overview) {
-  const wrap = el('div', 'att-day');
-  if (!periods.length && !overview.length) {
-    wrap.className = 'att-empty';
-    wrap.append(el('p', 'status', 'No attendance recorded for this day.'));
-    return wrap;
+const cancelledText = p => {
+  const L = p.lesson, time = `${hm(p.start)} – ${hm(p.finish)}`;
+  return L ? [L.subject, L.code, time, L.room].filter(Boolean).join(' · ')
+    : [p.name, time, p.statusName].filter(Boolean).join(' · ');
+};
+function buildCancelledNotice(cancelled) {
+  const box = el('div', 'att-notice');
+  box.setAttribute('role', 'status');
+  const ic = el('span', 'att-notice-ic');
+  ic.append(iconNode('warning'));
+  const body = el('div', 'att-notice-body');
+  body.append(el('strong', 'att-notice-title', cancelled.length === 1 ? 'Cancelled session' : `${cancelled.length} cancelled sessions`));
+  for (const p of cancelled) body.append(el('div', 'att-notice-line', cancelledText(p)));
+  box.append(ic, body);
+  return box;
+}
+function buildDayTimeline(periods, overview, lessons = []) {
+  const shown = [], cancelled = [], cancelledLessons = new Set();
+  for (const p of periods) {
+    if (p.cancelled || p.lesson?.cancelled) {
+      cancelled.push(p);
+      if (p.lesson) cancelledLessons.add(p.lesson);
+      continue;
+    }
+    // The attendance feed can keep periods after the school day or term ended early,
+    // with no timetable lesson and no status. Those periods do not exist: hide them.
+    if (!p.lesson && p.tone === 'none') continue;
+    shown.push(p);
   }
-  const all = [...periods, ...overview];
+  // A cancelled lesson can be missing from the attendance feed; still say it was cancelled.
+  for (const l of lessons) {
+    if (l.cancelled && !cancelledLessons.has(l)) {
+      cancelled.push({ start: l.start, finish: l.finish, lesson: l, name: l.subject || 'Lesson', tone: 'none', statusName: '', desc: '' });
+    }
+  }
+  if (cancelled.length > 1) cancelled.sort((a, b) => a.start - b.start);
+  const frag = el('div', 'att-wrap');
+  if (cancelled.length) frag.append(buildCancelledNotice(cancelled));
+  if (!shown.length && !overview.length) {
+    frag.classList.add('att-empty');
+    frag.append(el('p', 'status', 'No attendance recorded for this day.'));
+    return frag;
+  }
+  const wrap = el('div', 'att-day');
+  const all = [...shown, ...overview];
   const endMin = p => dayKey(p.finish) === dayKey(p.start) ? minsOf(p.finish) : 1440;
   const lo = Math.floor(Math.min(...all.map(p => minsOf(p.start))) / 60) * 60;
   let hi = Math.ceil(Math.max(...all.map(endMin)) / 60) * 60;
@@ -156,20 +195,17 @@ function buildDayTimeline(periods, overview) {
     band.append(seg);
   }
   const used = new Set();
-  for (const p of periods) {
+  for (const p of shown) {
     used.add(p.tone);
     const b = place(el('div', `att-block tone-${p.tone}` + (p.teaching ? '' : ' nonteaching')), p);
     const L = p.lesson;                                       // the subject you actually had, from your timetable
-    if (L?.cancelled) b.classList.add('lesson-cancelled');
     b.append(el('div', 'title', L ? L.subject : p.name),
       el('div', 'time', [p.name !== (L?.subject) ? p.name : '', `${hm(p.start)} – ${hm(p.finish)}`, p.statusName || TONE_LABEL[p.tone]].filter(Boolean).join(' · ')));
-    if (L) b.append(el('div', 'meta', [L.code, L.room, L.teacher, L.cancelled ? 'lesson cancelled' : ''].filter(Boolean).join(' · ')));
+    if (L) b.append(el('div', 'meta', [L.code, L.room, L.teacher].filter(Boolean).join(' · ')));
     b.title = [L ? `${L.subject} (${L.code})` : '', p.name, `${hm(p.start)} – ${hm(p.finish)}`, p.statusName, p.desc, L?.room, L?.teacher].filter(Boolean).join('\n');
     blocks.append(b);
   }
   wrap.append(axis, band, blocks);
-
-  const frag = el('div', 'att-wrap');
   frag.append(wrap);
   const legend = el('div', 'att-legend');
   for (const t of [...used, ...(overview.length ? [] : [])]) {
@@ -187,9 +223,15 @@ function mountAttendanceDay(body, actions, state) {
   let dead = false, seq = 0;
   state.date ??= schoolDay(new Date());
   const label = el('span', 'range-label');
-  const prev = el('button', 'btn small', '‹');
+  const prev = el('button', 'btn small');
+  prev.append(iconNode('left'));
+  prev.title = 'Earlier';
+  prev.setAttribute('aria-label', 'Earlier');
   const today = el('button', 'btn small', 'Today');
-  const next = el('button', 'btn small', '›');
+  const next = el('button', 'btn small');
+  next.append(iconNode('right'));
+  next.title = 'Later';
+  next.setAttribute('aria-label', 'Later');
   actions.append(label, prev, today, next);
   const content = el('div', 'att-content');
   body.append(content);
@@ -201,7 +243,8 @@ function mountAttendanceDay(body, actions, state) {
     try {
       const [periods, overview, events] = await Promise.all([getDayPeriods(d), getDayOverview(d), getEvents(d, d).catch(() => [])]);
       if (dead || mine !== seq) return;
-      content.replaceChildren(buildDayTimeline(attachLessons(normalisePeriods(periods), dayLessons(events)), normaliseOverview(overview)));
+      const lessons = dayLessons(events);
+      content.replaceChildren(buildDayTimeline(attachLessons(normalisePeriods(periods), lessons), normaliseOverview(overview), lessons));
     } catch (err) {
       if (dead || mine !== seq) return;
       console.error('[Compass Timetable]', err);
@@ -267,7 +310,9 @@ function renderAttendance(container) {
 
   // ---- summary (per term) ----
   const sum = card('Attendance summary', 'summary');
-  const yPrev = el('button', 'btn small', '‹'), yLabel = el('span', 'range-label'), yNext = el('button', 'btn small', '›');
+  const yPrev = el('button', 'btn small'), yLabel = el('span', 'range-label'), yNext = el('button', 'btn small');
+  yPrev.append(iconNode('left')); yPrev.title = 'Earlier year'; yPrev.setAttribute('aria-label', 'Earlier year');
+  yNext.append(iconNode('right')); yNext.title = 'Later year'; yNext.setAttribute('aria-label', 'Later year');
   sum.actions.append(yPrev, yLabel, yNext);
 
   // ---- day ----

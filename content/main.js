@@ -10,8 +10,9 @@
   const COMPASS_LOGO_DATA_URI = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_SVG);
   let host, ui, fab, refractCtl = null;
   let moreMenuClose = () => {};
-  let closePalette = null, closeProfile = null;
+  let closePalette = null, closeProfile = null, closeCustomise = null;
   let openCustomise = null;          // set in mount(): opens the Customise drawer (which holds the settings)
+  let runNavQuick = () => {};        // set in mount(): runs a sidebar quick action
   let closeStudioMenus = () => {};    // set in mount(): closes the Studio app-bar dropdowns
   let dispose = null, mounting = false, applied = false, prevOverflow = '';
   let shellCleanup = () => {};
@@ -67,6 +68,7 @@
     { id: 'classes', icon: 'classes',   label: 'Classes',        render: renderClasses },
     { id: 'attendance', icon: 'attendance', label: 'Attendance', render: renderAttendance },
     { id: 'docs', icon: 'book', label: 'School docs', render: renderSchoolDocs },
+    { id: 'health', icon: 'medical', label: 'Health check', render: renderHealth },
     { id: 'changelog', icon: 'whatsnew', label: "What's new",    render: renderChangelog },
     { id: 'settings', icon: 'settings', label: 'Settings',       render: renderSettings },
   ];
@@ -116,7 +118,7 @@
     moreMenuClose();                            // opening any page collapses the More expansion
     closeStudioMenus();                        // ...and the Studio dropdowns
     ui.title.textContent = '';
-    ui.title.append(iconNode(view.icon), document.createTextNode(' ' + view.label));
+    ui.title.append(iconNode(view.icon), el('span', 'title-text', view.label));
     ui.sub.textContent = new Date().toLocaleDateString(undefined,
       { weekday: 'long', day: 'numeric', month: 'long' });
     placePageHeading();
@@ -159,7 +161,7 @@
     // Only a change of page gets an exit animation: re-rendering the same page (a colour
     // change, say) swaps straight away, the way it always did.
     const outgoing = prevView === view.id ? [] : [...ui.pageBody.children];
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || settings.appearance.fx.pageEnter === 'none';
     // a navigation that is already on its way out stops here; the new one takes over
     for (const a of exitAnims) a.cancel();
     exitAnims = [];
@@ -202,12 +204,15 @@
     document.documentElement.style.overflow = on ? 'hidden' : prevOverflow;
     applied = on;
 
-    if (on) show(state.view);
-    else {
+    if (on) {
+      try { healthStopOriginalCapture?.(); } catch { /* ignore */ }
+      show(state.view);
+    } else {
       showSeq++;
       for (const a of exitAnims) a.cancel();
       exitAnims = [];
-      dispose?.(); dispose = null; closeLessonWindow?.(); closePalette?.(); closeProfile?.();
+      dispose?.(); dispose = null; closeLessonWindow?.(); closePalette?.(); closeProfile?.(); closeCustomise?.();
+      try { healthStartOriginalCapture?.(); } catch { /* ignore */ }
     }
   }
 
@@ -251,6 +256,7 @@
     // with the heading in the bar, the page head only exists for the page's own
     // buttons, and an empty one is just a blank strip above the content
     ui.pageHead.classList.toggle('heading-in-bar', inBar);
+    ui.pageHead.classList.toggle('head-empty', inBar && !ui.pageActions.childElementCount);
   }
 
   // ---- settings -> theme variables, background layer, sidebar ----
@@ -262,12 +268,46 @@
     placePageHeading();
     const hiddenIds = settings.nav.hidden;
     const rank = id => { const i = settings.nav.order.indexOf(id); return i < 0 ? VIEWS.length : i; };
-    for (const { ids, group } of ui.navGroups ?? []) group.append(...[...ids].sort((a, b) => rank(a) - rank(b)).map(id => ui.navButtons.find(b => b.dataset.id === id)));
+    const buttonFor = id => ui.navButtons.find(b => b.dataset.id === id);
+    const pinnedIds = (settings.nav.pinned ?? []).filter(id => id !== 'settings');
+    const pinnedSet = new Set(pinnedIds);
+    // Quick actions: shortcut buttons that are not .nav-item, so the pill and page order ignore them.
+    if (ui.navQuick) {
+      ui.navQuick.replaceChildren();
+      for (const id of settings.nav.quick ?? []) {
+        const act = (typeof NAV_QUICK_ACTIONS !== 'undefined' ? NAV_QUICK_ACTIONS : []).find(a => a.id === id);
+        if (!act) continue;
+        const b = el('button', 'nav-quick-btn');
+        b.type = 'button';
+        b.title = act.label;
+        b.setAttribute('aria-label', act.label);
+        b.dataset.quick = act.id;
+        b.append(iconNode(act.icon), el('span', 'lbl', act.label));
+        b.onclick = () => runNavQuick(act);
+        ui.navQuick.append(b);
+      }
+      ui.navQuick.hidden = !ui.navQuick.childElementCount;
+    }
+    // Pinned pages: the same buttons move to a group at the top. Their order is settings.nav.pinned.
+    if (ui.pinnedGroup) {
+      const shownPinned = pinnedIds.filter(id => !hiddenIds.includes(id));
+      ui.pinnedGroup.replaceChildren(el('div', 'nav-group-label', 'Pinned'));
+      for (const id of shownPinned) { const b = buttonFor(id); if (b) ui.pinnedGroup.append(b); }
+      ui.pinnedGroup.hidden = !shownPinned.length;
+    }
+    for (const { ids, group } of ui.navGroups ?? []) {
+      group.append(...ids.filter(id => !pinnedSet.has(id)).sort((a, b) => rank(a) - rank(b)).map(buttonFor));
+    }
     for (const b of ui.navButtons) b.hidden = hiddenIds.includes(b.dataset.id);
-    // Studio: the same pages, one dropdown per group. Rebuilt here so hidden/reordered pages stay in sync.
+    // Studio: the same pages, one dropdown per group (plus a Pinned one when anything is pinned).
     for (const m of ui.studioMenus ?? []) {
+      const ids = m.pinned
+        ? pinnedIds.filter(id => !hiddenIds.includes(id))
+        : m.ids.filter(id => !hiddenIds.includes(id) && !pinnedSet.has(id));
+      if (m.pinned) { m.wrap.hidden = !ids.length; m.ids = ids; }
       m.inner.replaceChildren();
-      for (const id of [...m.ids].sort((a, b) => rank(a) - rank(b))) {
+      const orderedIds = m.pinned ? ids : [...ids].sort((a, b) => rank(a) - rank(b));
+      for (const id of orderedIds) {
         const v = VIEWS.find(x => x.id === id);
         if (!v || hiddenIds.includes(id)) continue;
         const b = el('button', 'nav-item');
@@ -277,7 +317,7 @@
         b.onclick = () => { sfx('nav'); closeStudioMenus(); show(id, true); };
         m.inner.append(b);
       }
-      m.btn.classList.toggle('active', m.ids.includes(state.view));
+      m.btn.classList.toggle('active', ids.includes(state.view));
     }
     syncNavHighlight(state.view);
     if (closeProfile) closeProfile();
@@ -291,6 +331,7 @@
         const b = el('button', 'nav-item nav-more-item');
         b.append(iconNode(v.icon), el('span', 'lbl', v.label));
         b.dataset.id = v.id;
+        b.setAttribute('role', 'menuitem');
         b.classList.toggle('active', state.view === v.id);
         b.style.setProperty('--i', i++);                                     // stagger for the dock-style pop
         b.onclick = () => { sfx('nav'); moreMenuClose(); show(v.id, true); };   // B10: More can open hidden pages
@@ -306,13 +347,35 @@
     ui.navResize?.setAttribute('aria-valuenow', String(settings.nav.width));
     const c = settings.nav.collapsed;
     ui.shell.classList.toggle('nav-collapsed', c);
-    ui.navToggle.querySelector('.ico').textContent = c ? '»' : '«';
+    const navIco = ui.navToggle.querySelector('.ico');
+    const freshIco = iconNode(c ? 'right' : 'left');
+    if (navIco) navIco.replaceWith(freshIco); else ui.navToggle.prepend(freshIco);
     ui.navToggle.querySelector('.lbl').textContent = 'Collapse';
     ui.navToggle.title = c ? 'Expand sidebar' : 'Collapse sidebar';
     placeNavPill(ui.nav);
     refractCtl?.update();
   }
   settings.onChange = applyAll;
+
+  // Settings that change how the current page is drawn (layout, news layout, timetable, ...) apply live:
+  // re-render the page when they change, without needing a reload.
+  let lastViewKey = '';
+  let viewRefreshTimer = 0;
+  const viewSettingsKey = () => JSON.stringify({
+    layout: settings.appearance.layout, newsLayout: settings.appearance.newsLayout,
+    rawMarkup: settings.appearance.rawMarkup, highlightSubject: settings.appearance.highlightSubject,
+    timetable: settings.timetable, demo: settings.advanced.demo,
+  });
+  settings.onViewChange = () => {
+    clearTimeout(viewRefreshTimer);
+    viewRefreshTimer = setTimeout(() => {
+      if (!host?.isConnected || !ui || !state.enabled) return;
+      const key = viewSettingsKey();
+      if (key === lastViewKey) return;
+      lastViewKey = key;
+      if (state.view && state.view !== 'settings') show(state.view);
+    }, 220);
+  };
 
   // ---- mounting ----
   async function mount() {
@@ -324,6 +387,7 @@
       shellCleanup();
       shellCleanup = () => {};
       await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos()]);
+      lastViewKey = viewSettingsKey();
       // demo mode (Settings > Advanced): every Compass service answers with placeholders
       if (settings.advanced?.demo) {
         try { enableDemoMode(); } catch (err) { console.warn('[Compass Timetable] demo mode failed to enable', err); }
@@ -360,6 +424,18 @@
       nav.setAttribute('aria-label', 'Pages');
       nav.append(el('div', 'nav-pill'));
       setupNavPillDrag(nav);
+      // Quick actions and pinned pages live above the normal groups. Their buttons are not
+      // .nav-item[data-id] until pinned, so the sliding pill and its drag ignore quick actions.
+      const navQuick = el('div', 'nav-quick');
+      navQuick.setAttribute('role', 'group');
+      navQuick.setAttribute('aria-label', 'Quick actions');
+      navQuick.hidden = true;
+      nav.append(navQuick);
+      const pinnedGroup = el('div', 'nav-group nav-pinned');
+      pinnedGroup.setAttribute('role', 'group');
+      pinnedGroup.setAttribute('aria-label', 'Pinned pages');
+      pinnedGroup.hidden = true;
+      nav.append(pinnedGroup);
       const buttonById = new Map(VIEWS.map(v => {
         const b = el('button', 'nav-item');
         b.append(iconNode(v.icon), el('span', 'lbl', v.label));
@@ -374,7 +450,7 @@
       const groups = [
         ['Workspace', ['home', 'timetable', 'news', 'tasks', 'events']],
         ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'docs', 'attendance']],
-        ['BetterCompass', ['changelog', 'settings']],
+        ['BetterCompass', ['health', 'changelog', 'settings']],
       ];
       const navGroups = [];
       for (const [label, ids] of groups) {
@@ -391,11 +467,14 @@
       // The panel is a sibling of the scaled .shell (not inside the nav), so the nav's scroll can never clip it
       // and its position is plain viewport pixels — it can never land in the wrong corner.
       const moreMenu = el('div', 'nav-more');
+      moreMenu.setAttribute('role', 'menu');
+      moreMenu.setAttribute('aria-label', 'Hidden pages');
       const moreMenuIn = el('div', 'nav-more-in');
       moreMenu.append(moreMenuIn);
       const moreBtn = el('button', 'nav-item nav-more-btn');
       moreBtn.append(iconNode('more'), el('span', 'lbl', 'More'));
       moreBtn.title = 'Pages hidden from the sidebar';
+      moreBtn.setAttribute('aria-haspopup', 'menu');
       moreBtn.setAttribute('aria-expanded', 'false');
       moreBtn.onclick = () => {
         const open = !moreMenu.classList.contains('open');
@@ -411,7 +490,7 @@
       // The same buttons are reused, so hiding or reordering a page updates both places at once.
       const studioGroups = el('div', 'studio-groups');
       const studioMenus = [];
-      for (const [label, ids] of groups) {
+      const addStudioMenu = (label, ids, pinned = false) => {
         const wrap = el('div', 'studio-group');
         const btn = el('button', 'studio-group-btn');
         btn.type = 'button';
@@ -422,7 +501,8 @@
         panel.append(inner);
         wrap.append(btn, panel);
         studioGroups.append(wrap);
-        studioMenus.push({ ids, btn, inner, panel });
+        const menu = { ids, btn, inner, panel, wrap, pinned };
+        studioMenus.push(menu);
         btn.onclick = e => {
           e.stopPropagation();
           const open = panel.classList.contains('open');
@@ -438,7 +518,11 @@
         };
         // the same click must not be seen as an outside click (it bubbles past the shadow root)
         btn.addEventListener('click', e => e.stopPropagation());
-      }
+        return menu;
+      };
+      const studioPinned = addStudioMenu('Pinned', [], true);
+      studioPinned.wrap.hidden = true;
+      for (const [label, ids] of groups) addStudioMenu(label, ids);
       closeStudioMenus = () => {
         for (const m of studioMenus) {
           m.panel.classList.remove('open');
@@ -462,7 +546,7 @@
       brand.setAttribute('aria-label', 'BetterCompass+ — go to Home');
       const logoImg = document.createElement('img');
       logoImg.className = 'brand-logo';
-      logoImg.alt = 'BetterCompass+';
+      logoImg.alt = '';                      // decorative: the button has its own accessible name
       logoImg.width = 22; logoImg.height = 22;
       logoImg.src = COMPASS_LOGO_DATA_URI;
       const brandText = el('span', 'brand-text');
@@ -473,52 +557,132 @@
       brand.append(logoImg, brandText, el('span', 'brand-plus', '+'));
       brand.onclick = () => { sfx('nav'); show('home', true); };   // the logo always leads Home, even if the page is hidden
 
-      const searchWrap = el('label', 'app-search');
+      const searchWrap = el('div', 'app-search');
       const search = el('input', 'app-search-input');
       search.type = 'search';
-      search.placeholder = 'Search pages…';
+      search.placeholder = 'Search pages, tasks, news, people…';
       search.autocomplete = 'off';
-      search.setAttribute('aria-label', 'Search pages');
+      search.setAttribute('aria-label', 'Search pages and Compass');
+      const searchHint = el('kbd', '', navigator.platform?.includes('Mac') ? '⌘K' : 'Ctrl K');
+      const searchFilterBtn = el('button', 'app-search-filter');
+      searchFilterBtn.type = 'button';
+      searchFilterBtn.title = 'Search filters';
+      searchFilterBtn.setAttribute('aria-label', 'Search filters');
+      searchFilterBtn.setAttribute('aria-expanded', 'false');
+      searchFilterBtn.append(iconNode('filter'));
       const searchResults = el('div', 'search-results');
       searchResults.hidden = true;
-      searchWrap.append(iconNode('search'), search, searchResults);
-      let searchMatches = [];
-      const closeSearch = () => { searchResults.hidden = true; };
-      const chooseSearch = view => {
-        if (!view) return;
+      const searchBody = el('div', 'search-body');
+      searchResults.append(searchBody);
+      const searchFilters = buildSearchFilters(() => updateSearch(false), { views: VIEWS });
+      searchFilters.hidden = true;
+      searchWrap.append(iconNode('search'), search, searchFilterBtn, searchHint, searchFilters, searchResults);
+      let searchMatches = [], searchActive = 0;
+      const filterPanel = attachFilterPanel({ button: searchFilterBtn, panel: searchFilters, container: searchWrap, align: 'right' });
+      const closeSearch = () => {
+        filterPanel.close();
+        searchResults.hidden = true;
+      };
+      searchFilterBtn.onclick = () => {
+        if (filterPanel.isOpen()) filterPanel.close();
+        else { filterPanel.open(); updateSearch(false); }
+      };
+      const searchCtx = { root, show };
+      const chooseSearch = entry => {
+        if (!entry) return;
+        const query = search.value.trim();
+        if (query.length >= 2) rememberSearch(query);
         search.value = '';
+        searchMatches = [];
         closeSearch();
         sfx('nav');
-        show(view.id, true);
+        entry.run?.(searchCtx);
       };
-      const updateSearch = () => {
-        const q = search.value.trim().toLowerCase();
-        searchMatches = q ? orderedViews().filter(v => `${v.label} ${v.id}`.toLowerCase().includes(q)).slice(0, 7) : [];
-        searchResults.replaceChildren();
-        if (!q) { closeSearch(); return; }
-        if (!searchMatches.length) searchResults.append(el('div', 'search-empty', 'No matching pages.'));
-        for (const view of searchMatches) {
-          const b = el('button', 'search-result');
-          b.type = 'button';
-          b.append(iconNode(view.icon), el('span', '', view.label));
-          b.onclick = () => chooseSearch(view);
-          searchResults.append(b);
+      const applySearchTerm = term => { search.value = term; updateSearch(true); search.focus(); };
+      const syncSearchActive = () => {
+        [...searchResults.querySelectorAll('.search-result')].forEach((b, i) => {
+          b.classList.toggle('active', i === searchActive);
+          if (i === searchActive) b.scrollIntoView?.({ block: 'nearest' });
+        });
+      };
+      const updateSearch = (reset = false) => {
+        if (!host?.isConnected) return;
+        if (reset) searchActive = 0;
+        const raw = search.value.trim();
+        const tokens = searchTokens(raw);
+        searchMatches = [];
+        if (!raw) {
+          // Empty box: show recent searches once they have loaded.
+          if (!searchRecentsLoaded()) loadRecentSearches().then(() => { if (host?.isConnected && !search.value.trim()) updateSearch(false); });
+          const recents = searchRecents();
+          if (recents.length) {
+            searchMatches = recents.map(term => ({ group: 'Recent', title: term, icon: 'search', run: () => applySearchTerm(term) }));
+            renderSearchList(searchBody, searchMatches, {
+              variant: 'bar', emptyText: '',
+              onChoose: chooseSearch,
+              onHover: (entry, i) => { if (searchActive !== i) { searchActive = i; syncSearchActive(); } },
+              decorate: b => b.classList.add('search-recent'),
+            });
+            const clr = el('button', 'search-more search-recent-clear', 'Clear recent searches');
+            clr.type = 'button';
+            clr.onclick = () => { clearRecentSearches(); updateSearch(false); };
+            searchBody.append(clr);
+            searchResults.hidden = false;
+            searchActive = Math.min(searchActive, Math.max(0, searchMatches.length - 1));
+            syncSearchActive();
+          } else {
+            searchBody.replaceChildren();
+            if (filterPanel.isOpen()) searchResults.hidden = true;
+            else closeSearch();
+          }
+          return;
         }
+        const q = normKey(raw);
+        const entries = [];
+        // Pages always rank above content; exact/prefix page names come first.
+        const pages = orderedViews().filter(v => searchPageOn(v.id) && normKey(`${v.label} ${v.id}`).includes(q))
+          .sort((a, b) => (normKey(a.label).startsWith(q) ? 0 : 1) - (normKey(b.label).startsWith(q) ? 0 : 1)).slice(0, 5);
+        for (const v of pages) entries.push({
+          group: 'Pages', title: v.label, meta: settings.nav.hidden.includes(v.id) ? 'Hidden page' : 'Page', icon: v.icon,
+          run: () => show(v.id, true),
+        });
+        const { entries: content, pending } = contentSearchEntries(raw, tokens, { limit: 4, onUpdate: updateSearch });
+        entries.push(...content);
+        searchMatches = entries;
+        searchActive = Math.min(searchActive, Math.max(0, searchMatches.length - 1));
+        const onMore = raw.length >= 2 ? () => { if (host?.isConnected && search.value.trim()) updateSearch(false); } : null;
+        renderSearchList(searchBody, entries, {
+          variant: 'bar', tokens, pending,
+          emptyText: pending ? 'Searching Compass…' : 'No matching pages or content.',
+          onChoose: chooseSearch,
+          onHover: (entry, i) => { if (searchActive !== i) { searchActive = i; syncSearchActive(); } },
+          onMore,
+        });
         searchResults.hidden = false;
+        syncSearchActive();
       };
-      search.addEventListener('input', updateSearch);
-      search.addEventListener('focus', updateSearch);
+      search.addEventListener('input', () => updateSearch(true));
+      search.addEventListener('focus', () => updateSearch(true));
       searchWrap.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
         e.preventDefault();
         e.stopPropagation();
         search.value = '';
         searchMatches = [];
+        searchActive = 0;
         closeSearch();
         search.focus();
       });
       search.addEventListener('keydown', e => {
-        if (e.key === 'Enter' && searchMatches.length) { e.preventDefault(); chooseSearch(searchMatches[0]); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (!searchMatches.length) return;
+          e.preventDefault();
+          searchActive = (searchActive + (e.key === 'ArrowDown' ? 1 : -1) + searchMatches.length) % searchMatches.length;
+          syncSearchActive();
+        } else if (e.key === 'Enter' && searchMatches.length) {
+          e.preventDefault();
+          chooseSearch(searchMatches[searchActive] ?? searchMatches[0]);
+        }
       });
 
       const appActions = el('div', 'app-actions');
@@ -535,7 +699,7 @@
       notifyWrap.append(bellBtn);
 
       let notifyDropdown = null, notifyOutside = null, notifyOutsideTimer = 0;
-      const closeNotifications = () => {
+      const closeNotifications = (restoreFocus = false) => {
         clearTimeout(notifyOutsideTimer);
         notifyOutsideTimer = 0;
         if (notifyOutside) document.removeEventListener('click', notifyOutside);
@@ -543,6 +707,7 @@
         notifyDropdown?.remove();
         notifyDropdown = null;
         bellBtn.setAttribute('aria-expanded', 'false');
+        if (restoreFocus && state.enabled && bellBtn.isConnected) bellBtn.focus();
       };
       bellBtn.onclick = (e) => {
         e.stopPropagation();
@@ -550,8 +715,28 @@
         closePalette?.(); closeProfile?.(); moreMenuClose();
         bellBtn.setAttribute('aria-expanded', 'true');
         notifyDropdown = el('div', 'notify-dropdown guard');
+        notifyDropdown.setAttribute('role', 'dialog');
+        notifyDropdown.setAttribute('aria-label', 'Notifications');
+        notifyDropdown.tabIndex = -1;
+        notifyDropdown.addEventListener('keydown', e => {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeNotifications(true); return; }
+          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+          const items = [...notifyDropdown.querySelectorAll('button:not([disabled])')];
+          if (!items.length) return;
+          const at = items.indexOf(root.activeElement);
+          let next = at;
+          if (e.key === 'Home') next = 0;
+          else if (e.key === 'End') next = items.length - 1;
+          else next = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+          e.preventDefault();
+          items[next]?.focus();
+        });
         const notifyHeader = el('div', 'notify-header');
         notifyHeader.append(el('h4', '', 'Notifications'));
+        const markAllBtn = el('button', 'btn small notify-mark-all', 'Mark all read');
+        markAllBtn.type = 'button';
+        markAllBtn.onclick = () => { markAllNotificationsRead(); closeNotifications(true); };
+        notifyHeader.append(markAllBtn);
         notifyDropdown.append(notifyHeader);
         const list = el('div', 'notify-list');
         notifyDropdown.append(list);
@@ -565,9 +750,9 @@
                 row.type = 'button';
                 row.append(el('div', 'notify-title', i.title), el('div', 'notify-meta', i.body || ''));
                 row.onclick = () => {
-                  const item = notifyState.items.find(n => n.id === i.id);
-                  if (item) { item.read = true; saveNotify(); }
-                  closeNotifications(); show('notifications');
+                  const item = notifyState.items.find(n => n.id === i.id) ?? i;
+                  closeNotifications();
+                  if (!openNotification(item)) show('notifications');
                 };
                 return row;
               })
@@ -583,6 +768,7 @@
           if (notifyOutside) document.addEventListener('click', notifyOutside);
         }, 10);
         notifyWrap.append(notifyDropdown);
+        notifyDropdown.focus();
       };
 
       const appToggle = el('button', 'btn small app-toggle', 'Show original');
@@ -614,30 +800,47 @@
       favBtn.append(iconNode('star'));
       favWrap.append(favBtn);
       let favDropdown = null, favOutside = null, favOutsideTimer = 0;
-      const closeFavourites = () => {
+      const closeFavourites = (restoreFocus = false) => {
         clearTimeout(favOutsideTimer);
         favOutsideTimer = 0;
         if (favOutside) document.removeEventListener('click', favOutside);
         favOutside = null;
-        favDropdown?.classList.remove('open');
+        const closing = favDropdown;
+        closing?.classList.remove('open');
         // let the fade-out finish before removing the node
-        setTimeout(() => favDropdown?.remove(), 180);
+        if (closing) setTimeout(() => closing.remove(), 180);
         favDropdown = null;
         favBtn.setAttribute('aria-expanded', 'false');
+        if (restoreFocus && state.enabled && favBtn.isConnected) favBtn.focus();
       };
       const openFavourites = () => {
-        if (favDropdown) { closeFavourites(); return; }
+        if (favDropdown) { closeFavourites(true); return; }
         closeNotifications(); closePalette?.(); closeProfile?.(); moreMenuClose();
         favBtn.setAttribute('aria-expanded', 'true');
         favDropdown = el('div', 'fav-dropdown');
         favDropdown.setAttribute('role', 'menu');
         favDropdown.setAttribute('aria-label', 'School favourites');
+        favDropdown.tabIndex = -1;
+        favDropdown.addEventListener('keydown', e => {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFavourites(true); return; }
+          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+          const items = [...favDropdown.querySelectorAll('[role="menuitem"]')];
+          if (!items.length) return;
+          const at = items.indexOf(root.activeElement);
+          let next = at;
+          if (e.key === 'Home') next = 0;
+          else if (e.key === 'End') next = items.length - 1;
+          else next = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+          e.preventDefault();
+          items[next]?.focus();
+        });
         const loading = el('p', 'fav-status', 'Loading favourites…');
         favDropdown.append(loading);
         favWrap.append(favDropdown);
         // layout once so the absolute position is correct, then reveal
         void favDropdown.offsetHeight;
         favDropdown.classList.add('open');
+        favDropdown.focus();
         (async () => {
           try {
             const links = await getSchoolFavourites();
@@ -678,13 +881,15 @@
       updateNotifications();
 
       openCustomise = () => {
+        if (closeCustomise) { closeCustomise(); return; }
         closePalette?.(); closeProfile?.(); closeNotifications();
         const ctl = openBcCustomise(root, { views: VIEWS, show, onHomeLayout: () => { homeUi.editing = true; show('home'); } });
         customiseBtn.setAttribute('aria-expanded', 'true');
-        ctl.overlay.addEventListener('animationend', () => customiseBtn.setAttribute('aria-expanded', 'false'), { once: true });
+        closeCustomise = () => { closeCustomise = null; ctl.close(); };
         const observer = new MutationObserver(() => {
           if (!ctl.overlay.isConnected) {
             observer.disconnect();
+            closeCustomise = null;
             customiseBtn.setAttribute('aria-expanded', 'false');
             // the settings inside the drawer own a timeout and a palette hook: let them go
             ctl.dispose?.();
@@ -695,12 +900,23 @@
       const openPalette = () => {
         if (closePalette) { closePalette(); return; }
         closeNotifications(); closeProfile?.(); moreMenuClose();
-        const ctl = openBcPalette(root, { views: VIEWS, show, setActive, customise: openCustomise, apply: () => { applyAll(); saveSettings(); } });
+        const ctl = openBcPalette(root, {
+          views: VIEWS, show, setActive, customise: openCustomise,
+          apply: () => { applyAll(); settings.onViewChange?.(); saveSettings(); },
+          focusSearch: () => { closeSearch(); search.focus(); search.select?.(); },
+        });
         closePalette = () => { ctl.close(); closePalette = null; };
         const observer = new MutationObserver(() => {
           if (!ctl.overlay.isConnected) { observer.disconnect(); closePalette = null; }
         });
         observer.observe(root, { childList: true, subtree: true });
+      };
+      runNavQuick = act => {
+        sfx('nav');
+        if (act.id === 'search') { openPalette(); return; }
+        if (act.id === 'customise') { openCustomise?.(); return; }
+        if (act.id === 'original') { setActive(false); return; }
+        show(act.id, true);
       };
       const openProfile = () => {
         if (closeProfile) { closeProfile(); profileBtn.focus(); return; }
@@ -757,7 +973,7 @@
           .catch(() => {});
         const onDoc = e => { if (!e.composedPath().includes(profileWrap)) closeProfile?.(); };
         const onKey = e => {
-          if (e.key === 'Escape') { e.preventDefault(); closeProfile?.(); profileBtn.focus(); }
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeProfile?.(); profileBtn.focus(); return; }
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             const items = [...menu.querySelectorAll('button')], at = items.indexOf(root.activeElement);
             const next = items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
@@ -779,9 +995,18 @@
         const key = e.key.toLowerCase();
         if (key === 'k' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openPalette(); return; }
         if (e.key === 'Escape') {
-          const hadOpen = !!notifyDropdown || !!closeProfile || moreMenu.classList.contains('open')
-            || (ui?.studioMenus ?? []).some(m => m.panel.classList.contains('open'));
-          closeNotifications(); closeProfile?.(); moreMenuClose(); closeStudioMenus();
+          const notifyOpen = !!notifyDropdown;
+          const favOpen = !!favDropdown;
+          const profileOpen = !!closeProfile;
+          const moreOpen = moreMenu.classList.contains('open');
+          const openStudio = (ui?.studioMenus ?? []).find(m => m.panel.classList.contains('open'));
+          const hadOpen = notifyOpen || favOpen || profileOpen || moreOpen || !!openStudio;
+          closeNotifications(); closeFavourites(); closeProfile?.(); moreMenuClose(); closeStudioMenus();
+          if (notifyOpen) bellBtn.focus();
+          else if (favOpen) favBtn.focus();
+          else if (profileOpen) profileBtn.focus();
+          else if (moreOpen) ui?.moreBtn?.focus();
+          else if (openStudio) openStudio.btn?.focus();
           // Escape with nothing open: disable the extension so the user can always recover
           if (!hadOpen) { e.preventDefault(); try { setActive(false); } catch {} }
           return;
@@ -792,7 +1017,9 @@
       };
       document.addEventListener('keydown', onGlobalKey);
       const notifyTimer = setInterval(() => { if (state.enabled && !document.hidden) checkNotifications().catch(() => {}); }, 20 * 60 * 1000);
+      setNotifyViewHooks?.(show, root);
       shellCleanup = () => {
+        setNotifyViewHooks?.(null, null);
         notifyBus.delete(updateNotifications);
         document.removeEventListener('keydown', onGlobalKey);
         clearInterval(notifyTimer);
@@ -867,7 +1094,7 @@
       }
       document.addEventListener('click', onMoreOutside);
       function onSearchOutside(e) {
-        if (!searchResults.hidden && !(e.composedPath?.() ?? []).includes(searchWrap)) closeSearch();
+        if ((!searchResults.hidden || filterPanel.isOpen()) && !(e.composedPath?.() ?? []).includes(searchWrap)) closeSearch();
       }
       document.addEventListener('click', onSearchOutside);
       function onStudioOutside(e) {
@@ -883,7 +1110,7 @@
       ui = {
         shell: shellEl, bg: bgEl, appbar, nav, navResize, title, sub, main, page, pageHead, pageBody, pageActions,
         appToggle, search, navButtons, navToggle, navGroups, moreBtn, moreMenu, moreMenuIn, studioMenus,
-        sessionSlot, appbarTitle, pageHeading,
+        sessionSlot, appbarTitle, pageHeading, navQuick, pinnedGroup,
       };
       // Drag the sidebar's right edge to resize it. The width is saved in nav.width (CSS px, so
       // the UI scale is divided out of the pointer movement), clamped to SETTING_LIMITS.navWidth.

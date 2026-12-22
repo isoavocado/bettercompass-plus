@@ -1,6 +1,68 @@
 // Learning tasks, mapped to the real GetAllLearningTasksByUserId shape.
-const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, showDismissed: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), academicGroupId: null, yearFilterUserSet: false, visibleCategoryIds: new Set() };    // survives re-renders
+const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, showDismissed: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), academicGroupId: null, yearFilterUserSet: false, visibleCategoryIds: new Set(), mode: 'list', planWeek: null };    // survives re-renders
 let dismissedLoaded = false;
+
+// ---- task planner (local only: never sent to Compass) ----
+// taskPlan maps String(task id) -> { day: 'YYYY-MM-DD', order: number }. Kept in storage.local and local backups.
+const TASK_PLAN_MAX_KEYS = 1000;
+const TASK_PLAN_MAX_JSON = 500000;
+const TASK_PLAN_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PLAN_UNPLANNED = 'unplanned';               // explicit "stay in Unplanned" for a task due this week
+let taskPlan = {};
+let taskPlanLoaded = false;
+let taskPlanLoading = null;
+let taskPlanSaveTimer = 0;
+let taskPlanDirty = false;
+const planDayValid = s => {
+  if (typeof s !== 'string' || !TASK_PLAN_DAY_RE.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+};
+const planDayDate = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+function sanitiseTaskPlan(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  let count = 0;
+  for (const [id, v] of Object.entries(raw)) {
+    if (count >= TASK_PLAN_MAX_KEYS) break;
+    if (!id || !v || typeof v !== 'object' || Array.isArray(v)) continue;
+    if (!planDayValid(v.day) && v.day !== PLAN_UNPLANNED) continue;
+    const order = Number(v.order);
+    if (!Number.isFinite(order)) continue;
+    out[String(id)] = { day: v.day, order: Math.round(order) };
+    count++;
+    if (count % 100 === 0 && JSON.stringify(out).length > TASK_PLAN_MAX_JSON) break;
+  }
+  if (JSON.stringify(out).length > TASK_PLAN_MAX_JSON) return {};
+  return out;
+}
+async function loadTaskPlan() {
+  if (taskPlanLoaded) return taskPlan;
+  if (!taskPlanLoading) taskPlanLoading = (async () => {
+    try {
+      const saved = (await browser.storage.local.get('taskPlan')).taskPlan;
+      // Keep any edit made while storage was still loading.
+      taskPlan = { ...sanitiseTaskPlan(saved), ...taskPlan };
+    } catch { taskPlan = {}; }
+    taskPlanLoaded = true;
+    taskPlanLoading = null;
+    return taskPlan;
+  })();
+  return taskPlanLoading;
+}
+function saveTaskPlan() {
+  taskPlanDirty = true;
+  clearTimeout(taskPlanSaveTimer);
+  taskPlanSaveTimer = setTimeout(flushTaskPlan, 250);
+}
+function flushTaskPlan() {
+  if (!taskPlanDirty) return Promise.resolve();
+  taskPlanDirty = false;
+  clearTimeout(taskPlanSaveTimer);
+  taskPlanSaveTimer = 0;
+  return Promise.resolve(browser.storage.local.set({ taskPlan })).catch(() => {});
+}
 // Persist dismissed task ids so a falsely-overdue task stays dismissed across reloads.
 async function ensureDismissedLoaded() {
   if (dismissedLoaded) return;
@@ -198,28 +260,6 @@ async function ensureAcademicGroupsLoaded() {
   return relevantAcademicGroupId;
 }
 
-// Circle with a horizontal dash inside — replaces the filled-warning triangle for
-// submitted-late. Filled/duotone variants use a solid circle + dash; others dashed.
-function warningIcon(filled = false) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('width', '20'); svg.setAttribute('height', '20');
-  svg.style.display = 'inline-block';
-  const circle = document.createElementNS(ns, 'circle');
-  circle.setAttribute('cx', '12'); circle.setAttribute('cy', '12'); circle.setAttribute('r', '10');
-  circle.setAttribute('fill', 'none'); circle.setAttribute('stroke', 'currentColor');
-  circle.setAttribute('stroke-width', filled ? '2.5' : '1.8');
-  if (!filled) circle.setAttribute('stroke-dasharray', '3 3');
-  const line = document.createElementNS(ns, 'line');
-  line.setAttribute('x1', '7'); line.setAttribute('x2', '17');
-  line.setAttribute('y1', '12'); line.setAttribute('y2', '12');
-  line.setAttribute('stroke', 'currentColor'); line.setAttribute('stroke-width', filled ? '2.5' : '1.8');
-  line.setAttribute('stroke-linecap', 'round');
-  svg.append(circle, line);
-  return svg;
-}
-
 function taskChips(t) {
   const row = el('div', 'chips');
   const add = (text, colour) => {
@@ -241,8 +281,7 @@ function taskChips(t) {
     return row;
   }
   if (t.submitted) {
-    const filled = settings.appearance.iconStyle === 'fill' || settings.appearance.iconStyle === 'duotone';
-    const icon = t.late ? warningIcon(filled) : iconNode('done');
+    const icon = t.late ? iconNode('warning') : iconNode('done');
     icon.classList.add('chip-icon');
     icon.style.color = t.late ? '#e07b1a' : '#2e9e5b';
     row.append(icon);
@@ -417,9 +456,8 @@ function buildTaskSide(t, onSubmitted) {
   if (chips.childNodes.length) hero.append(chips);
   // In the expanded window, spell out what the icon means rather than repeating it
   // on its own: "Submitted online", "Not submitted", or "Not allowed to submit online".
-  const filled = settings.appearance.iconStyle === 'fill' || settings.appearance.iconStyle === 'duotone';
   const status = el('div', 'tw-status');
-  const statusIcon = t.submitted ? iconNode('done') : warningIcon(filled);
+  const statusIcon = t.submitted ? iconNode('done') : iconNode('warning');
   statusIcon.classList.add('chip-icon');
   statusIcon.style.color = t.submitted ? '#2e9e5b' : (t.late ? '#e07b1a' : 'var(--muted)');
   status.append(statusIcon, el('span', '', t.submitted ? 'Submitted online' : (t.canSubmit ? 'Not submitted' : 'Not allowed to submit online')));
@@ -427,7 +465,7 @@ function buildTaskSide(t, onSubmitted) {
   body.append(hero);
 
   if (t.results.length) {
-    const c = lwCard('📊', 'Results');
+    const c = lwCard('chart', 'Results');
     const box = el('div', 'task-results');
     for (const r of t.results) {
       const text = String(fmtResult(r));
@@ -439,20 +477,25 @@ function buildTaskSide(t, onSubmitted) {
     body.append(c);
   }
   if (t.submissions.length) {
-    const c = lwCard('✅', 'Your submissions');
+    const c = lwCard('done', 'Your submissions');
     const list = el('div', 'task-subs');
     for (const s of t.submissions) {
       const row = el('div', 'sub-row');
+      const linkIcon = isLinkName(s.name) ? 'link' : 'folder';
       if (isLinkName(s.name)) {
-        const a = el('a', '', `🔗 ${s.name}`);
+        const a = el('a', '', '');
+        a.append(iconNode(linkIcon), el('span', '', s.name));
         a.href = s.name; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = 'Open the link';
         row.append(a);
       } else if (s.id != null) {
-        const a = el('a', '', `📎 ${s.name}`);
+        const a = el('a', '', '');
+        a.append(iconNode(linkIcon), el('span', '', s.name));
         a.href = taskFileUrl(t.id, s.id); a.download = s.name; a.rel = 'noopener'; a.title = 'Download';
         row.append(a);
       } else {
-        row.append(el('span', '', `📎 ${s.name}`));            // just submitted: no id until the list is refreshed
+        const span = el('span', '');                       // just submitted: no id until the list is refreshed
+        span.append(iconNode(linkIcon), el('span', '', s.name));
+        row.append(span);
       }
       if (s.at) row.append(el('span', 'feed-meta', fmtDate(s.at)));
       list.append(row);
@@ -460,7 +503,7 @@ function buildTaskSide(t, onSubmitted) {
     c.append(list);
     body.append(c);
   }
-  if (t.canSubmit) body.append(lwCard('⬆️', 'Submit work', buildSubmitBox(t, onSubmitted)));
+  if (t.canSubmit) body.append(lwCard('upload', 'Submit work', buildSubmitBox(t, onSubmitted)));
   return body;
 }
 
@@ -470,8 +513,10 @@ function buildTaskInstructions(t) {
   box.append(el('h3', 'tw-instr-h', 'Instructions'));
   if (htmlToText(t.description)) box.append(el('div', 'tw-instr-body', ''));
   const holder = box.lastChild;
-  if (htmlToText(t.description)) holder.append(richText(t.description));
-  else box.append(el('p', 'status', 'This task has no written instructions.'));
+  if (htmlToText(t.description)) {
+    if (settings.appearance.rawMarkup) holder.append(el('pre', 'rich raw', String(t.description ?? '')));
+    else holder.append(richText(t.description));
+  } else box.append(el('p', 'status', 'This task has no written instructions.'));
   return box;
 }
 
@@ -499,8 +544,11 @@ function openTaskWindow(t, fromEl, onChanged) {
 // One row in the list. Clicking it opens the task in a window.
 function buildTaskCard(t) {
   const card = el('article', 'task');
+  if (t.id != null) card.dataset.taskId = String(t.id);
   card.tabIndex = 0;
-  card.setAttribute('role', 'button');
+  // Not role="button": the chips inside the card have their own action buttons (Undo, Dismiss).
+  card.setAttribute('role', 'group');
+  card.setAttribute('aria-label', `Task: ${t.name || 'untitled'}`);
   const head = el('div', 'task-head');
   const main = el('div', 'task-main');
   const meta = el('div', 'feed-meta', [t.subject && t.subject !== t.group ? t.subject : '', dueText(t)].filter(Boolean).join(' · '));
@@ -557,7 +605,8 @@ function buildTaskGroup(name, g, forceOpen) {
   const head = el('button', 'tg-head');
   head.type = 'button';
   head.setAttribute('aria-expanded', String(open));
-  const chev = el('span', 'tg-chev', '▾');
+  const chev = iconNode('down');
+  chev.classList.add('tg-chev');
   const title = el('span', 'tg-title', name);
   head.append(chev, title);
   if (g.subject && g.subject !== name && tasksUi.groupBy === 'class') head.append(el('span', 'tg-sub muted', g.subject));
@@ -599,6 +648,7 @@ function renderTasks(container) {
   const PAGE = 20;
   let items = [], page = 0, done = false, busy = false, gen = 0;
   ensureDismissedLoaded();
+  loadTaskPlan().then(() => { if (tasksUi.mode === 'planner') redraw(); });
   ensureTaskCategoriesLoaded().then(() => redraw());
   ensureAcademicGroupsLoaded().then(() => {
     setGroups();
@@ -609,6 +659,7 @@ function renderTasks(container) {
   const search = el('input');
   search.type = 'text';
   search.placeholder = 'Search tasks or subjects…';
+  search.setAttribute('aria-label', 'Search learning tasks');
   search.value = tasksUi.q;
   for (const t of ['keydown', 'keyup', 'keypress']) search.addEventListener(t, e => e.stopPropagation());
 
@@ -696,7 +747,8 @@ function renderTasks(container) {
     }));
   };
 
-  const filtersBtn = el('button', 'btn small', 'Filters ▾');
+  const filtersBtn = el('button', 'btn small');
+  filtersBtn.append(iconNode('filter'), el('span', '', 'Filters'));
   filtersBtn.type = 'button';
   const filtersPanel = el('div', 'filters-panel');
   filtersPanel.hidden = true;
@@ -710,43 +762,24 @@ function renderTasks(container) {
   );
   filtersPanel.append(filterRows);
 
-  let filterCloseTimer = 0;
-  const openPanel = () => {
-    clearTimeout(filterCloseTimer);
-    filtersPanel.hidden = false;
-    filtersBtn.setAttribute('aria-expanded', 'true');
-    filtersPanel.classList.remove('open');
-    // position under the button, then clamp inside the viewport so the panel never opens offscreen
-    const barRect = bar.getBoundingClientRect();
-    const panelWidth = Math.max(filtersPanel.offsetWidth, 240);
-    const vw = document.documentElement.clientWidth;
-    let left = filtersBtn.offsetLeft;
-    if (barRect.left + left + panelWidth + 8 > vw) left = Math.max(0, vw - panelWidth - 8 - barRect.left);
-    filtersPanel.style.left = `${Math.max(0, left)}px`;
-    // one frame as visible-but-collapsed, then transition in
-    requestAnimationFrame(() => filtersPanel.classList.add('open'));
-  };
-  const closePanel = () => {
-    clearTimeout(filterCloseTimer);
-    filtersPanel.classList.remove('open');
-    filtersBtn.setAttribute('aria-expanded', 'false');
-    filterCloseTimer = setTimeout(() => {
-      if (!filtersPanel.classList.contains('open')) filtersPanel.hidden = true;
-    }, 200);
-  };
-  filtersBtn.setAttribute('aria-expanded', 'false');
-  filtersBtn.setAttribute('aria-haspopup', 'true');
-  filtersBtn.onclick = e => { e.stopPropagation(); filtersPanel.hidden ? openPanel() : closePanel(); };
+  const bar = el('div', 'staff-bar');
+  const filterPopover = attachFilterPanel({ button: filtersBtn, panel: filtersPanel, container: bar });
+  filtersBtn.onclick = e => { e.stopPropagation(); filterPopover.toggle(); };
   // composedPath sees the real controls inside the shadow root; ev.target is
   // retargeted to the host at document level and made inside clicks look outside.
   const onDocumentClick = ev => {
     const path = ev.composedPath();
-    if (!filtersPanel.hidden && !path.includes(filtersPanel) && !path.includes(filtersBtn)) closePanel();
+    if (!filtersPanel.hidden && !path.includes(filtersPanel) && !path.includes(filtersBtn)) filterPopover.close();
   };
   document.addEventListener('click', onDocumentClick);
 
-  const bar = el('div', 'staff-bar');
-  bar.append(search, filtersBtn, filtersPanel);
+  // List | Planner mode switch
+  const modeTabs = el('div', 'tabs planner-mode-tabs');
+  const listTab = el('button', 'btn' + (tasksUi.mode !== 'planner' ? ' active' : ''), 'List');
+  const planTab = el('button', 'btn' + (tasksUi.mode === 'planner' ? ' active' : ''), 'Planner');
+  listTab.type = planTab.type = 'button';
+  modeTabs.append(listTab, planTab);
+  bar.append(modeTabs, search, filtersBtn, filtersPanel);
   const gradesBox = el('section', 'card grades-card');
   const note = el('p', 'status');
   const list = el('div', 'tasks-list');
@@ -761,11 +794,272 @@ function renderTasks(container) {
   main.append(note, list, status, more);
   const split = el('div', 'tasks-split');
   split.append(side, main);
+
+  // ---- Planner view ----
+  const planner = el('div', 'planner');
+  planner.hidden = tasksUi.mode !== 'planner';
+  const planHead = el('div', 'planner-head');
+  const planPrev = el('button', 'btn small');
+  planPrev.append(iconNode('left'), el('span', '', 'Prev week'));
+  const planNext = el('button', 'btn small');
+  planNext.append(el('span', '', 'Next week'), iconNode('right'));
+  const planToday = el('button', 'btn small', 'Today');
+  planPrev.type = planNext.type = planToday.type = 'button';
+  const planTitle = el('strong', 'planner-title');
+  planHead.append(planPrev, planTitle, planNext, planToday);
+  const planCols = el('div', 'planner-cols');
+  planner.append(planHead, planCols);
+
   const wrap = el('div', 'feed-page');
-  wrap.append(bar, tabs, split);
+  wrap.append(bar, tabs, split, planner);
   container.append(wrap);
-  wrap.style.setProperty('--pad', '0.6'); // reduce oversized margins on tasks page
   const arr = makeArrangeable(list, { page: 'tasks' });
+
+  const syncMode = () => {
+    const planning = tasksUi.mode === 'planner';
+    listTab.classList.toggle('active', !planning);
+    planTab.classList.toggle('active', planning);
+    split.hidden = planning;
+    split.style.display = planning ? 'none' : '';
+    planner.hidden = !planning;
+    planner.style.display = planning ? '' : 'none';
+  };
+  listTab.onclick = () => { tasksUi.mode = 'list'; syncMode(); redraw(); };
+  planTab.onclick = () => { tasksUi.mode = 'planner'; syncMode(); loadTaskPlan().then(() => redraw()); };
+  syncMode();
+
+  // The same filtered list feeds both List and Planner, so filters agree everywhere.
+  function filteredItems() {
+    const tokens = normKey(tasksUi.q).split(/\s+/).filter(Boolean);
+    return items.filter(t => taskMatchesStatus(t, tasksUi.status)
+      && (!tasksUi.subject || taskSubject(t) === tasksUi.subject)
+      && (!t.hidden || tasksUi.showHidden)
+      && (!isDismissed(t) || tasksUi.showDismissed)
+      && tokens.every(tok => normKey(`${t.name} ${t.group} ${t.subject}`).includes(tok)));
+  }
+  const planWeekStart = () => tasksUi.planWeek && planDayValid(tasksUi.planWeek) ? planDayDate(tasksUi.planWeek) : mondayOf(new Date());
+  function setTaskPlan(t, day) {
+    const id = String(t.id);
+    if (!day) {
+      if (taskPlan[id]) { delete taskPlan[id]; saveTaskPlan(); }
+      return;
+    }
+    if (day !== PLAN_UNPLANNED && !planDayValid(day)) return;
+    const order = Object.values(taskPlan).filter(v => v.day === day).reduce((max, v) => Math.max(max, v.order), -1) + 1;
+    taskPlan[id] = { day, order };
+    saveTaskPlan();
+  }
+  // A task due this week sits in its due column by default. Moving it to Unplanned stores an
+  // explicit marker so it stays there instead of dropping straight back into the due column.
+  function planToUnplanned(t) {
+    const ws = planWeekStart(), we = addDays(ws, 7);
+    const dueHere = !!(t.due && t.due >= ws && t.due < we);
+    const p = taskPlan[String(t.id)];
+    if (dueHere || p?.day === PLAN_UNPLANNED) setTaskPlan(t, PLAN_UNPLANNED);
+    else setTaskPlan(t, null);
+  }
+
+  let plannerDragId = null, plannerSuppressClick = false, plannerDragCleanup = null;
+
+  function buildPlannerCard(t, { planned = false, due = false } = {}) {
+    const id = String(t.id);
+    const card = el('article', 'planner-card' + (t.submitted ? ' submitted' : '') + (isOverdue(t) ? ' overdue' : ''));
+    card.dataset.taskId = id;
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    const head = el('div', 'planner-card-head');
+    head.append(el('div', 'feed-title planner-card-title', t.name));
+    if (due) head.append(el('span', 'chip planner-due-chip', 'Due'));
+    if (planned) {
+      const rm = el('button', 'btn small planner-remove');
+      rm.append(iconNode('close'));
+      rm.setAttribute('aria-label', `Remove ${t.name} from plan`);
+      rm.type = 'button';
+      rm.title = 'Remove from plan';
+      rm.setAttribute('aria-label', `Remove ${t.name} from plan`);
+      rm.onclick = ev => { ev.stopPropagation(); setTaskPlan(t, null); redraw(); };
+      head.append(rm);
+    }
+    const metaText = [t.subject && t.subject !== t.group ? t.subject : t.group, t.due ? dueShort(t) : 'No due date'].filter(Boolean).join(' · ');
+    const meta = el('div', 'feed-meta', metaText);
+    const chips = taskChips(t);
+    const foot = el('div', 'planner-card-foot');
+    const move = el('select', 'planner-move');
+    move.setAttribute('aria-label', `Plan day for ${t.name}`);
+    move.title = 'Plan this task for a day';
+    move.append(Object.assign(document.createElement('option'), { value: '', textContent: 'Unplanned' }));
+    const ws = planWeekStart();
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(ws, i), key = dayKey(d);
+      move.append(Object.assign(document.createElement('option'), { value: key, textContent: d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) }));
+    }
+    const cur = taskPlan[id]?.day ?? '';
+    if (cur && cur !== PLAN_UNPLANNED && ![...move.options].some(o => o.value === cur)) {
+      const d = planDayDate(cur);
+      move.append(Object.assign(document.createElement('option'), { value: cur, textContent: d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) }));
+    }
+    move.value = cur === PLAN_UNPLANNED ? '' : cur;
+    move.onchange = () => { if (move.value) setTaskPlan(t, move.value); else planToUnplanned(t); redraw(); };
+    for (const k of ['keydown', 'keyup', 'keypress']) move.addEventListener(k, e => e.stopPropagation());
+    foot.append(move);
+    card.append(head, meta);
+    if (chips.childNodes.length) card.append(chips);
+    card.append(foot);
+    return card;
+  }
+
+  function attachPlannerDrag(card, t) {
+    const open = () => openTaskWindow(t, card, () => redraw());
+    card.addEventListener('click', ev => {
+      if (plannerSuppressClick) { ev.preventDefault(); ev.stopPropagation(); return; }
+      if (ev.target?.closest?.('button, select, option, a, input, textarea')) return;
+      open();
+    });
+    card.addEventListener('keydown', e => {
+      if (e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      if (!plannerSuppressClick) open();
+    });
+    card.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || plannerDragId != null || e.target?.closest?.('button, select, option, a, input, textarea')) return;
+      const pid = e.pointerId, sx = e.clientX, sy = e.clientY;
+      let active = false, ghost = null, targetCol = null, colEls = [];
+      plannerDragId = pid;
+      const onMove = ev => {
+        if (ev.pointerId !== pid) return;
+        if (!active && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) {
+          active = true;
+          plannerSuppressClick = true;
+          card.classList.add('dragging');
+          const root = card.getRootNode();
+          ghost = el('div', 'planner-ghost', t.name);
+          root.append(ghost);
+          colEls = [...planCols.querySelectorAll('.planner-col')];
+        }
+        if (!active) return;
+        ev.preventDefault();
+        ghost.style.left = ev.clientX + 'px';
+        ghost.style.top = ev.clientY + 'px';
+        let hit = null;
+        for (const c of colEls) {
+          const r = c.getBoundingClientRect();
+          if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) { hit = c; break; }
+        }
+        if (hit !== targetCol) {
+          targetCol?.classList.remove('planner-drop');
+          targetCol = hit;
+          targetCol?.classList.add('planner-drop');
+        }
+      };
+      const onFinish = ev => {
+        if (ev.pointerId !== pid) return;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onFinish);
+        window.removeEventListener('pointercancel', onFinish);
+        plannerDragId = null;
+        plannerDragCleanup = null;
+        if (!active) return;
+        if (ev.type === 'pointerup' && targetCol) {
+          if (targetCol.dataset.day === 'unplanned') planToUnplanned(t);
+          else setTaskPlan(t, targetCol.dataset.day);
+        }
+        targetCol?.classList.remove('planner-drop');
+        ghost?.remove();
+        card.classList.remove('dragging');
+        setTimeout(() => { plannerSuppressClick = false; }, 60);
+        redraw();
+      };
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', onFinish);
+      window.addEventListener('pointercancel', onFinish);
+      plannerDragCleanup = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onFinish);
+        window.removeEventListener('pointercancel', onFinish);
+        targetCol?.classList.remove('planner-drop');
+        ghost?.remove();
+        card.classList.remove('dragging');
+        plannerDragId = null;
+        plannerDragCleanup = null;
+      };
+    });
+  }
+
+  function drawPlanner() {
+    if (tasksUi.mode !== 'planner') return;
+    const shown = filteredItems();
+    const weekStart = planWeekStart();
+    tasksUi.planWeek = dayKey(weekStart);
+    const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(weekStart, i); return { d, key: dayKey(d) }; });
+    const lastDay = days[6].d;
+    planTitle.textContent = `${weekStart.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${lastDay.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    planCols.replaceChildren();
+    const byDay = new Map(days.map(x => [x.key, []]));
+    const dueOn = new Map(days.map(x => [x.key, []]));
+    const unplanned = [];
+    for (const t of shown) {
+      const id = String(t.id);
+      const p = taskPlan[id];
+      if (p) {
+        if (p.day === PLAN_UNPLANNED) unplanned.push(t);
+        else if (byDay.has(p.day)) byDay.get(p.day).push(t);
+        else unplanned.push(t);                       // planned for another week: still reachable here
+        continue;
+      }
+      if (t.submitted || isDismissed(t)) continue;   // only active tasks sit in Unplanned / due slots
+      const dueKey = t.due ? dayKey(t.due) : '';
+      if (dueKey && dueOn.has(dueKey)) dueOn.get(dueKey).push(t);
+      else unplanned.push(t);
+    }
+    const byOrder = (a, b) => (taskPlan[String(a.id)]?.order ?? 0) - (taskPlan[String(b.id)]?.order ?? 0)
+      || (a.due?.getTime?.() ?? Infinity) - (b.due?.getTime?.() ?? Infinity);
+    const byDue = (a, b) => (a.due?.getTime?.() ?? Infinity) - (b.due?.getTime?.() ?? Infinity) || a.name.localeCompare(b.name);
+
+    const addCard = (bodyEl, t, opts) => {
+      const card = buildPlannerCard(t, opts);
+      attachPlannerDrag(card, t);
+      bodyEl.append(card);
+    };
+    // Unplanned column
+    const unCol = el('section', 'planner-col planner-col-unplanned');
+    unCol.dataset.day = 'unplanned';
+    const unHead = el('header', 'planner-col-head');
+    unHead.append(el('strong', 'planner-col-day', 'Unplanned'), el('span', 'planner-col-date', 'Not placed yet'));
+    if (unplanned.length) unHead.append(el('span', 'planner-col-count', String(unplanned.length)));
+    const unBody = el('div', 'planner-col-body');
+    for (const t of unplanned.sort(byDue)) {
+      const tp = taskPlan[String(t.id)];
+      addCard(unBody, t, { planned: !!tp && tp.day !== PLAN_UNPLANNED, due: false });
+    }
+    if (!unplanned.length) unBody.append(el('p', 'planner-empty', 'All planned.'));
+    unCol.append(unHead, unBody);
+    planCols.append(unCol);
+
+    const todayKey = dayKey(new Date());
+    for (const { d, key } of days) {
+      const col = el('section', 'planner-col' + (key === todayKey ? ' planner-today' : ''));
+      col.dataset.day = key;
+      const head = el('header', 'planner-col-head');
+      head.append(
+        el('strong', 'planner-col-day', d.toLocaleDateString(undefined, { weekday: 'short' })),
+        el('span', 'planner-col-date', d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })),
+      );
+      const plannedTasks = byDay.get(key).sort(byOrder);
+      const dueTasks = dueOn.get(key).sort(byDue);
+      const count = plannedTasks.length + dueTasks.length;
+      if (count) head.append(el('span', 'planner-col-count', String(count)));
+      const bodyEl = el('div', 'planner-col-body');
+      for (const t of plannedTasks) addCard(bodyEl, t, { planned: true, due: false });
+      for (const t of dueTasks) addCard(bodyEl, t, { planned: false, due: true });
+      if (!count) bodyEl.append(el('p', 'planner-empty', 'Nothing planned.'));
+      col.append(head, bodyEl);
+      planCols.append(col);
+    }
+  }
+
+  planPrev.onclick = () => { tasksUi.planWeek = dayKey(addDays(planWeekStart(), -7)); redraw(); };
+  planNext.onclick = () => { tasksUi.planWeek = dayKey(addDays(planWeekStart(), 7)); redraw(); };
+  planToday.onclick = () => { tasksUi.planWeek = null; redraw(); };
 
   // subject dropdown (with counts) and the grade averages card
   function drawSubjects() {
@@ -831,11 +1125,14 @@ function renderTasks(container) {
     drawSubjects();
     drawGrades();
     const tokens = normKey(tasksUi.q).split(/\s+/).filter(Boolean);
-    const shown = items.filter(t => taskMatchesStatus(t, tasksUi.status)
-      && (!tasksUi.subject || taskSubject(t) === tasksUi.subject)
-      && (!t.hidden || tasksUi.showHidden)
-      && (!isDismissed(t) || tasksUi.showDismissed)
-      && tokens.every(tok => normKey(`${t.name} ${t.group} ${t.subject}`).includes(tok)));
+    const shown = filteredItems();
+    if (tasksUi.mode === 'planner') {
+      drawPlanner();
+      note.textContent = '';
+      status.textContent = '';
+      more.hidden = true;
+      return;
+    }
 
     // Related tasks live together under one heading: a class, a subject, or "when it is due". Each group is a single panel with a
     // row per task (not a card per task), with its subject colour down the side and a count of what needs doing.
@@ -940,6 +1237,18 @@ function renderTasks(container) {
   hiddenBox.onchange = () => { tasksUi.showHidden = hiddenBox.checked; loadPage(true).then(loadAll); };
   more.onclick = () => loadPage(false);
 
+  const flushPagePlan = () => { flushTaskPlan(); };
+  const onVisChange = () => { if (document.visibilityState === 'hidden') flushTaskPlan(); };
+  window.addEventListener('pagehide', flushPagePlan);
+  document.addEventListener('visibilitychange', onVisChange);
+
   loadPage(true).then(loadAll);                // the subject list and averages need every page, so fetch them all
-  return () => { ac.abort(); clearTimeout(t); clearTimeout(filterCloseTimer); document.removeEventListener('click', onDocumentClick); };
+  return () => {
+    ac.abort(); clearTimeout(t); filterPopover.dispose();
+    document.removeEventListener('click', onDocumentClick);
+    window.removeEventListener('pagehide', flushPagePlan);
+    document.removeEventListener('visibilitychange', onVisChange);
+    flushTaskPlan();
+    if (plannerDragCleanup) plannerDragCleanup();
+  };
 }

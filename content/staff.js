@@ -6,7 +6,7 @@ const normKey = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g
 // `pv` (on each person in GetAllStaff) is the end of their signed photo address: "<id>_<stamp>?requestguid=...&verify=<expiry>-<signature>".
 // It goes on after /download/secure/cdn/full/ exactly as it is (it already contains its own query string, so it must not be
 // URL-encoded). Some people have no pv, or the grey placeholder. Anything that doesn't look like that is ignored.
-const PV_OK = /^[\w.\-]+(?:\?[\w=&%.+\-]*)?$/;
+const PV_OK = /^[\w.-]+(?:\?[\w=&%.+-]*)?$/;
 function staffPvUrl(userId, pv) {
   if (typeof pv !== 'string' || !pv || /nopic/i.test(pv) || !PV_OK.test(pv)) return '';
   const url = `/download/secure/cdn/full/${pv}`;
@@ -20,19 +20,19 @@ function normaliseStaff(data) {
     : Object.values(data ?? {}).filter(x => x && typeof x === 'object');
   const now = Date.now();
   return list.filter(s => s && s.id != null).map(s => {
-    const first = s.namePrefFirst || s.fn || '';
-    const last = s.ln || '';
-    const code = s.ii || s.displayCode || '';
+    const first = s.namePrefFirst || s.fn || s.firstName || '';
+    const last = s.ln || s.lastName || '';
+    const code = s.ii || s.displayCode || s.importIdentifier || '';
     const finish = parseDate(s.finish);
     noteTeacher(s.id, code);                               // timetable teacher code <-> user id, for shared nicknames
     return {
       id: s.id,
-      name: (first + ' ' + last).trim() || s.n || code,
+      name: (first + ' ' + last).trim() || s.n || s.displayName || code,
       first, last, code,
       ext: s.phoneExtension || '',
       photo: photoFor(s.id) || staffPvUrl(s.id, s.pv),
       former: !!(finish && finish.getTime() < now),
-      key: normKey(`${first} ${last} ${s.fn ?? ''} ${code}`),
+      key: normKey(`${first} ${last} ${s.fn ?? ''} ${s.displayName ?? ''} ${code}`),
     };
   }).sort(staffUi.sortBy === 'first'
     ? (a, b) => a.first.localeCompare(b.first) || a.last.localeCompare(b.last)
@@ -191,7 +191,7 @@ const photoObserver = typeof IntersectionObserver === 'function'
 
 async function explainPhotoFailure(url) {
   try {
-    const r = await fetch(url, { credentials: 'same-origin' });
+    const r = await netFetch('Photo', url, { credentials: 'same-origin' }, { file: true, noBody: true });
     console.warn('[Compass Timetable] staff photo did not display:', url, `HTTP ${r.status}`, r.headers.get('content-type'));
   } catch (err) {
     console.warn('[Compass Timetable] staff photo request failed:', url, err.message);
@@ -266,6 +266,7 @@ function renderStaff(container) {
   const search = el('input');
   search.type = 'text';
   search.placeholder = 'Search staff by name or code…';
+  search.setAttribute('aria-label', 'Search staff');
   search.value = staffUi.q;
   for (const t of ['keydown', 'keyup', 'keypress']) search.addEventListener(t, e => e.stopPropagation());
 
@@ -294,6 +295,7 @@ function renderStaff(container) {
 
   const bar = el('div', 'staff-bar');
   const sortSel = el('select');
+  sortSel.setAttribute('aria-label', 'Sort staff');
   sortSel.append(
     Object.assign(document.createElement('option'), { value: 'last', textContent: 'Sort by last name' }),
     Object.assign(document.createElement('option'), { value: 'first', textContent: 'Sort by first name' })
@@ -308,6 +310,7 @@ function renderStaff(container) {
   // look up anyone by user id (no need for Compass's own search)
   const idBox = el('input');
   idBox.type = 'text'; idBox.inputMode = 'numeric'; idBox.placeholder = 'Look up a user ID…';
+  idBox.setAttribute('aria-label', 'Look up a user ID');
   for (const t of ['keydown', 'keyup', 'keypress']) idBox.addEventListener(t, e => e.stopPropagation());
   const idBtn = el('button', 'btn small', 'Look up');
   const lookupBar = el('div', 'staff-bar');
@@ -353,18 +356,23 @@ function renderStaff(container) {
   function buildRow(s) {
     const nick = getTeacherNick(s.id, s.code);
     const row = el('div', 'staff-row' + (s.former ? ' former' : ''));
+    row.dataset.staffId = String(s.id);
     const initials = ((s.first[0] ?? '') + (s.last[0] ?? '')).toUpperCase() || '?';
     const who = el('div', 'staff-who');
     who.append(el('div', 'feed-title', nick || s.name));
     const sub = [nick ? s.name : '', s.code, s.ext ? `ext. ${s.ext}` : '', s.former ? 'former' : '']
       .filter(Boolean).join(' · ');
     if (sub) who.append(el('div', 'feed-meta', sub));
-    const edit = el('button', 'btn small', '✎');
+    const edit = el('button', 'btn small');
+    edit.append(iconNode('pencil'));
     edit.title = 'Set a nickname';
+    edit.setAttribute('aria-label', `Set a nickname for ${nick || s.name}`);
     edit.onclick = ev => openNickMenu(ev, { userId: s.id, name: s.name });
     row.addEventListener('contextmenu', ev => openNickMenu(ev, { userId: s.id, name: s.name }));
-    const info = el('button', 'btn small', 'ⓘ');
+    const info = el('button', 'btn small');
+    info.append(iconNode('info'));
     info.title = 'Show details';
+    info.setAttribute('aria-label', `Show details for ${nick || s.name}`);
     info.onclick = async () => {
       const open = [...row.children].find(c => c.classList.contains('staff-detail'));
       if (open) { open.remove(); row.classList.remove('open'); return; }
@@ -380,15 +388,17 @@ function renderStaff(container) {
       }
     };
     const av = lazyAvatar(initials, photoFor(s.id) || s.photo, s.id, nick || s.name);
-    const save = el('button', 'btn small', '⬇');                   // appears once the photo has loaded
+    const save = el('button', 'btn small');                   // appears once the photo has loaded
+    save.append(iconNode('download'));
     save.title = 'Download this photo';
+    save.setAttribute('aria-label', `Download photo of ${nick || s.name}`);
     save.hidden = true;
     save.onclick = async ev => {
       ev.stopPropagation();
       save.disabled = true; save.textContent = '…';
-      try { await downloadPhoto(av._photoUrl, nick || s.name); save.textContent = '✓'; }
+      try { await downloadPhoto(av._photoUrl, nick || s.name); save.replaceChildren(iconNode('check')); }
       catch (err) { save.textContent = '!'; save.title = `Couldn't download (${err.message})`; }
-      setTimeout(() => { save.textContent = '⬇'; save.title = 'Download this photo'; save.disabled = false; }, 1800);
+      setTimeout(() => { save.replaceChildren(iconNode('download')); save.title = 'Download this photo'; save.disabled = false; }, 1800);
     };
     av.addEventListener('photo', () => { save.hidden = false; });
     row.append(av, who, save, info, edit);

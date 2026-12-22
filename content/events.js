@@ -68,6 +68,7 @@ function evChips(e) {
 
 function buildEventRow(e) {
   const row = el('button', 'ev-row');
+  if (e.id != null) row.dataset.eventId = String(e.id);
   row.type = 'button';
   const tile = el('span', 'ev-tile');
   tile.append(el('b', '', isNaN(e.start) ? '–' : String(e.start.getDate())), el('span', '', isNaN(e.start) ? '' : e.start.toLocaleDateString(undefined, { weekday: 'short' })));
@@ -155,9 +156,9 @@ function openEventWindow(e, fromEl) {
     if (e.requiresPayment) add('Paid', evMoney(e.paid));
     if (e.requiresPayment && e.payDue && e.cost > e.paid) add('Pay by', evDate(e.payDue));
     if (e.going != null) add('Students going', String(e.going));
-    side.append(lwCard('✅', 'Consent and payment', lines));
+    side.append(lwCard('done', 'Consent and payment', lines));
   }
-  if (!e.club && (e.medical.length || e.medDetails.length)) side.append(lwCard('🩺', 'Medical information', buildMedicalGate(e)));
+  if (!e.club && (e.medical.length || e.medDetails.length)) side.append(lwCard('medical', 'Medical information', buildMedicalGate(e)));
   if (e.club && e.raw) {                                     // clubs: list whatever else came back (plain values only)
     const lines = el('div', 'ev-status');
     for (const [k, v] of Object.entries(e.raw)) {
@@ -167,7 +168,7 @@ function openEventWindow(e, fromEl) {
       lines.append(r);
       if (lines.childNodes.length >= 12) break;
     }
-    if (lines.childNodes.length) side.append(lwCard('📋', 'Details', lines));
+    if (lines.childNodes.length) side.append(lwCard('info', 'Details', lines));
   }
   if (!side.childNodes.length) side.append(el('p', 'status', 'Nothing extra to show for this one.'));
 
@@ -190,13 +191,13 @@ function openEventWindow(e, fromEl) {
       if (s.place) r.append(el('span', 'feed-meta', s.place));
       list.append(r);
     }
-    top.append(lwCard('🕘', 'Sessions', list));
+    top.append(lwCard('clock', 'Sessions', list));
   }
-  if (e.dress) top.append(lwCard('👕', 'Dress code', el('p', 'ev-text', e.dress)));
-  if (htmlToText(e.bring)) top.append(lwCard('🎒', 'What to bring', richText(e.bring)));
+  if (e.dress) top.append(lwCard('tag', 'Dress code', el('p', 'ev-text', e.dress)));
+  if (htmlToText(e.bring)) top.append(lwCard('notes', 'What to bring', richText(e.bring)));
   if (top.childNodes.length) main.append(top);
 
-  if (htmlToText(e.about)) main.append(lwCard('📝', 'About this event', richText(e.about)));
+  if (htmlToText(e.about)) main.append(lwCard('notes', 'About this event', richText(e.about)));
   return w;
 }
 
@@ -211,7 +212,7 @@ function renderEvents(container) {
   });
   tabs.append(...tabBtns);
   const search = el('input');
-  search.type = 'text'; search.placeholder = 'Search events…'; search.value = eventsUi.q;
+  search.type = 'text'; search.placeholder = 'Search events…'; search.setAttribute('aria-label', 'Search events'); search.value = eventsUi.q;
   for (const k of ['keydown', 'keyup', 'keypress']) search.addEventListener(k, e => e.stopPropagation());
   const bar = el('div', 'staff-bar');
   bar.append(search);

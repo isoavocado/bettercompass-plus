@@ -6,7 +6,7 @@ let refractPoke = () => {};
 // WebGL is the automatic fallback. The panels themselves are see-through, so the glass shows through them.
 // The canvas is drawn in screen pixels and refreshed as the page scrolls, so the glass always samples the background
 // that is actually behind each panel. If both renderers misbehave the panels fall back to plain frosted CSS glass.
-const REFRACT_SEL = '.card:not(.in-widget), .glass, .nav, .appbar, .task, .res-file, .res-head, .res-folder, .widget.w-bg-glass';
+const REFRACT_SEL = '.main :is(.card:not(.in-widget), .glass, .task, .res-file, .res-head, .res-folder, .feed-index, .feed-reader-item, .classes-groups, .subject-body, .doc-tree-wrap, .doc-preview-wrap, .doc-preview, .health-stat, .planner-col, .wsettings, .set-preview-box, .toast, .widget.w-bg-glass), .nav, .appbar';
 
 function paintGradient(ctx, W, H, css) {                       // paints a CSS "linear-gradient(135deg, #a, #b, ...)" onto a canvas
   const angle = parseFloat(/(-?\d+(?:\.\d+)?)deg/.exec(css)?.[1] ?? '180');
@@ -58,7 +58,12 @@ function initRefraction(root, scroller) {
     glass = null; canvas = null; backend = '';
     detach();
   }
-  function detach() { wrap?.remove?.(); wrap = null; els.clear(); lastKey = ''; }
+  function detach() {
+    wrap?.remove?.(); wrap = null;
+    for (const el of els.keys()) el.removeAttribute('data-glass-live');
+    els.clear(); lastKey = '';
+    root.querySelectorAll('[data-glass-live]').forEach(el => el.removeAttribute('data-glass-live'));
+  }
   function dropRenderer() {
     clearInterval(orbTimer); orbTimer = 0;
     try { glass?.dispose?.(); } catch {}
@@ -220,8 +225,11 @@ function initRefraction(root, scroller) {
       if (nested) continue;
       found.add(el);
       if (!els.has(el)) { els.set(el, { radius: 0, radiusGen: -1, w: 0, h: 0, css: false, last: '' }); changed = true; }
+      // Only the panels this layer really draws may become transparent; everything
+      // else (windows, menus, overlays, skipped nested panels) keeps its CSS glass.
+      if (!el.hasAttribute('data-glass-live')) el.setAttribute('data-glass-live', '');
     }
-    for (const el of [...els.keys()]) if (!found.has(el)) { els.delete(el); changed = true; }
+    for (const el of [...els.keys()]) if (!found.has(el)) { els.delete(el); el.removeAttribute('data-glass-live'); changed = true; }
     if (changed || found.size !== els.size) panelsChanged = true;
   }
 
@@ -380,7 +388,7 @@ function initRefraction(root, scroller) {
   // The things that can move a panel: the cards on the page. A pointer moving
   // over them used to repaint the glass for half a second after every step,
   // which kept the GPU busy while nothing had actually changed.
-  const GLASS_MOVES = '.card:not(.in-widget), .feed-item, .staff-row, .class-card';
+  const GLASS_MOVES = '.card:not(.in-widget), .feed-item, .staff-row, .class-card, .class-news-item, .chron-entry, .doc-tree-wrap, .doc-preview-wrap, .res-tree > .res-folder, .classes-groups, .subject-body, .health-stat, .health-row, .health-original, .health-original-row, .ev-panel, .planner-col, .planner-card, .room, .lw-card, .feed-index, .feed-reader-item, .wsettings, .toast';
   let lastHovered = null;
   const hoverModeMoves = () => {
     const mode = settings.appearance?.fx?.cardHover;

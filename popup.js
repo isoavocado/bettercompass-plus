@@ -1,8 +1,6 @@
 // BetterCompass+ extension popup: a read-only, offline-first weekly timetable
 // rendered from the timetable cache the extension already builds when you use Compass online.
 // Reuses the timetable widget's CSS classes (tt-*) so it looks identical to the in-page view.
-const browser = window.browser;
-
 const el = (tag, cls, ...children) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -68,11 +66,12 @@ const hourLabel = h => new Date(2000, 0, 1, h % 24).toLocaleTimeString([], { hou
 
 // Cluster events that overlap in time into side-by-side lanes.
 function clusterOverlaps(items) {
-  const groups = [], currentEnd = 0;
+  const groups = [];
+  let currentEnd = 0;
   let current = null;
   for (const i of items) {
     if (i.allDay) { groups.push([i]); current = null; continue; }
-    if (current && i.start < currentEnd) { current.push(i); currentEnd = Math.max(currentEnd, i.finish); }
+    if (current && i.start.getTime() < currentEnd) { current.push(i); currentEnd = Math.max(currentEnd, i.finish.getTime()); }
     else { current = [i]; currentEnd = i.finish.getTime(); groups.push(current); }
   }
   return groups;
@@ -122,7 +121,7 @@ function buildCard(i, lo, hi, total, lane, lanes) {
 
 let viewMonday = mondayOf(new Date());
 const root = document.getElementById('timetable');
-const status = document.getElementById('status');
+const statusEl = document.getElementById('status');
 const daysContainer = document.getElementById('days');
 const empty = document.getElementById('empty');
 
@@ -149,7 +148,7 @@ async function render() {
   const days = [];
   for (let i = 0; i < 5; i++) days.push({ key: dayKey(addDays(viewMonday, i)), date: addDays(viewMonday, i), events: eventsForDay(store, addDays(viewMonday, i)) });
   const anyEvents = days.some(d => d.events.length);
-  if (!anyEvents) { empty.classList.add('show'); status.textContent = 'No cached timetable for this week.'; return; }
+  if (!anyEvents) { empty.classList.add('show'); statusEl.textContent = 'No cached timetable for this week.'; return; }
   empty.classList.remove('show');
 
   // Shared hour range across the week.
@@ -212,7 +211,7 @@ async function render() {
 
   const nEvents = days.reduce((s, d) => s + d.events.length, 0);
   const when = new Date().toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  status.textContent = `Cached timetable · ${nEvents} lesson${nEvents !== 1 ? 's' : ''} this week`;
+  statusEl.textContent = `Cached timetable · ${nEvents} lesson${nEvents !== 1 ? 's' : ''} this week`;
 }
 
 document.getElementById('prev').onclick = () => { viewMonday = addDays(viewMonday, -7); render(); };

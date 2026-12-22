@@ -38,7 +38,7 @@ const demoEvents = () => {
 // The field names Compass sends: itemContent, createdTimestamp, createdUserName.
 // With the wrong ones the post body is empty and the date and author are missing.
 const demoFeed = () => [
-  { feedItemId: 5001, title: 'Swimming carnival results', itemContent: `<p>${lorem(3)}</p>`, createdTimestamp: today.toISOString(), createdUserName: 'Mrs Patel', isRead: false, isSaved: false, tags: [{ name: 'Sport' }], userIdCreator: 901, createdUserImportIdentifier: 'SMI001' },
+  { feedItemId: 5001, title: 'Swimming carnival results', itemContent: `<p>${lorem(3)}</p>`, createdTimestamp: today.toISOString(), createdUserName: 'Mrs Patel', isRead: false, isSaved: false, tags: [{ name: 'Sport' }], userIdCreator: 901, createdUserImportIdentifier: 'SMI001', viewCount: 1448, attachments: [{ attachmentId: 37690, name: 'Newsletter 18 - End of 2026.pdf', path: '/Services/FileDownload/FileRequestHandler?FileDownloadType=1&file=6056&schoolId=', type: 2 }] },
   { feedItemId: 5002, title: 'Library books due Friday', itemContent: `<p>${lorem(1)}</p>`, createdTimestamp: addDays(today, -2).toISOString(), createdUserName: 'Library', isRead: true, isSaved: false, tags: [], userIdCreator: 902, createdUserImportIdentifier: 'SMI002' },
 ];
 
@@ -74,9 +74,10 @@ const demoLocations = () => Array.from({ length: 9 }, (_, n) => ({ locationId: 4
 
 const demoTerms = () => {
   const y = today.getFullYear();
-  return [{ termId: 1, name: 'Term 1', startDate: `${y}-01-01`, endDate: `${y}-04-01` },
-    { termId: 2, name: 'Term 2', startDate: `${y}-04-02`, endDate: `${y}-07-01` },
-    { termId: 3, name: 'Term 3', startDate: `${y}-07-02`, endDate: `${y}-12-20` }];
+  return [{ id: 1, cy: String(y), n: 'Term 1', s: `28/01/${y}`, f: `03/04/${y}` },
+    { id: 2, cy: String(y), n: 'Term 2', s: `20/04/${y}`, f: `03/07/${y}` },
+    { id: 3, cy: String(y), n: 'Term 3', s: `13/07/${y}`, f: `18/09/${y}` },
+    { id: 4, cy: String(y), n: 'Term 4', s: `05/10/${y}`, f: `18/12/${y}` }];
 };
 
 const demoChronicle = () => {
@@ -156,10 +157,12 @@ const demoHalfDays = () => {
   const out = [];
   const y = today.getFullYear();
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const recent = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3);
+  while (recent.getDay() === 0 || recent.getDay() === 6) recent.setDate(recent.getDate() - 1);
   for (let d = new Date(y, 0, 1); d <= end; d.setDate(d.getDate() + 1)) {
     if (d.getDay() === 0 || d.getDay() === 6) continue;
     const key = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    const half = d.getDate() % 11 === 0;
+    const half = d.getDate() % 11 === 0 || key === dayKey(recent);
     out.push({
       dateEqualityProperty: key, date: d.toISOString(),
       amStatus: 1, amStatusName: 'Present', amStatusDesc: 'Present at school',
@@ -290,6 +293,13 @@ function enableDemoMode() {
       if (path.startsWith('/Services/FileAssets.svc/DownloadFile')) {
         if (init && init.signal && init.signal.aborted) throw new Error('AbortError');
         return new Response(demoPlanHtml(), { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+      // news feed attachments download as a small placeholder PDF
+      if (path.startsWith('/Services/FileDownload/FileRequestHandler')) {
+        if (init && init.signal && init.signal.aborted) throw new Error('AbortError');
+        return new Response(new Blob(['%PDF-1.4\n% demo news attachment\n'], { type: 'application/pdf' }), {
+          status: 200, headers: { 'Content-Type': 'application/pdf' },
+        });
       }
       const answer = PATH_ANSWERS[path] || (path.startsWith('/Services/ActionCentre.svc/') ? PATH_ANSWERS['/Services/ActionCentre.svc/GetActionCentre'] : null);
       if (!answer) return demoOrigFetch(input, init);

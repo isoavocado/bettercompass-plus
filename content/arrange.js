@@ -118,9 +118,10 @@ function makeArrangeable(container, { page }) {
   let editing = false;
 
   const bar = el('div', 'arrange-bar');
-  const toggle = el('button', 'btn small', '⠿ Arrange');
+  const toggle = el('button', 'btn small');
+  toggle.append(iconNode('grip'), el('span', '', 'Arrange'));
   const reset = el('button', 'btn small', 'Reset order');
-  const hint = el('span', 'muted', 'Drag the ⠿ handle on any panel to move it.');
+  const hint = el('span', 'muted', 'Drag the grip handle on any panel to move it.');
   reset.hidden = hint.hidden = true;
   bar.append(toggle, hint, reset);
   container.before(bar);
@@ -133,7 +134,8 @@ function makeArrangeable(container, { page }) {
   const grips = () => {
     for (const n of list()) {
       if (n.querySelector(':scope > .arrange-grip')) continue;
-      const g = el('button', 'arrange-grip', '⠿');
+      const g = el('button', 'arrange-grip');
+      g.append(iconNode('grip'));
       g.title = 'Drag to move';
       g.addEventListener('pointerdown', e => startReorder(e, n, {
         container, items: list, scroller: container.closest('.main'), onSwap: () => {}, onDone: persist,
@@ -149,7 +151,7 @@ function makeArrangeable(container, { page }) {
   const setEditing = on => {
     editing = on;
     container.classList.toggle('arranging', on);
-    toggle.textContent = on ? 'Done' : '⠿ Arrange';
+    toggle.replaceChildren(...(on ? [] : [iconNode('grip')]), el('span', '', on ? 'Done' : 'Arrange'));
     reset.hidden = hint.hidden = !on;
     if (on) grips();
   };

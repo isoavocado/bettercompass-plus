@@ -5,6 +5,10 @@ const ttPageUi = { mode: 'week', anchor: null, termId: null };           // surv
 const TT_MODES = [['week', 'Week'], ['month', 'Month'], ['term', 'Term']];
 const ttVisible = events => events.map(normalise).filter(i => !i.hidden && !(i.cancelled && settings.timetable.cancelled === 'hide')).sort((a, b) => a.start - b.start);
 const ttColour = i => i.bg || i.fg || 'var(--accent)';
+const ttMatchesHighlight = subject => {
+  const hl = settings.appearance.highlightSubject?.trim();
+  return !!(hl && typeof normKey === 'function' && normKey(subject).includes(normKey(hl)));
+};
 const ttDay = d => d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
 function renderTimetablePage(container) {
@@ -22,10 +26,13 @@ function renderTimetablePage(container) {
     return b;
   });
   modes.append(...modeBtns);
-  const prev = el('button', 'btn small', '‹');
+  const prev = el('button', 'btn small');
+  prev.append(iconNode('left'));
   const today = el('button', 'btn small', 'Today');
-  const next = el('button', 'btn small', '›');
+  const next = el('button', 'btn small');
+  next.append(iconNode('right'));
   prev.title = 'Earlier'; next.title = 'Later';
+  prev.setAttribute('aria-label', 'Earlier'); next.setAttribute('aria-label', 'Later');
   const nav = el('div', 'tpg-nav');
   nav.append(prev, today, next);
   const label = el('h2', 'tpg-label');
@@ -116,7 +123,7 @@ function renderTimetablePage(container) {
       num.onclick = () => goWeek(d);
       cell.append(num);
       for (const i of list.slice(0, 4)) {
-        const b = el('button', `tpg-item${i.cancelled ? ' cancelled' : ''}`);
+        const b = el('button', `tpg-item${i.cancelled ? ' cancelled' : ''}${ttMatchesHighlight(i.subject) ? ' subject-highlight' : ''}`);
         b.style.setProperty('--spine', ttColour(i));
         b.append(el('span', 'tpg-t', i.allDay ? 'All day' : hm(i.start)), el('span', 'tpg-s', i.subject));
         b.title = `${i.subject}\n${i.allDay ? 'All day' : `${hm(i.start)} – ${hm(i.finish)}`}${i.room ? `\n${i.room}` : ''}`;
@@ -170,13 +177,14 @@ function renderTimetablePage(container) {
       for (let d = 0; d < 5; d++) {
         const day = addDays(mon, d), k = dayKey(day), list = byDay.get(k) ?? [];
         const outside = day < from || day > to;
-        const cell = el('button', `tpg-day${k === todayKey ? ' today' : ''}${outside ? ' out' : ''}${!list.length ? ' empty' : ''}`);
+        const hasHl = list.some(i => ttMatchesHighlight(i.subject));
+        const cell = el('button', `tpg-day${k === todayKey ? ' today' : ''}${outside ? ' out' : ''}${!list.length ? ' empty' : ''}${hasHl ? ' subject-highlight' : ''}`);
         cell.title = `${ttDay(day)}\n${list.length ? list.map(i => `${i.allDay ? 'All day' : hm(i.start)} ${i.subject}`).join('\n') : 'Nothing scheduled'}`;
         cell.setAttribute('aria-label', cell.title.replace(/\n/g, ', '));
         cell.append(el('span', 'tpg-dn', String(day.getDate())));
         // the classes on the day, named (with their colour as a spine), not just pips
         for (const i of list.slice(0, 3)) {
-          const name = el('span', `tpg-name${i.cancelled ? ' cancelled' : ''}`, i.subject);
+          const name = el('span', `tpg-name${i.cancelled ? ' cancelled' : ''}${ttMatchesHighlight(i.subject) ? ' subject-highlight' : ''}`, i.subject);
           name.style.setProperty('--spine', ttColour(i));
           name.style.borderLeft = `3px solid ${ttColour(i)}`;
           name.style.paddingLeft = '5px';

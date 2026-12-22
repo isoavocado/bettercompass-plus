@@ -1,11 +1,10 @@
 // News feed, mapped to the real GetFeedItems response shape.
 const DEBUG_FEED = false;   // set true to show the raw first/last item under the feed
+let newsFocusId = null, newsShowChronicle = false;   // target picked from global search
 
 // ---------- text helpers ----------
-const htmlToText = h => {
-  const d = new DOMParser().parseFromString(String(h ?? ''), 'text/html');   // inert: no scripts, no loads
-  return (d.body.textContent ?? '').replace(/\s+/g, ' ').trim();
-};
+// Shared typed core (content/bc-core.js): inert text extraction, URL checks and allow-list rich HTML.
+const htmlToText = h => BC.htmlToText(h);
 
 function parseDate(v) {
   if (v == null || v === '') return null;
@@ -16,62 +15,6 @@ function parseDate(v) {
 }
 
 // ---------- safe rich text: rebuild the HTML from an allow-list, never inject it ----------
-const RICH_DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON',
-  'SELECT', 'TEXTAREA', 'LINK', 'META', 'SVG', 'MATH', 'VIDEO', 'AUDIO', 'CANVAS', 'NOSCRIPT', 'TEMPLATE']);
-const RICH_KEEP = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'UL', 'OL', 'LI',
-  'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'DIV', 'SPAN', 'HR', 'A',
-  'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH']);
-
-function safeUrl(href) {
-  try {
-    const u = new URL(href, location.origin);
-    return ['http:', 'https:', 'mailto:'].includes(u.protocol) ? u.href : null;
-  } catch { return null; }
-}
-
-// same-origin http(s) URLs only (so a plan can never make the browser contact another site)
-function sameOriginUrl(src) {
-  try {
-    const u = new URL(src, location.origin);
-    return (u.protocol === 'http:' || u.protocol === 'https:') && u.origin === location.origin ? u.href : null;
-  } catch { return null; }
-}
-
-function cleanInto(parent, node, opts) {
-  for (const n of node.childNodes) {
-    if (n.nodeType === Node.TEXT_NODE) { parent.append(document.createTextNode(n.textContent)); continue; }
-    if (n.nodeType !== Node.ELEMENT_NODE) continue;
-    const tag = n.tagName.toUpperCase();
-    if (tag === 'IMG') {
-      const src = opts.images ? sameOriginUrl(n.getAttribute('src')) : null;
-      if (src) {
-        const img = document.createElement('img');
-        img.src = src;
-        img.alt = n.getAttribute('alt') || '';
-        img.loading = 'lazy';
-        parent.append(img);
-      }
-      continue;
-    }
-    if (RICH_DROP.has(tag)) continue;
-    if (tag === 'P' && !n.textContent.trim()) continue;        // blank spacer paragraphs
-    if (!RICH_KEEP.has(tag)) { cleanInto(parent, n, opts); continue; } // unwrap unknown tags, keep their text
-    const out = document.createElement(tag.toLowerCase());
-    if (tag === 'A') {
-      const h = safeUrl(n.getAttribute('href'));
-      if (h) { out.href = h; out.target = '_blank'; out.rel = 'noopener noreferrer'; }
-    }
-    if (tag === 'TD' || tag === 'TH') {                     // keep merged cells, nothing else
-      for (const attr of ['colspan', 'rowspan']) {
-        const v = parseInt(n.getAttribute(attr), 10);
-        if (v > 1 && v <= 20) out.setAttribute(attr, String(v));
-      }
-    }
-    cleanInto(out, n, opts);
-    parent.append(out);
-  }
-}
-
 // opts.images: keep <img> tags that point at this same site (used for lesson plans)
 // opts.raw: show the markup itself (true/false); when it isn't given, the "Show raw HTML" setting decides
 function richText(html, opts = {}) {
@@ -80,13 +23,45 @@ function richText(html, opts = {}) {
     pre.textContent = String(html ?? '');
     return pre;
   }
-  const doc = new DOMParser().parseFromString(String(html ?? ''), 'text/html');
   const box = el('div', 'rich');
-  cleanInto(box, doc.body, opts);
+  box.append(BC.sanitizeRichFragment(html, { images: !!opts.images }, document, location.origin));
   return box;
 }
 
 // ---------- normalise ----------
+function normaliseFeedViewCount(v) {
+  if (v == null || typeof v === 'boolean' || (typeof v === 'string' && !v.trim())) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : null;
+}
+const formatViewCount = n => n == null ? '' : Number(n).toLocaleString();
+function feedAttachmentUrl(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  try {
+    const u = new URL(text, location.origin);
+    // Attachment paths point at this Compass site; never follow a response to another host.
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.origin === location.origin ? u.href : '';
+  } catch { return ''; }
+}
+function normaliseFeedAttachments(it) {
+  let raw = it?.attachments ?? it?.attatchments ?? [];
+  if (raw && !Array.isArray(raw)) {
+    const nested = raw.attatchmentitem ?? raw.attachmentItem ?? raw.items ?? raw;
+    raw = Array.isArray(nested) ? nested : nested ? [nested] : [];
+  }
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const a of raw) {
+    if (!a || typeof a !== 'object') continue;
+    const name = String(a.name ?? a.attatchment ?? a.attachment ?? a.fileName ?? a.title ?? '').trim() || 'Attachment';
+    const path = String(a.path ?? a.url ?? a.href ?? '').trim();
+    const url = feedAttachmentUrl(path);
+    if (!path && !name) continue;
+    out.push({ id: a.attachmentId ?? a.id ?? null, name, path, url, type: a.type ?? null });
+  }
+  return out;
+}
 function normaliseFeed(data) {
   const list = normaliseFeedRaw(data);
   for (const i of list) notePhoto(i.creatorId, i.photo);     // remember authors' signed photo links for the staff list
@@ -101,7 +76,7 @@ function normaliseFeedRaw(data) {
     title: htmlToText(it.title),
     html: it.itemContent ?? '',
     text: htmlToText(it.itemContent),
-    viewCount: it.viewCount,
+    viewCount: normaliseFeedViewCount(it.viewCount),
     author: it.overrideCreatorName || it.createdUserName || '',
     creatorId: it.userIdCreator ?? null,
     creatorCode: it.createdUserImportIdentifier || it.creatorImportIdentifier || '',
@@ -115,7 +90,7 @@ function normaliseFeedRaw(data) {
     reaction: Number(it.reaction) || 0,
     counts: Object.fromEntries((it.reactionCount ?? []).map(r => [r.reactionType, r.count])),
     tags: it.tags ?? [],
-    attachments: it.attachments ?? [],
+    attachments: normaliseFeedAttachments(it),
     raw: it,
   }));
 }
@@ -161,7 +136,8 @@ function expandableMini(i, { preview = false, open = false, onToggle = () => {} 
     if (isOpen) {
       const card = buildFeedCard(i);
       card.classList.add('in-widget');
-      const collapse = el('button', 'btn small', 'Collapse ▴');
+      const collapse = el('button', 'btn small');
+      collapse.append(el('span', '', 'Collapse'), iconNode('up'));
       collapse.onclick = () => { onToggle(false); draw(false); };
       const bar = el('div', 'feed-expand-bar');
       bar.append(collapse);
@@ -172,7 +148,9 @@ function expandableMini(i, { preview = false, open = false, onToggle = () => {} 
       row.tabIndex = 0;
       row.setAttribute('role', 'button');
       row.title = 'Click to read';
-      row.append(el('span', 'expand-hint', 'Read ▾'));
+      const readHint = el('span', 'expand-hint');
+      readHint.append(el('span', '', 'Read'), iconNode('down'));
+      row.append(readHint);
       const go = () => { onToggle(true); draw(true); };
       row.onclick = go;
       row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
@@ -213,24 +191,6 @@ function buildChips(i) {
   return row.childNodes.length ? row : null;
 }
 
-// Tiny inline SVG icons for the feed action buttons.
-const feedIcon = (kind) => {
-  const s = {
-    source: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 4H7c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-2v2z"/></svg>',
-    save: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M19 21V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2v14zM8 11c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2z"/></svg>',
-    read: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
-  };
-  // innerHTML on an SVGElement parses as HTML (not SVG), so the icon never
-  // renders and the element takes its default (large) size. Parse as SVG XML instead.
-  const svgText = s[kind] ?? '';
-  const doc = new DOMParser().parseFromString(svgText.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), 'image/svg+xml');
-  const root = doc.documentElement;
-  if (!root || root.tagName === 'parsererror') return document.createElement('span');
-  const svg = document.importNode(root, true);
-  svg.style.display = 'inline-block';
-  return svg;
-};
-
 function buildAvatar(i) {
   const initials = authorOf(i).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   // The same pattern the Staff page uses: the picture goes into the box first and
@@ -257,6 +217,41 @@ function buildAvatar(i) {
   return box;
 }
 
+function buildFeedViews(n) {
+  const label = `${formatViewCount(n)} view${Number(n) === 1 ? '' : 's'}`;
+  const box = el('span', 'feed-views');
+  box.title = label;
+  box.setAttribute('aria-label', label);
+  const icon = el('span', 'feed-views-ico');
+  icon.append(iconNode('eye'));
+  box.append(icon, el('span', 'feed-views-count', formatViewCount(n)));
+  return box;
+}
+
+function buildFeedAttachments(i) {
+  const list = (i.attachments ?? []).filter(a => a && (a.name || a.url));
+  if (!list.length) return null;
+  const box = el('div', 'feed-attachments');
+  box.setAttribute('aria-label', 'Attachments');
+  for (const a of list) {
+    const row = el(a.url ? 'a' : 'span', 'feed-attachment');
+    if (a.url) {
+      row.href = a.url;
+      row.download = a.name;
+      row.rel = 'noopener';
+      row.title = `Download ${a.name}`;
+      row.onclick = ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        downloadResource(a.url, a.name);         // same fetch blob path as other Compass files
+      };
+    } else row.title = a.name;
+    row.append(iconNode('download'), el('span', 'feed-attachment-name', a.name));
+    box.append(row);
+  }
+  return box;
+}
+
 function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
   const card = el('article', 'card feed-item');
 
@@ -275,7 +270,7 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
   let canClamp = false;          // true when the body overflows its collapsed height
   const setShowMore = () => {
     const on = body.classList.contains('expanded');
-    showMore.textContent = on ? 'Show less ▴' : 'Show more ▾';
+    showMore.replaceChildren(el('span', '', on ? 'Show less' : 'Show more'), iconNode(on ? 'up' : 'down'));
     showMore.classList.toggle('active', on);
   };
   const toggleBody = () => { body.classList.toggle('expanded'); setShowMore(); };
@@ -306,10 +301,10 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
   // actions
   const readBtn = el('button', 'btn small feed-read-btn');
   readBtn.type = 'button';
-  readBtn.append(feedIcon('read'), el('span', 'btn-label', i.unread ? 'Mark read' : 'Mark unread'));
+  readBtn.append(iconNode('eye'), el('span', 'btn-label', i.unread ? 'Mark read' : 'Mark unread'));
   const saveBtn = el('button', 'btn small feed-save-btn');
   saveBtn.type = 'button';
-  saveBtn.append(feedIcon('save'), el('span', 'btn-label', i.saved ? 'Saved' : 'Save'));
+  saveBtn.append(iconNode('save'), el('span', 'btn-label', i.saved ? 'Saved' : 'Save'));
   const react = el('div', 'reactions');
   const reactBtns = REACTIONS.map(r => {
     const b = el('button', 'react-btn');
@@ -319,7 +314,8 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
   });
   react.hidden = !i.canReact;
   const actions = el('div', 'feed-actions');
-  actions.append(react, el('span', 'spacer'), srcBtn, readBtn, saveBtn);
+  const views = i.viewCount != null ? buildFeedViews(i.viewCount) : null;
+  actions.append(react, ...(views ? [views] : []), el('span', 'spacer'), srcBtn, readBtn, saveBtn);
 
   const refresh = () => {
     card.classList.toggle('unread', i.unread);
@@ -391,9 +387,8 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
   if (chips) card.append(chips);
   card.append(body);
   card.append(showMore);
-  if (i.attachments.length) {
-    card.append(el('div', 'feed-meta', `📎 ${i.attachments.length} attachment${i.attachments.length > 1 ? 's' : ''} (open in original Compass)`));
-  }
+  const attachments = buildFeedAttachments(i);
+  if (attachments) card.append(attachments);
   card.append(actions);
   return card;
 }
@@ -463,6 +458,7 @@ function renderNews(container) {
   columns.append(switchBar, newsPane);
   container.replaceChildren(columns);
   const disposeChronicle = renderChronicle(columns);
+  if (newsShowChronicle) { newsShowChronicle = false; pick('chronicle'); }
 
   function drawReader() {
     if (!split) return;
@@ -498,7 +494,7 @@ function renderNews(container) {
     row.feedItem = item;                                   // object identity also handles items without an id
     row.dataset.feedId = String(item.id ?? '');
     row.setAttribute('aria-pressed', 'false');
-    row.setAttribute('aria-label', `Read ${item.title || item.text.slice(0, 80) || 'untitled news item'}`);
+    // The visible title, author and preview are the accessible name, so it always matches what is on screen.
     row.append(feedMini(item, { preview: true }));
     row.onclick = () => selectItem(item);
     return row;
@@ -535,6 +531,22 @@ function renderNews(container) {
         const label = dayHeading(item.date);
         if (label !== lastDay) { list.append(el('h3', 'day-head', label)); lastDay = label; }
         list.append(split ? buildIndexItem(item) : buildFeedCard(item));
+      }
+      if (newsFocusId != null) {
+        const target = items.find(i => String(i.id) === String(newsFocusId));
+        newsFocusId = null;
+        if (target) {
+          let node = null;
+          if (split) {
+            selectItem(target);
+            node = [...list.querySelectorAll('.feed-index-item')].find(r => r.feedItem === target) ?? null;
+          } else node = list.querySelectorAll('.feed-item')[items.indexOf(target)] ?? null;
+          if (node) {
+            node.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            node.classList.add('search-hit');
+            setTimeout(() => node.classList.remove('search-hit'), 2400);
+          }
+        }
       }
       if (split && !selectedItem && items.length) selectItem(items[0]);
       done = got.length < PAGE;

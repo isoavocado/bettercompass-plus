@@ -141,7 +141,11 @@ function renderClasses(container) {
         );
         card.append(text);
         card.dataset.id = String(c.id);
-        card.onclick = () => openSubjectWindow(c, card);
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        const open = () => openSubjectWindow(c, card);
+        card.onclick = open;
+        card.addEventListener('keydown', e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } });
         return card;
       }));
     } catch (err) {

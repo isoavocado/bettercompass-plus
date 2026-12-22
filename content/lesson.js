@@ -84,6 +84,12 @@ function buildPlanBox(L) {
     try {
       const html = await getPlanHtml(L.plan.fileAssetId, L.plan.wikiNodeId);
       if (!box.isConnected) return;                    // the window moved on to another lesson
+      if (settings.appearance.rawMarkup) {
+        content.replaceChildren(String(html ?? '').trim()
+          ? el('pre', 'rich raw plan-content', String(html ?? ''))
+          : el('p', 'status', 'This lesson plan is empty.'));
+        return;
+      }
       const doc = richText(html, { images: true });
       content.replaceChildren(doc.textContent.trim() || doc.querySelector('img')
         ? Object.assign(doc, { className: 'rich plan-content' })
@@ -104,7 +110,9 @@ function buildPlanBox(L) {
 function lwCard(icon, title, ...nodes) {
   const card = el('section', 'lw-card');
   const head = el('header', 'lw-card-h');
-  head.append(el('span', 'lw-ic', icon), el('h4', '', title));
+  const ic = el('span', 'lw-ic');
+  ic.append(iconNode(icon));
+  head.append(ic, el('h4', '', title));
   card.append(head, ...nodes);
   return card;
 }
@@ -152,7 +160,7 @@ function buildLessonBody(L) {
     if (!L.teacher.photo) staffPhotoFor(L.teacher.id, L.teacher.code).then(p => setAvatarPhoto(av, p)).catch(() => {});
     const row = el('div', 'd-person');
     row.append(av, who);
-    cards.append(lwCard('🧑‍🏫', 'Teacher', row));
+    cards.append(lwCard('user', 'Teacher', row));
   }
   if (L.room.name) {
     const info = [L.room.building, L.room.seats ? `${L.room.seats} seats` : '', L.room.computers ? `${L.room.computers} computers` : '']
@@ -164,17 +172,17 @@ function buildLessonBody(L) {
       for (const f of L.room.facilities) fac.append(el('span', 'chip', f));
       nodes.push(fac);
     }
-    cards.append(lwCard('🚪', 'Room', ...nodes));
+    cards.append(lwCard('rooms', 'Room', ...nodes));
   }
   if (L.attendees != null) {
-    cards.append(lwCard('👥', L.kind || 'Class', el('div', 'feed-title', `${L.attendees} student${L.attendees === 1 ? '' : 's'}`),
+    cards.append(lwCard('staff', L.kind || 'Class', el('div', 'feed-title', `${L.attendees} student${L.attendees === 1 ? '' : 's'}`),
       ...(L.code ? [el('div', 'feed-meta', L.code)] : [])));
   }
   if (cards.childNodes.length) body.append(cards);
 
   // Compass names the plan after the lesson it belongs to ("LP: 10/12/2026 - 9:00 am").
   // That belongs beside the heading, on the same line, rather than on a line of its own.
-  const plan = lwCardMeta('📄', 'Lesson plan', planMeta(L), buildPlanBox(L));
+  const plan = lwCardMeta('reports', 'Lesson plan', planMeta(L), buildPlanBox(L));
   plan.classList.add('lw-plan');
   body.append(plan);
   body.append(buildResourcesCard(L));
@@ -188,7 +196,7 @@ function buildLessonBody(L) {
 function buildClassNewsCard(L) {
   const holder = el('div', 'class-news');
   holder.append(el('p', 'status', 'Loading class news…'));
-  const card = lwCard('📰', 'Class news', holder);
+  const card = lwCard('news', 'Class news', holder);
   card.classList.add('lw-classnews');
   const activityId = activityIdOf(L.instanceId);
   getClassFeed(activityId, 10).then(raw => {
@@ -200,14 +208,21 @@ function buildClassNewsCard(L) {
     const list = el('div', 'class-news-list');
     for (const i of items) {
       const row = el('div', 'class-news-item');
-      row.tabIndex = 0;
-      row.setAttribute('role', 'button');
-      row.title = 'Click to read';
-      const head = el('div', 'class-news-head');
+      const hasText = Boolean(i.text);
+      const head = el(hasText ? 'button' : 'div', 'class-news-head');
+      if (hasText) {
+        head.type = 'button';
+        head.title = 'Click to read';
+        head.setAttribute('aria-expanded', 'false');
+      }
       head.append(el('div', 'feed-title', i.title || i.text.slice(0, 80) || '(untitled)'), buildMeta(i));
-      if (i.viewCount != null) head.append(el('span', 'class-news-views', `👁 ${i.viewCount}`));
+      if (i.viewCount != null) {
+        const views = el('span', 'class-news-views');
+        views.append(iconNode('eye'), el('span', '', formatViewCount(i.viewCount)));
+        head.append(views);
+      }
       row.append(head);
-      if (i.text) {
+      if (hasText) {
         const bodyText = el('div', 'class-news-text clamped');
         bodyText.textContent = i.text;
         const open = () => {
@@ -215,15 +230,18 @@ function buildClassNewsCard(L) {
           animateHeight(bodyText, () => {
             row.classList.toggle('open');
             bodyText.classList.toggle('clamped', !showing);
-            row.setAttribute('aria-expanded', String(showing));
+            head.setAttribute('aria-expanded', String(showing));
             // clear any inline height/max-height left by a previous animation so CSS takes over
             bodyText.style.height = ''; bodyText.style.maxHeight = '';
           });
         };
-        row.onclick = open;
-        row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+        head.onclick = open;
+        row.onclick = e => { if (e.target.closest?.('a, button')) return; open(); };
         row.append(bodyText);
       }
+      // Attachments stay outside the expand button so links are never nested in a button.
+      const attachments = buildFeedAttachments(i);
+      if (attachments) row.append(attachments);
       list.append(row);
     }
     holder.replaceChildren(list);
@@ -268,7 +286,7 @@ function formatWhen(raw) {
 function buildResourcesCard(L) {
   const holder = el('div', 'res-tree');
   holder.append(el('p', 'status', 'Loading resources…'));
-  const card = lwCard('📁', 'Class resources', holder);
+  const card = lwCard('folder', 'Class resources', holder);
   card.classList.add('lw-res');
   getClassResources(activityIdOf(L.instanceId)).then(root => {
     const nodes = (root?.children ?? []).map(c => ({
@@ -321,8 +339,10 @@ function openLesson(item, fromEl) {
   const spine = [item.fg, item.bg].find(c => /^#[0-9a-f]{6}$/i.test(String(c)));             // the subject's own colour
   if (spine) w.win.style.setProperty('--spine', spine);
 
-  const prevBtn = el('button', 'btn small', '‹ Prev');
-  const nextBtn = el('button', 'btn small', 'Next ›');
+  const prevBtn = el('button', 'btn small');
+  prevBtn.append(iconNode('left'), el('span', '', 'Prev'));
+  const nextBtn = el('button', 'btn small');
+  nextBtn.append(el('span', '', 'Next'), iconNode('right'));
   prevBtn.disabled = nextBtn.disabled = true;           // enabled once the class's lesson list arrives
   w.tools.append(prevBtn, nextBtn);
 
@@ -396,10 +416,12 @@ function openLesson(item, fromEl) {
 
     for (const L of sorted) {
       const row = el('button', 'lesson-row' + (L.state === 'Past' ? ' past' : '') + (L.cancelled ? ' cancelled' : ''));
+      const planCell = el('span', 'lr-plan');
+      if (L.plan) planCell.append(iconNode('reports'));
       row.append(
         el('span', 'lr-date', lessonDate(L)),
         el('span', 'lr-title', L.title || '—'),
-        el('span', 'lr-plan', L.plan ? '📄' : '')
+        planCell
       );
       row.hidden = lessonUi.plansOnly && !L.plan;
       row.onclick = () => go(L);

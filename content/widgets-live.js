@@ -6,7 +6,21 @@
 const stopKeys = node => { for (const t of ['keydown', 'keyup', 'keypress']) node.addEventListener(t, e => e.stopPropagation()); return node; };
 
 async function extFetchJson(url) {
-  const r = await browser.runtime.sendMessage({ type: 'fetchJson', url });
+  const t0 = performance.now();
+  const label = /geocoding-api\.open-meteo\.com/.test(url) ? 'Weather place lookup' : 'Weather forecast';
+  let r;
+  try {
+    r = await browser.runtime.sendMessage({ type: 'fetchJson', url });
+  } catch (err) {
+    if (typeof healthRecordExternal === 'function') healthRecordExternal(label, url, { ok: false, status: 0, error: String(err?.message || err), ms: Math.round(performance.now() - t0) });
+    throw err;
+  }
+  if (typeof healthRecordExternal === 'function') {
+    healthRecordExternal(label, url, {
+      ok: !!r?.ok, status: r?.ok ? 200 : 0, data: r?.data ?? null, error: r?.error || '',
+      ms: Math.round(performance.now() - t0),
+    });
+  }
   if (!r?.ok) throw new Error(r?.error || 'no response from the extension');
   return r.data;
 }
@@ -129,15 +143,7 @@ function wxView(data, loc, cfg) {
 }
 
 // ---------- links ----------
-function normaliseUrl(raw) {
-  let s = String(raw ?? '').trim();
-  if (!s) return null;
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = `https://${s}`;
-  try {
-    const u = new URL(s);
-    return /^https?:$/.test(u.protocol) ? u.href : null;      // never javascript: / data: links
-  } catch { return null; }
-}
+function normaliseUrl(raw) { return BC.normaliseUrl(raw); }   // shared typed URL checks; never javascript: or data:
 
 Object.assign(WIDGETS, {
   weather: {
@@ -152,13 +158,15 @@ Object.assign(WIDGETS, {
       let gone = false, timer = 0, seq = 0;
       const box = el('div', 'wx-box');
       body.append(box);
-      const refresh = el('button', 'btn small', '↻');
+      const refresh = el('button', 'btn small');
+      refresh.append(iconNode('refresh'));
+      refresh.setAttribute('aria-label', 'Refresh weather');
       refresh.title = 'Refresh now';
       ctx.actions.append(refresh);
 
       const load = async force => {
         const mine = ++seq;
-        if (!String(cfg.place ?? '').trim()) { box.replaceChildren(el('p', 'status', 'Choose a place with ⚙.')); return; }
+        if (!String(cfg.place ?? '').trim()) { box.replaceChildren(el('p', 'status', 'Choose a place with the gear.')); return; }
         if (!box.firstChild) box.append(el('p', 'status', 'Loading weather…'));
         try {
           const loc = await wxLocate(cfg.place);
@@ -218,6 +226,7 @@ Object.assign(WIDGETS, {
       if (!Array.isArray(cfg.items)) cfg.items = [];
       const add = el('input', 'todo-add');
       add.type = 'text'; add.placeholder = 'Add a task and press Enter…'; add.maxLength = 140;
+      add.setAttribute('aria-label', 'Add a to-do');
       add.setAttribute('aria-label', 'New to-do item'); add.autocomplete = 'off';
       const list = el('div', 'todo-list');
       const foot = el('div', 'todo-foot');
@@ -231,7 +240,8 @@ Object.assign(WIDGETS, {
           const row = el('label', `todo-row${item.done ? ' done' : ''}`);
           const box = el('input'); box.type = 'checkbox'; box.checked = !!item.done;
           box.onchange = () => { item.done = box.checked; ctx.save(); draw(); };
-          const del = el('button', 'todo-x', '✕');
+          const del = el('button', 'todo-x');
+          del.append(iconNode('close'));
           del.type = 'button'; del.title = 'Delete';
           del.onclick = e => { e.preventDefault(); cfg.items.splice(cfg.items.indexOf(item), 1); ctx.save(); draw(); };
           row.append(box, el('span', 'todo-t', item.t), del);
@@ -290,6 +300,7 @@ Object.assign(WIDGETS, {
       const name = el('input'), url = el('input'), addBtn = el('button', 'btn small', 'Add');
       name.type = 'text'; name.placeholder = 'Name…'; name.maxLength = 40;
       name.setAttribute('aria-label', 'Link name');
+      name.setAttribute('aria-label', 'Link name');
       url.type = 'url'; url.placeholder = 'Link, e.g. classroom.google.com'; url.inputMode = 'url';
       url.setAttribute('aria-label', 'Link address'); url.autocomplete = 'off';
       addBtn.type = 'button';
@@ -301,7 +312,8 @@ Object.assign(WIDGETS, {
           const row = el('div', 'ql-row');
           const a = el('a', 'ql', l.label);
           a.href = normaliseUrl(l.url) || '#'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = l.url;
-          const del = el('button', 'todo-x', '✕');
+          const del = el('button', 'todo-x');
+          del.append(iconNode('close'));
           del.type = 'button'; del.title = 'Remove link';
           del.onclick = () => { cfg.links.splice(cfg.links.indexOf(l), 1); ctx.save(); draw(); };
           row.append(a, del);

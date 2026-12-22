@@ -118,8 +118,15 @@ function buildCard(i) {
   if (tone.accent) card.style.setProperty('--accent-card', tone.accent);
   else if (i.fg) card.style.setProperty('--accent-card', i.fg);
   card.dataset.id = i.id;
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
   card.addEventListener('contextmenu', ev => openMenu(ev, i));
   card.addEventListener('click', ev => { if (!ev.target.closest('a')) openLesson(i, card); });
+  card.addEventListener('keydown', ev => {
+    if (ev.target !== card || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+    ev.preventDefault();
+    openLesson(i, card);
+  });
 
   const range = i.allDay ? 'All day' : `${hm(i.start)} – ${hm(i.finish)}`;
   const timeText = [greyed ? 'Cancelled' : '', (f.time || i.allDay) ? range : '', f.period ? i.period : '']

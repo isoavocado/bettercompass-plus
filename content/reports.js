@@ -1,9 +1,9 @@
 // Reports page: your school reports (Reports.svc/GetMyReportsList) and the NAPLAN progression graph (AnalyticsV2.svc/GetLatestGraphsByUserIds).
 const svcCache = new Map();
-function postService(path, body, ttl = 5 * 60 * 1000) {
+function postService(path, body, ttl = 5 * 60 * 1000, label = healthLabelFor(path)) {
   const key = path + JSON.stringify(body), hit = svcCache.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.promise;
-  const promise = fetch(path, {
+  const promise = netFetch(label, path, {
     method: 'POST', credentials: 'same-origin',
     headers: { Accept: 'application/json, text/javascript, */*; q=0.01', 'Content-Type': 'application/json; charset=utf-8', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify(body),
@@ -20,12 +20,12 @@ function postService(path, body, ttl = 5 * 60 * 1000) {
 async function getMyReports() {
   const userId = await resolveUserId();
   if (!userId) throw new Error("Couldn't determine your Compass user ID");
-  return asList(await postService('/Services/Reports.svc/GetMyReportsList?sessionstate=readonly', { userId: Number(userId), page: 1, start: 0, limit: 50 }));
+  return asList(await postService('/Services/Reports.svc/GetMyReportsList?sessionstate=readonly', { userId: Number(userId), page: 1, start: 0, limit: 50 }, 5 * 60 * 1000, 'Reports list'));
 }
 async function getAnalyticsGraphs() {
   const userId = await resolveUserId();
   if (!userId) throw new Error("Couldn't determine your Compass user ID");
-  return postService('/Services/AnalyticsV2.svc/GetLatestGraphsByUserIds', { userIds: [String(userId)] });
+  return postService('/Services/AnalyticsV2.svc/GetLatestGraphsByUserIds', { userIds: [String(userId)] }, 5 * 60 * 1000, 'NAPLAN graphs');
 }
 
 // { cycleId, schoolId, t: "2026 - Semester 1", l: "/Services/Reports/Download?...", canDownload, asyncDownload, ... }
@@ -165,6 +165,7 @@ function renderReports(container) {
       const panel = el('div', 'ev-panel glass');
       for (const r of byYear.get(year)) {
         const row = el('div', 'rep-row');
+        row.dataset.searchId = r.id;
         const ic = el('span', 'rep-ic');
         ic.append(iconNode('reports'));
         const main = el('span', 'ev-main');
@@ -184,7 +185,7 @@ function renderReports(container) {
             a.textContent = 'Preparing…';
             try {
               const url = await reportDownloadUrl(r);
-              if (url) window.open(url, '_blank');
+              if (url) window.open(url, '_blank', 'noopener');
               else a.textContent = 'Failed';
             } finally { a.disabled = false; a.textContent = 'Download'; }
           };

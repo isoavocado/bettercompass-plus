@@ -23,10 +23,12 @@
         "https://*.compass.education/*"
       ],
       "js": [
+        "content/bc-core.js",
         "content/session.js",
         "content/api.js",
         "content/terms.js",
         "content/palette.js",
+        "content/quick.js",
         "content/settings.js",
         "content/sound.js",
         "content/custom.js",
@@ -47,6 +49,7 @@
         "content/widgets.js",
         "content/widgets-live.js",
         "content/widgets-school.js",
+        "content/brief.js",
         "content/widgets-custom.js",
         "content/changelog.js",
         "content/timetable-page.js",
@@ -66,6 +69,8 @@
         "content/customise.js",
         "content/demo.js",
         "content/docs.js",
+        "content/search.js",
+        "content/health.js",
         "content/main.js"
       ],
       "run_at": "document_idle"

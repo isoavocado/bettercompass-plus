@@ -266,7 +266,7 @@ const CHANGELOG = [
       '**Calendar Month view:** the day-name row (Mon–Fri) is now much shorter than the date rows below it.',
       '**Demo mode:** the checkbox now saves and survives a reload.',
       '**Calendar Week view** fills the whole viewport instead of staying centred with wide side margins.',
-      '**Attendance > School approvals** dates no longer show \"invalid date\".',
+      '**Attendance > School approvals** dates no longer show "invalid date".',
       '**News feed:** the Chronicle panel on the right is narrower so it doesn\'t crowd the feed.',
       '**Learning tasks:** removed the duplicate left accent strip on individual task cards — the group\'s single accent strip remains.',
     ] } ,
@@ -794,7 +794,7 @@ function renderChangelog(container) {
 
   const page = el('div', 'cl-page');
   const search = el('input');
-  search.type = 'text'; search.placeholder = 'Search the changelog…'; search.value = changelogUi.q;
+  search.type = 'text'; search.placeholder = 'Search the changelog…'; search.setAttribute('aria-label', 'Search the changelog'); search.value = changelogUi.q;
   stopKeys(search);
   const expand = el('button', 'btn small', 'Expand all');
   const collapse = el('button', 'btn small', 'Collapse all');
@@ -821,7 +821,7 @@ function renderChangelog(container) {
         ...clBadges(rel, idx, installed),
         el('span', 'cl-spacer'),
         el('span', 'cl-count', `${count} change${count === 1 ? '' : 's'}`),
-        el('span', 'cl-chev', open ? '▾' : '▸'),
+        (() => { const c = el('span', 'cl-chev'); c.append(iconNode(open ? 'down' : 'right')); return c; })(),
       );
       head.onclick = () => {
         if (changelogUi.open.has(rel.v)) changelogUi.open.delete(rel.v); else changelogUi.open.add(rel.v);
