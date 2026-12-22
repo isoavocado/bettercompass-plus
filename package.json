@@ -1,6 +1,6 @@
 {
   "name": "bettercompass-plus",
-  "version": "0.55.0",
+  "version": "0.56.0",
   "private": true,
   "description": "BetterCompass+ browser extension development checks and build tools.",
   "scripts": {

@@ -1,6 +1,6 @@
 # DESIGN.md — Compass Timetable
 
-Design tokens and patterns as they exist in the code at **v0.55.0** (the built `content/timetable.css`, `styles/*.css`, `content/settings.js`, `content/palette.js`).
+Design tokens and patterns as they exist in the code at **v0.56.0** (the built `content/timetable.css`, `styles/*.css`, `content/settings.js`, `content/palette.js`).
 Nothing here is aspirational: every value below is read from the source. Where a value is user-configurable in
 Settings, the default is given and the range is noted.
 

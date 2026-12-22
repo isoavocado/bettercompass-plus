@@ -3,8 +3,8 @@
 Everything you need to work on BetterCompass+: what it is, how it is put
 together, how to debug it, and what is still open.
 
-**Current version: 0.43.6** (42 content scripts, ~12,100 lines of content plus
-~2,000 lines of CSS).
+**Current version: 0.56.0** (49 content scripts plus the shared core and
+~3,050 lines of generated CSS).
 
 ---
 
@@ -29,7 +29,7 @@ together, how to debug it, and what is still open.
 │   └── tools/              <- the probe harness (development only, never shipped)
 │
 └── releases/                       <- every release zip (not in git)
-    └── bettercompass-plus-v0.55.0.zip   <- the current one
+    └── bettercompass-plus-v0.56.0.zip   <- the current one
 ```
 
 The release zips are built **into `../releases/`**, one level above the
