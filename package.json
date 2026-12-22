@@ -1,0 +1,36 @@
+{
+  "name": "bettercompass-plus",
+  "version": "0.55.0",
+  "private": true,
+  "description": "BetterCompass+ browser extension development checks and build tools.",
+  "scripts": {
+    "build": "npm run build:core && npm run build:css && npm run build:icons",
+    "build:core": "node scripts/build-core.mjs",
+    "build:css": "node scripts/build-css.mjs",
+    "build:icons": "node scripts/build-icons.mjs",
+    "check:icons": "node scripts/build-icons.mjs --check",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --quiet && stylelint \"styles/**/*.css\"",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "perf": "playwright test tests/e2e/performance.spec.ts",
+    "test:probes": "python3 tools/firefox_probe.py --out tools/out",
+    "check:static": "node scripts/check-static.mjs",
+    "check": "npm run check:static && node scripts/build-core.mjs --check && node scripts/build-css.mjs --check && npm run check:icons && npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@eslint/js": "^9.39.1",
+    "@phosphor-icons/core": "^2.1.1",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^24.10.1",
+    "esbuild": "^0.27.0",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "jsdom": "^27.2.0",
+    "stylelint": "^16.26.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^4.0.13"
+  }
+}

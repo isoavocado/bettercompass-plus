@@ -1,0 +1,145 @@
+/* Source section: docs-favourites. Built into content/timetable.css by scripts/build-css.mjs. */
+/* Solid surfaces also opt overlays out of backdrop blur. data-liquid is the validated glass switch. */
+:host(:not([data-liquid])) .bc-overlay { backdrop-filter: none; }
+:host(:not([data-liquid])) :is(.bc-palette, .profile-popover, .bc-customise) {
+  background: var(--bc-surface-solid); backdrop-filter: none;
+}
+
+/* The two-column news layout is controlled by the News feed / Chronicle split percentage
+   (--news-split, set in Settings > Layout and pages > Page specific settings). */
+
+/* ---------- Classes page header ---------- */
+.classes-header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surf); flex: none; }
+
+/* ---------- Tasks filter panel ---------- */
+.staff-bar { position: relative; }
+.filters-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 240px; max-width: calc(100vw - 16px); max-height: min(70vh, 560px); overflow-y: auto;
+  padding: 12px 14px; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
+  background: var(--surf); box-shadow: 0 8px 24px rgba(0,0,0,.12);
+  opacity: 0; transform: translateY(-6px); transition: opacity calc(.18s * var(--tk, 1)) var(--ease, ease), transform calc(.18s * var(--tk, 1)) var(--ease, ease); }
+.filters-panel.open { opacity: 1; transform: translateY(0); }
+/* Search filter panels reuse the same separate floating box as the learning task filters. */
+.app-search > .filters-panel { z-index: 65; width: min(360px, calc(100vw - 24px)); box-sizing: border-box; }
+.bc-palette-filters { z-index: 5; width: min(380px, calc(100vw - 24px)); box-sizing: border-box; }
+.filter-rows { display: flex; flex-direction: column; gap: 8px; }
+.filter-label { font-size: calc(11px * var(--fs, 14) / 14); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.filter-rows select { width: 100%; }
+.year-select { width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surf); color: var(--text); font: inherit; }
+.filter-rows .row.check { display: flex; align-items: center; gap: 6px; }
+.task-type { display: inline-flex; align-items: center; font-size: .8em; line-height: 1.2; }
+.filter-categories { display: flex; flex-direction: column; gap: 7px; padding: 2px 0 4px; }
+.category-check { cursor: pointer; }
+.category-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.chip-icon { display: inline-flex; align-items: center; }
+.chip-icon .ico { width: 1.1em; height: 1.1em; }
+.tw-status { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: calc(13px * var(--fs, 14) / 14); color: var(--muted); }
+.tw-status .chip-icon svg { display: block; }
+.classes-split { display: flex; gap: var(--gap); min-height: 0; }
+.classes-groups { flex: none; width: min(24rem, 45%); display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
+.group-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: var(--radius-sm); text-decoration: none; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); cursor: pointer; border: 0; background: transparent; text-align: left; width: 100%; }
+.group-row:hover, .group-row.active { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.group-row.active { border-color: var(--accent); }
+.group-row .group-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-row .group-year { margin-left: auto; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); flex: none; }
+.classes-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.subject-body { flex: 1; min-height: 0; display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
+.subject-head { padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surf); flex: none; }
+.subject-title { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
+.subject-list { flex: 1; min-height: 0; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.subject-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius-sm); text-decoration: none; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); cursor: pointer; background: transparent; width: 100%; }
+.subject-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.subject-row .sr-left { min-width: 0; flex: 1; }
+.subject-row .sr-right { flex: none; }
+.sr-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+/* ---------- School documentation page (item 14) ---------- */
+.doc-page { display: flex; flex-direction: column; gap: var(--page-gap); }
+/* ---------- school favourites ---------- */
+.fav-page { display: flex; flex-direction: column; gap: var(--page-gap); }
+.fav-list { display: flex; flex-direction: column; gap: 4px; }
+.fav-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm);
+  color: var(--text); text-decoration: none; }
+.fav-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.fav-row .ico { flex: none; width: 1.1em; color: var(--muted); }
+.fav-name { font-weight: 600; }
+.fav-url { margin-left: auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); }
+.doc-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0 2px; }
+.doc-title { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
+.doc-search { flex: none; width: 260px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); }
+.doc-body { display: flex; flex: 1; min-height: 0; gap: 8px; }
+.doc-tree-wrap { flex: none; width: min(26rem, 45%); display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
+.doc-tree { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
+/* The tree itself is the shared one (tree.js): the same folders, chevrons and animation the
+   class resources use in the lesson window. */
+.doc-tree .res-tree { gap: 4px; }
+.doc-tree .res-folder { background: var(--bg); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); }
+.doc-tree .res-folder:has(.res-head.active) { border-color: var(--line); }
+:host(:not([data-liquid])) .doc-tree .res-folder:has(.res-head.active) { background: var(--card); }
+.doc-tree .res-head { padding: 5px 8px; font-size: calc(13px * var(--fs, 14) / 14); }
+.doc-tree .res-head.active { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.doc-tree .res-body { padding: 2px 4px 6px 10px; border-top: 0; }
+.doc-tree .res-file { gap: 6px; padding: 4px 8px; font-size: calc(13px * var(--fs, 14) / 14); }
+.doc-tree .res-meta { display: none; }                      /* the preview panel shows who shared it and when */
+.doc-tree .res-file .btn { padding: 2px 8px; font-size: calc(11.5px * var(--fs, 14) / 14); }
+.doc-tree .res-file.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.doc-preview-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
+.doc-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: 10px 12px; gap: 8px; color: var(--text); background: var(--surf); }
+.doc-breadcrumb { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.doc-crumb { font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); }
+.doc-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.doc-preview-head h3 { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); font-weight: 600; }
+.doc-list { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.doc-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--radius-sm); text-decoration: none; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); cursor: pointer; }
+.doc-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.doc-row.doc-file { cursor: pointer; }
+.doc-row.doc-file:hover { color: var(--accent); }
+/* the name takes the space, so the count, the meta and the button sit at the end */
+.doc-row .doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* School docs: full-height split pane. */
+.doc-page-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.doc-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.doc-tree-wrap { height: 100%; min-height: 0; }
+.doc-empty {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; color: var(--muted); padding: 24px; text-align: center;
+}
+.doc-empty-icon { display: flex; align-items: center; justify-content: center; font-size: 36px; margin-bottom: 6px; }
+.doc-empty-title { margin: 0; font-size: calc(16px * var(--fs, 14) / 14); font-weight: 700; color: var(--text); }
+.doc-empty-sub { margin: 0; font-size: calc(13px * var(--fs, 14) / 14); max-width: 260px; }
+
+/* Document panel header: title + item count pill + sort dropdown. */
+.doc-head-right { display: flex; align-items: center; gap: 10px; }
+.doc-count-pill {
+  flex: none; padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
+  font-size: calc(12px * var(--fs, 14) / 14); font-weight: 700;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.doc-sort {
+  flex: none; font-size: calc(12px * var(--fs, 14) / 14); padding: 2px 8px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--bg); color: var(--text);
+}
+
+/* Recent / Pinned quick-access section at the bottom of the tree. */
+.doc-pinned-section { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.doc-pinned-title {
+  margin: 0 0 6px; font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted);
+}
+.doc-pinned-empty { margin: 0; font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); }
+.doc-row .doc-count, .doc-row .doc-meta { font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); white-space: nowrap; }
+.doc-row .doc-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.doc-row .btn { flex: none; }
+/* file preview meta info */
+.doc-preview-meta { font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); margin-bottom: 6px; }
+/* the preview of a file that can be shown as it is */
+.doc-stage { display: flex; flex-direction: column; min-height: 0; }
+.doc-stage .doc-frame { width: 100%; height: min(60vh, 520px); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
+.doc-stage .doc-image { max-width: 100%; max-height: min(60vh, 520px); object-fit: contain; align-self: center; border-radius: var(--radius-sm); background: var(--card); }
+.doc-stage .doc-text { max-height: min(60vh, 520px); overflow: auto; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); font: calc(12px * var(--fs, 14) / 14) / 1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
+.doc-preview-actions .doc-row.doc-file { color: var(--accent); font-weight: 600; }
+.doc-preview-actions .doc-row.doc-file:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.doc-group { margin: 8px 4px 2px; font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .04em; color: var(--muted); text-transform: uppercase; }

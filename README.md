@@ -24,12 +24,13 @@ Any address ending in `.compass.education` works with no setup. If your school's
 - **Learning tasks**: grouped by class, subject or due date; grades by subject; task details in a window; submit files or links.
 - **Events and clubs**, **news**, **staff** (with photo download), **classes**, **locations**, **attendance**.
 - **The Chronicle**: the school's record about you (commendations, detentions and the rest) beside the news feed.
-- **Appearance**: colour palettes generated from your background image (Material You, tonal spot, analogous, complementary and more) or fully custom, liquid glass with refraction, card borders, motion and press physics, custom CSS, and a settings backup you can move between computers.
+- **Appearance**: colour palettes generated from your background image, from one colour, or fully custom (Material You, tonal spot, analogous, complementary and more), liquid glass with refraction, card borders, motion and press physics, custom CSS, and a settings backup you can move between computers. Seed saturation sets colour strength, seed lightness shifts accent lightness only, and light/dark mode owns the surfaces.
 
 ## Working on it
 
 - **[HANDOFF.md](HANDOFF.md)** — how the code is put together, the debugging lessons, the liquid glass, and the release process. **Read this first.**
 - **[BUGLIST.md](BUGLIST.md)** — every bug that has been reported, with what was actually wrong.
+- **[SECURITY.md](SECURITY.md)** — how untrusted content (news, files, custom markup) is handled and where the trust boundaries are.
 - **[tools/README.md](tools/README.md)** — the probe harness: it runs the real extension inside real Firefox and reports what it does.
 
 ```bash
@@ -60,10 +61,38 @@ python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
 
 ### Local dummy-data preview
 
-Run `python3 tools/preview_server.py` and open <http://127.0.0.1:8765/>. The preview serves the same dummy Compass API as the probes and loads the current `manifest.json`, content scripts and stylesheet directly from disk. Refresh after a new checkout or release; no zip install, real Compass login or external weather request is needed. Use `--port 9000` to choose another port. Stop it with Ctrl-C.
+Run `python3 tools/preview_server.py` and open <http://127.0.0.1:8765/>. The preview serves the same dummy Compass API as the probes and loads the current `manifest.json`, content scripts and stylesheet directly from disk. Refresh after a new checkout or release; no zip install, real Compass login or external weather request is needed. Stop it with Ctrl-C.
 
-- No build step and no dependencies: plain JavaScript content scripts that share one global scope (listed in order in `manifest.json`), one stylesheet (`content/timetable.css`) loaded into a shadow root, and a small event page (`background.js`).
-- Because every script shares one scope, a duplicate top-level name silently replaces the earlier one. Run `python3 dupcheck.py` before committing; it must print `none`.
+Preview flags:
+
+- `--port 9000` — use another port.
+- `--today 2026-12-21` — freeze the mock data dates (useful for screenshots).
+- `--signed-out` — every Compass call returns 401, to show the sign-in notice.
+- `--delay-ms 800` and `--fail-path tasks` — add delays or return 503 for a service, to see loading and error states.
+
+Settings you change in the preview are kept in `localStorage` for that browser profile.
+
+### Setup and checks
+
+Generated files and the checks use Node.js 22 and npm (Python 3 and Firefox are only needed for the probe harness):
+
+```bash
+npm install
+npm run build     # regenerate generated files
+npm run check     # static checks, build freshness, typecheck, lint and tests
+```
+
+- `npm run check` runs the static checks (manifest, syntax, duplicate globals, whitespace), checks that generated files are current, runs the typecheck and lint, then the unit tests and the Playwright browser tests. GitHub Actions runs the same command on push and pull requests (`.github/workflows/checks.yml`).
+- `content/bc-core.js` is generated from `src/core/index.ts` by `npm run build:core`. It holds the shared safety helpers (HTML sanitising, URLs, CSS).
+- `content/timetable.css` is generated from the ordered files in `styles/` by `npm run build:css`. Edit the files in `styles/` (listed in `styles/manifest.json`), not the built stylesheet. Shared glass selector lists live in `styles/glass-surfaces.json`.
+- `content/icons-data.js` is generated from `@phosphor-icons/core` by `npm run build:icons`.
+- Do not edit generated files by hand. `npm run check` fails when they are out of date.
+- `npm run test:unit` runs the Vitest unit tests (safety helpers, settings, icons, palettes). `npm run test:e2e` runs the Playwright Chromium tests: page smoke, screenshots (including palette edge cases and flair modes), accessibility scans, keyboard, settings, security and scroll performance. The e2e run starts its own preview server on port 8766.
+- `npm run test:probes` runs the Firefox probe harness. It is not part of `npm run check`.
+- Every content script shares one global scope, in the order listed in `manifest.json`. A duplicate top-level name silently replaces the earlier one. `npm run check` runs `python3 dupcheck.py` and it must print `none`.
+
+### Other notes
+
 - `DESIGN.md` documents every colour, size, radius and component. `HANDOFF.md` is the architecture and conventions guide.
 - Subject names, Victorian school-holiday names and the default weather place ("Melbourne") are the main things you may want to change for another region.
 - Request a feature/report a bug by creating an Issue.

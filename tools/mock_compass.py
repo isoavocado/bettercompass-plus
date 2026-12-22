@@ -11,10 +11,35 @@ the pages render real cards and the glass layer has something to draw.
 
 import datetime as dt
 import json
+import os
 import random
 import re
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# A tiny picture, served wherever a signed photo address is asked for.
+# Deterministic mode for screenshots/tests: set MOCK_TODAY=YYYY-MM-DD.
+MOCK_TODAY = os.environ.get("MOCK_TODAY", "")
+
+
+def _today():
+    if MOCK_TODAY:
+        try:
+            return dt.date.fromisoformat(MOCK_TODAY)
+        except ValueError:
+            pass
+    return dt.date.today()
+
+
+def _now():
+    if MOCK_TODAY:
+        try:
+            return dt.datetime.combine(dt.date.fromisoformat(MOCK_TODAY), dt.time(9, 0, 0))
+        except ValueError:
+            pass
+    return dt.datetime.now()
+
 
 # A tiny picture, served wherever a signed photo address is asked for.
 MOCK_PHOTO = b'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#5b8def"/></svg>'
@@ -83,7 +108,7 @@ def _iso(day, hour, minute=0):
 
 def calendar_events(days=14):
     """A believable fortnight of timetable events."""
-    today = dt.date.today()
+    today = _today()
     events = []
     subjects = [
         ("Mathematics", "MAT8A", "#dbeafe", "#1e3a8a"),
@@ -160,26 +185,51 @@ def feed_items():
                             "time the heats on the afternoon.</p>"
                             "<p>Swimming club runs on Tuesday and Thursday at the leisure "
                             "centre, and everyone is welcome to come along and try it.</p>"),
-            "createdTimestamp": dt.datetime.now().isoformat(),
+            "createdTimestamp": _now().isoformat(),
             "createdUserName": "Mrs Patel", "isRead": False,
             "isSaved": False, "tags": [{"name": "Sport"}],
             "userIdCreator": 901, "createdUserImportIdentifier": "SMI001",
             "canReact": True, "reactionCount": [{"reactionType": 1, "count": 3}],
+            "viewCount": 1448,
+            "imageData": "data:image/png;base64," + ("A" * 2048) + "==",
+            "attachments": [{
+                "attachmentId": 37690, "name": "Newsletter 18 - End of 2026.pdf",
+                "path": "/Services/FileDownload/FileRequestHandler?FileDownloadType=1&file=6056&schoolId=",
+                "type": 2,
+            }],
         },
         {
             "feedItemId": 5002, "title": "Library books due Friday",
             "itemContent": "<p>Please return any borrowed books before Friday.</p>",
-            "createdTimestamp": (dt.datetime.now() - dt.timedelta(days=2)).isoformat(),
+            "createdTimestamp": (_now() - dt.timedelta(days=2)).isoformat(),
             "createdUserName": "Library", "isRead": True,
             "isSaved": False, "tags": [],
             "userIdCreator": 902, "createdUserImportIdentifier": "SMI002",
+            "viewCount": 57, "attachments": [],
+        },
+        {
+            # A long title and author check that cards wrap instead of clipping.
+            "feedItemId": 5003,
+            "title": "Year 8 interdisciplinary science and design showcase: project registration, "
+                     "parent volunteer sign-up and afternoon session timetable",
+            "itemContent": "<p>Registration closes on Wednesday. Bring your project board, "
+                            "a short summary and any models that need a table.</p>"
+                            "<p>See <a href=\"/Services/Feed.svc/GetFeedItems\">the notices page</a> "
+                            "for room changes and accessibility access.</p>",
+            "createdTimestamp": (_now() - dt.timedelta(days=4)).isoformat(),
+            "createdUserName": "Ms Alexandra Montgomery-Fitzgerald",
+            "overrideCreatorName": "Ms Alexandra Montgomery-Fitzgerald",
+            "isRead": True, "isSaved": True, "tags": [{"name": "Science"}, {"name": "Design"}],
+            "userIdCreator": 903, "createdUserImportIdentifier": "SMI003",
+            "canReact": True, "reactionCount": [], "viewCount": 3,
+            "attachments": [],
         },
     ]
 
 
 def class_feed_items():
     """A class's own news feed: the same shape as the main feed, but the items cannot be saved."""
-    now = dt.datetime.now()
+    now = _now()
     return [
         {
             "feedItemId": 67120, "newsFeedItemId": 5983, "title": "Science fair on Friday",
@@ -189,7 +239,11 @@ def class_feed_items():
             "overrideCreatorName": None, "tags": [{"name": "Class News"}],
             "isRead": True, "isSaved": False, "isPriority": False, "isViewed": True,
             "canComment": False, "canReact": False, "commentCount": 0, "comments": [],
-            "reactionCount": [], "viewCount": 57, "attachments": [], "poll": None,
+            "reactionCount": [], "viewCount": 57, "attachments": [{
+                "attachmentId": 37691, "name": "Science fair poster.pdf",
+                "path": "/Services/FileDownload/FileRequestHandler?FileDownloadType=1&file=6057&schoolId=",
+                "type": 2,
+            }], "poll": None,
             "chronicleEntryId": None, "feedItemIdParent": None, "feedItems": None,
             "sourceSchoolId": None,
         },
@@ -226,7 +280,7 @@ def school_favourites():
 
 def school_documentation():
     """The school's documentation tree, in the shape Wiki.svc/GetSchoolDocumentationNode answers."""
-    now = dt.datetime.now()
+    now = _now()
     stamp = now.isoformat()
     return {
         "id": 1, "name": "School documents", "type": 0,
@@ -255,6 +309,7 @@ def school_documentation():
                  "content": {"fileAssetId": "asset-form1", "filename": "Excursion consent.pdf"},
                  "createdByUsername": "Office", "createdTimestamp": stamp},
             ]},
+            {"id": 14, "name": "Archive (empty folder)", "type": 1, "children": []},
         ],
     }
 
@@ -283,13 +338,13 @@ def task_categories():
 def learning_tasks():
     """Tasks in the shape the extension expects (groupName, subjectName, students, ...)."""
     def task(task_id, name, group, subject, due_offset, graded=None, submitted=False, academic_group=None, category_id=2):
-        due = dt.date.today() + dt.timedelta(days=due_offset)
+        due = _today() + dt.timedelta(days=due_offset)
         student = {
             "id": task_id,
             "userId": 1,
             "submissionStatus": "Submitted" if submitted else "Pending",
             "submissions": ([{"id": task_id * 10, "fileName": "work.pdf",
-                              "timestamp": (dt.datetime.now() - dt.timedelta(hours=6)).isoformat()}]
+                              "timestamp": (_now() - dt.timedelta(hours=6)).isoformat()}]
                             if submitted else []),
             "results": ([{"id": graded, "taskGradingItemId": 1, "result": graded, "ordinal": 1}]
                         if graded is not None else []),
@@ -343,8 +398,8 @@ def class_resources():
     Compass has moved these fields around between versions, so the mock puts them
     where the newest one does: on the node itself.
     """
-    stamp = (dt.datetime.now() - dt.timedelta(days=2, hours=3)).isoformat()
-    stamp2 = (dt.datetime.now() - dt.timedelta(days=9)).isoformat()
+    stamp = (_now() - dt.timedelta(days=2, hours=3)).isoformat()
+    stamp2 = (_now() - dt.timedelta(days=9)).isoformat()
     return {
         "id": 1, "name": "Class resources", "type": 0,
         "children": [
@@ -372,7 +427,7 @@ def lesson_plan_html():
 
 def lesson(instance_id, period=1):
     """One lesson, in the shape Activity.svc/GetLessonsByInstanceIdQuick answers."""
-    today = dt.date.today()
+    today = _today()
     day = today + dt.timedelta(days=(period - 1) % 5)
     subject = ["Mathematics", "English", "Science", "History", "Physical Education"][period % 5]
     start_hour = 8 + period
@@ -407,7 +462,7 @@ def class_lessons(instance_id):
 
 def chronicle():
     """A few Chronicle entries: the school's record about you."""
-    now = dt.datetime.now()
+    now = _now()
     out = []
     for n, (name, category, rating, points, text) in enumerate([
         ("Commendation", "Commendation", 1, 5,
@@ -446,7 +501,7 @@ def chronicle():
 
 def action_centre():
     """A couple of events, in the shape the events page expects."""
-    now = dt.datetime.now()
+    now = _now()
     return [
         {
             "id": 9001,
@@ -485,29 +540,144 @@ def action_centre():
 
 
 def staff():
-    return [
-        {"id": 900 + n, "importIdentifier": f"SMI{n:03d}",
-         "firstName": f"Teacher{n}", "lastName": f"Surname{n}",
-         "displayName": f"Teacher{n} Surname{n}", "email": f"t{n}@school.test",
-         # the signed photo address Compass hands out for a person
-         "pv": f"mockphoto_{n}?requestguid=mock-guid-{n}&verify=9999999999-mocksignature"}
-        for n in range(1, 13)
+    """A varied directory: long names, missing photos, and one former staff member."""
+    people = [
+        (901, "Priya", "Patel", ""), (902, "James", "Nguyen", ""),
+        (903, "Alexandra", "Montgomery-Fitzgerald", ""), (904, "Sam", "Okafor", ""),
+        (905, "Elena", "García", ""), (906, "Thomas", "Anderson-Williams", ""),
+        (907, "Mei", "Chen", ""), (908, "Noah", "Williams", ""),
+        (909, "Fatima", "Al-Hassan", ""), (910, "Oliver", "Brown", ""),
+        (911, "Sofia", "Rossi", ""), (912, "Ethan", "Clark", ""),
+        (913, "Grace", "Kim", ""), (914, "Liam", "O'Connor", ""),
+        (915, "Amara", "Mensah", "2025-12-15T09:00:00"), (916, "Daniel", "Lee", ""),
     ]
+    out = []
+    for index, (uid, first, last, finish) in enumerate(people, 1):
+        person = {
+            "id": uid, "importIdentifier": f"SMI{index:03d}",
+            "firstName": first, "lastName": last, "displayName": f"{first} {last}",
+            "email": f"{first.lower()}.{last.lower().replace(chr(39), '')}@school.test",
+        }
+        # One person deliberately has no signed photo link: the initials fallback is tested.
+        if index != 7:
+            person["pv"] = f"mockphoto_{index}?requestguid=mock-guid-{index}&verify=9999999999-mocksignature"
+        if finish:
+            person["finish"] = finish
+        out.append(person)
+    return out
 
 
 def locations():
+    """Rooms that match the calendar, across several buildings, plus one archived room."""
+    rooms = [
+        (41, "Room 7", "Main Building", False),
+        (42, "Science Lab 2", "Science Wing", False),
+        (43, "Library", "Learning Centre", False),
+        (44, "Gym", "Sports Complex", False),
+        (45, "Room 12", "Main Building", False),
+        (46, "Room 8", "Main Building", False),
+        (47, "Room 9", "Main Building", False),
+        (48, "Room 10", "Main Building", False),
+        (49, "Room 11", "Main Building", False),
+        (50, "Science Lab 1", "Science Wing", False),
+        (51, "Science Lab 3", "Science Wing", False),
+        (52, "Art Studio", "Arts and Technology Centre", False),
+        (53, "Music Room", "Arts and Technology Centre", False),
+        (54, "Design Workshop", "Arts and Technology Centre", False),
+        (55, "Food Technology Kitchen", "Arts and Technology Centre", False),
+        (56, "Drama Theatre", "Arts and Technology Centre", False),
+        (57, "Sports Hall", "Sports Complex", False),
+        (58, "Outdoor Courts", "Sports Complex", False),
+        (59, "Fitness Studio", "Sports Complex", False),
+        (60, "Year 8 Common Room", "Main Building", False),
+        (61, "Wellbeing Centre", "Learning Centre", False),
+        (62, "Lecture Theatre (Large Group Room with Projector and Hearing Loop)", "Learning Centre", False),
+        (63, "Old Archive Storage Room", "Main Building", True),
+    ]
     return [
-        {"locationId": 40 + n, "locationName": f"Room {40 + n}", "buildingName": "Main"}
-        for n in range(1, 10)
+        {"locationId": room_id, "locationName": name, "longName": name,
+         "buildingName": building, "building": building, "archived": archived}
+        for room_id, name, building, archived in rooms
     ]
 
 
 def terms():
-    year = dt.date.today().year
+    year = _today().year
+    # Compass's real shape: cy = calendar year, n = name, s/f = dd/mm/yyyy.
     return [
-        {"termId": 1, "name": "Term 1", "startDate": f"{year}-01-01", "endDate": f"{year}-04-01"},
-        {"termId": 2, "name": "Term 2", "startDate": f"{year}-04-02", "endDate": f"{year}-07-01"},
-        {"termId": 3, "name": "Term 3", "startDate": f"{year}-07-02", "endDate": f"{year}-12-20"},
+        {"id": 1, "cy": str(year), "n": "Term 1", "s": f"28/01/{year}", "f": f"03/04/{year}"},
+        {"id": 2, "cy": str(year), "n": "Term 2", "s": f"20/04/{year}", "f": f"03/07/{year}"},
+        {"id": 3, "cy": str(year), "n": "Term 3", "s": f"13/07/{year}", "f": f"18/09/{year}"},
+        {"id": 4, "cy": str(year), "n": "Term 4", "s": f"05/10/{year}", "f": f"18/12/{year}"},
+    ]
+
+
+def attendance_periods():
+    """Today's periods, matching AttendanceV2.svc/GetPeriodsForTimeline."""
+    day = _today()
+    out = []
+    for p in range(1, 6):
+        ext = {"periodCalc_Present": True, "periodCalc_NotPresentUnapproved": False,
+               "periodCalc_LateUnapproved": False, "periodCalc_LateParentApproved": False,
+               "periodCalc_NotMarked": False, "n": "Present", "d": "Present at school", "shortCode": "P"}
+        out.append({
+            "periodId": p, "name": f"Period {p}", "importIdentifier": f"P{p}",
+            "start": _iso(day, 8 + p - 1), "finish": _iso(day, 9 + p - 1),
+            "status": 1, "statusName": "Present", "extendedStatus": ext,
+            "teachingTime": True, "onCampus": True,
+        })
+    return out
+
+
+def day_overview():
+    day = _today()
+    return [{"start": _iso(day, 8), "finish": _iso(day, 13),
+             "status": 1, "statusName": "Present at school", "onCampus": True}]
+
+
+def half_days(year):
+    """Weekday half-day rows for the year, with one recent PM absence for the brief notes."""
+    today = _today()
+    last = today if year == today.year else dt.date(year, 12, 31)
+    if last.year < year:
+        return []
+    target = today - dt.timedelta(days=3)
+    while target.weekday() > 4:
+        target -= dt.timedelta(days=1)
+    out = []
+    d = dt.date(year, 1, 1)
+    while d <= last:
+        if d.weekday() <= 4:
+            absent = d == target
+            out.append({
+                "dateEqualityProperty": d.strftime("%Y%m%d"),
+                "date": d.isoformat(),
+                "amStatus": 1, "amStatusName": "Present", "amStatusDesc": "Present at school",
+                "pmStatus": 4 if absent else 1,
+                "pmStatusName": "Absent" if absent else "Present",
+                "pmStatusDesc": "Absent (unapproved)" if absent else "Present at school",
+                "countedAbsence": absent, "wholeDayAbsence": False, "partialAbsence": absent,
+            })
+        d += dt.timedelta(days=1)
+    return out
+
+
+def term_attendance_days(year):
+    return [
+        {"termName": "Term 1", "attendanceRatePercent": 96, "wholePresent": 45, "wholeCounted": 1, "wholeNotCounted": 0,
+         "partialPresent": 6, "partialCounted": 1, "partialNotCounted": 0, "fullDayAbsence": 1, "halfDayAbsence": 1},
+        {"termName": "Term 2", "attendanceRatePercent": 95, "wholePresent": 43, "wholeCounted": 2, "wholeNotCounted": 0,
+         "partialPresent": 5, "partialCounted": 1, "partialNotCounted": 0, "fullDayAbsence": 2, "halfDayAbsence": 1},
+        {"termName": "Term 3", "attendanceRatePercent": 97, "wholePresent": 39, "wholeCounted": 1, "wholeNotCounted": 1,
+         "partialPresent": 4, "partialCounted": 1, "partialNotCounted": 0, "fullDayAbsence": 1, "halfDayAbsence": 1},
+    ]
+
+
+def attendance_summary():
+    return [
+        {"an": "Mathematics", "fg": "8A", "ta": 24, "p": 23, "pa": "96", "authorizedabsence": 0, "unauthorizedabsence": 1, "l": 0},
+        {"an": "English", "fg": "8B", "ta": 22, "p": 22, "pa": "100", "authorizedabsence": 0, "unauthorizedabsence": 0, "l": 0},
+        {"an": "Science", "fg": "8C", "ta": 23, "p": 21, "pa": "91", "authorizedabsence": 1, "unauthorizedabsence": 1, "l": 1},
     ]
 
 
@@ -562,7 +732,7 @@ def my_reports():
     Three shapes on purpose: one with a direct open path, one that has to be queued
     (no path, downloadable), and one that is not downloadable at all.
     """
-    year = dt.date.today().year
+    year = _today().year
     return [
         {"cycleId": 1001, "schoolId": 55, "schoolName": "Mock High",
          "t": f"{year} - Semester 1 Report", "userIdForSchool": 100001,
@@ -586,6 +756,22 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):        # keep the harness output readable
         pass
 
+    def _service_fault(self, path):
+        """Optional slow/failing/signed-out service answers for testing error states."""
+        if not path.startswith("/Services/"):
+            return False
+        delay = getattr(self.server, "delay_ms", 0)
+        if delay:
+            time.sleep(min(delay, 15000) / 1000)
+        if getattr(self.server, "signed_out", False):
+            self._send({"error": "mock signed out"}, status=401)
+            return True
+        fail_paths = getattr(self.server, "fail_paths", ()) or ()
+        if any(part and part in path for part in fail_paths):
+            self._send({"error": "simulated service failure"}, status=503)
+            return True
+        return False
+
     def _send(self, payload, status=200):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
@@ -597,6 +783,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
+        if self._service_fault(path):
+            return
         if path in ("/", "/index.html", "/login.aspx"):
             page = PAGE.replace("</body>",
                 '<script type="text/plain" id="cct-probe-css">' + self.server.css + '</script></body>')
@@ -632,6 +820,13 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith("GetAllAcademicGroups"):
             self._send({"d": academic_groups()})
             return
+        # fetchLocations and fetchTerms use GET, so the preview and probes need them here too.
+        if path.startswith("/Services/ReferenceDataCache.svc/GetAllLocations"):
+            self._send({"d": locations()})
+            return
+        if path.startswith("/Services/ReferenceDataCache.svc/GetAllTerms"):
+            self._send({"d": terms()})
+            return
         # a shared file (Services/FileAssets.svc/DownloadFile): the lesson plan, a PDF or a text file
         if path.startswith("/Services/FileAssets.svc/DownloadFile"):
             file_id = ""
@@ -654,6 +849,16 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        # a news feed attachment (Services/FileDownload/FileRequestHandler)
+        if path.startswith("/Services/FileDownload/FileRequestHandler"):
+            body = b"%PDF-1.4\n% mock news attachment\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Disposition", 'attachment; filename="attachment.pdf"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         self._send({"d": []})
 
     def do_POST(self):
@@ -665,6 +870,8 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 body = b""
         path = self.path.split("?")[0]
+        if self._service_fault(path):
+            return
         try:
             request = json.loads(body or b"{}")
         except ValueError:
@@ -676,9 +883,26 @@ class Handler(BaseHTTPRequestHandler):
             "/Services/ReferenceDataCache.svc/GetAllLocations": locations(),
             "/Services/ReferenceDataCache.svc/GetAllTerms": terms(),
             "/Services/Reports.svc/GetMyReportsList": my_reports(),
+            "/Services/AttendanceV2.svc/GetPeriodsForTimeline": attendance_periods(),
+            "/Services/AttendanceV2.svc/GetDayOverviewForTimeline": day_overview(),
+            "/Services/Attendance.svc/GetAttendanceSummary": attendance_summary(),
         }
         if path in answers:
             self._send({"d": answers[path]})
+            return
+        if path.endswith("GetHalfDaySummaryGridLines"):
+            try:
+                year = int(request.get("year") or _today().year)
+            except (TypeError, ValueError):
+                year = _today().year
+            self._send({"d": half_days(year)})
+            return
+        if path.endswith("GetTermAttendanceDays"):
+            try:
+                year = int(request.get("year") or _today().year)
+            except (TypeError, ValueError):
+                year = _today().year
+            self._send({"d": term_attendance_days(year)})
             return
         if path.endswith("GetAllTaskCategories"):
             self._send({"d": task_categories()})
@@ -703,6 +927,19 @@ class Handler(BaseHTTPRequestHandler):
                     every = [t for t in every if t.get("categoryId") in ids]
                 except (TypeError, ValueError):
                     pass
+            spec = request.get("sort")
+            if isinstance(spec, str):
+                try:
+                    spec = json.loads(spec)
+                except ValueError:
+                    spec = []
+            if isinstance(spec, list):
+                for rule in reversed(spec):
+                    if not isinstance(rule, dict) or not rule.get("property"):
+                        continue
+                    prop = rule["property"]
+                    desc = str(rule.get("direction") or "ASC").upper() == "DESC"
+                    every = sorted(every, key=lambda t: (t.get(prop) is None, t.get(prop) if t.get(prop) is not None else ""), reverse=desc)
             page = max(1, int(request.get("page") or 1))
             limit = int(request.get("limit") or 20)
             start = (page - 1) * limit
@@ -771,11 +1008,14 @@ class Handler(BaseHTTPRequestHandler):
 class MockCompass:
     """The mock server, on its own thread."""
 
-    def __init__(self, port=0, css="", restrict_csp=False):
+    def __init__(self, port=0, css="", restrict_csp=False, delay_ms=0, fail_paths=(), signed_out=False):
         self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
         self.server.daemon_threads = True
         self.server.css = css
         self.server.restrict_csp = restrict_csp
+        self.server.delay_ms = delay_ms
+        self.server.fail_paths = tuple(fail_paths or ())
+        self.server.signed_out = signed_out
         self.port = self.server.server_address[1]
         self._thread = None
 

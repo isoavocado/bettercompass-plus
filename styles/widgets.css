@@ -1,0 +1,61 @@
+/* Source section: widgets. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- home widgets ---------- */
+.home-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: var(--page-gap); }
+.home-bar .hint { margin: 0 auto 0 0; font-size: calc(12px * var(--fs, 14) / 14); }
+.add-wrap { position: relative; }
+.add-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 160px;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  background: var(--bg); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+}
+.add-menu .btn { text-align: left; }
+
+.widgets { --rowh: calc(24px * var(--fs, 14) / 14); position: relative;
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: var(--rowh); gap: var(--gap); }
+.widgets.editing { padding-bottom: calc(var(--rowh) * 4); }
+.widgets > .status { grid-column: 1 / -1; }
+/* every widget sits in explicit cells (inline grid-column / grid-row from home.js): nothing re-wraps */
+.widget { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.widget .wbody { flex: 1; min-height: 0; overflow: auto; }
+.widget .whead { flex: none; }
+.widget .wsettings { flex: none; max-height: 70%; overflow: auto; }
+.wghost { border-radius: var(--radius); border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none; }
+.widget.resizing { outline: 2px solid var(--accent); }
+/* narrow window: one column, in reading order, same row heights */
+.widgets.stacked { grid-template-columns: minmax(0, 1fr); }
+.widgets.stacked > .widget { grid-column: 1 !important; grid-row: auto / span var(--wrows, 8) !important; }
+.widgets.stacked .whandle, .widgets.stacked .wresize { display: none; }
+
+.whead { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.wtitle { flex: 1; min-width: 0; margin: 0; font-size: calc(14px * var(--fs, 14) / 14); letter-spacing: .02em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wactions { display: flex; align-items: center; gap: 6px; }
+.wedit { display: flex; gap: 6px; }
+.range-label { font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); margin-right: 4px; white-space: nowrap; }
+.range-label .wk { display: inline-block; margin-right: 8px; padding: 2px 9px; border-radius: 999px; font-weight: 600;
+  color: var(--text); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.whandle { display: inline-flex; align-items: center; cursor: grab; color: var(--muted); user-select: none; padding: 0 2px; }
+
+.widgets:not(.editing) .whandle,
+.widgets:not(.editing) .wedit,
+.widgets:not(.editing) .wresize,
+.widgets:not(.editing) .wsettings { display: none; }
+.widgets.editing .widget { outline: 1px dashed var(--line); outline-offset: 3px; }
+
+.wresize {
+  position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 48%, var(--muted) 48% 56%, transparent 56% 70%, var(--muted) 70% 78%, transparent 78%);
+  opacity: .75;
+}
+.wsettings { background: var(--card); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px; }
+.wsettings-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 14px; }
+.row.check { flex-direction: row; align-items: center; gap: 8px; }
+.row select, .row input[type=number], .row input[type=date], .row input[type=text], .row input[type=time] {
+  padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--control-radius);
+  background: var(--bg); color: var(--text); font: inherit;
+}
+.feed-author { cursor: context-menu; }
+.feed-preview { margin-top: 2px; font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

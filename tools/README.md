@@ -55,9 +55,21 @@ library only, so there is nothing to install.
 | Probe | What it checks |
 |---|---|
 | `00-diagnose.js` | Whether the extension mounted at all: the host element, the shadow root, the shell, the app bar. Run this first when something looks wrong. |
-| `glass.js` | The liquid glass: the host attributes, the CSS variables, the computed `backdrop-filter` on a card, and the frame timing while the page scrolls, with the glass off, on, and with the refraction at 0%. It drives the real Customise drawer, so it goes through the same path a person would. |
-| `session.js` | The signed-out notice: that it appears, what it says, that the sign-in link points at `/login.aspx`, that it can be dismissed, and that **Show the original Compass** switches back. Run it with `--signed-out`. |
+| `pages.js` | The bug list, one check each. |
+| `audit.js` | Every page and window, looking for layout errors and unknown CSS classes. |
+| `fixes.js` | Regression checks for the audit fixes (settings coverage, spacing, borders, glass, icons). |
+| `round-seven.js`, `classes.js`, `reports.js`, `chronicle.js`, `tree-children.js` | Focused checks for the round-seven changes and individual pages. |
+| `glass.js`, `glass-scroll.js`, `glass-visibility.js`, `refract-zero.js` | The liquid glass: host attributes, CSS variables, computed `backdrop-filter`, frame timings and scroll behaviour. |
+| `session.js`, `login-layout.js`, `demo-mode.js` | The signed-out notice (run with `--signed-out`), the login layout, and demo mode. |
 | `chrome-*.js` | Probes whose name starts with `chrome-` run in Firefox's own context, where the browser's extension APIs live. |
+
+Screenshot probes (`full-sweep.js`, `docs-shot.js`, `settings-glass-shot.js`, `settings-glass-frosted-shot.js`, `zz-home-shot.js`) write images for manual review. Run `ls tools/probes` for the full current list.
+
+## Preview server and checks
+
+The same mock Compass data also powers `python3 tools/preview_server.py`, a normal-browser preview at <http://127.0.0.1:8765/>. It loads the content files from disk on every refresh and keeps preview settings in `localStorage`. Use `--today YYYY-MM-DD` to freeze dates, `--signed-out` for the sign-in notice, `--delay-ms` and `--fail-path` for loading and error states. The Playwright tests start it on port 8766.
+
+`npm run test:probes` runs every probe into `tools/out/`. `npm run check` runs the static checks, build freshness checks, typecheck, lint, Vitest unit tests and Playwright browser tests; it does not run the Firefox probes.
 
 ## Writing a probe
 

@@ -1,0 +1,59 @@
+/* Source section: tokens. Built into content/timetable.css by scripts/build-css.mjs. */
+/* author rules like [hidden] must win over component display rules */
+[hidden] { display: none !important; }
+
+:host {
+  all: initial;
+  display: block;
+  --bg: #ffffff;
+  --card: #f5f6f8;
+  --text: #1b1f24;
+  --muted: #667085;
+  --line: #e3e6ea;
+  --accent: #2951a5;
+  --radius: 12px;
+  --fs: 14; --z: 1; --pad: 1;
+  --bg-blur: 0px; --bg-dim: 0; --panel-a: 100; --panel-blur: 0px;
+  /* cards / sidebar: --panel-a % solid, so a background image can show through */
+  --surf: color-mix(in srgb, var(--bg) calc(var(--panel-a) * 1%), transparent);
+  --surf2: color-mix(in srgb, var(--card) calc(var(--panel-a) * 1%), transparent);
+  --appbar-h: 64px;
+  --rail-w: 232px;
+  --page-max: 1180px;
+  --page-pad: calc(clamp(18px, 2.4vw, 36px) * var(--pad));
+  --page-line: color-mix(in srgb, var(--line) 78%, transparent);
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px rgba(16, 24, 40, .08);
+  --control-radius: calc(var(--radius) * .8);
+  --radius-sm: min(var(--radius), 10px);
+  /* BetterCompass aliases: additive, so existing themes and custom CSS keep their tokens. */
+  --bc-gap: var(--gap, clamp(12px, 1.2vw, 20px));
+  --bc-gap-tight: calc(var(--bc-gap) * .5);
+  --bc-radius: var(--radius);
+  --bc-radius-sm: min(var(--radius), 10px);
+  --bc-radius-pill: 999px;
+  --bc-ease: var(--ease, cubic-bezier(.2, .8, .2, 1));
+  --bc-dur: calc(.22s * var(--tk, 1));
+  --bc-dur-slow: calc(.36s * var(--tk, 1));
+  --bc-surface: var(--surf2);
+  --bc-surface-solid: color-mix(in srgb, var(--card) 96%, var(--bg));
+  --bc-safe-surface: color-mix(in srgb, var(--bg) 94%, var(--text));
+  --bc-safe-text: var(--text);
+  --bc-on-accent: var(--on-accent, #fff);
+  --bc-overlay: color-mix(in srgb, #000 48%, transparent);
+  --bc-tab: calc(32px * var(--fs, 14) / 14);
+  --bc-appbar-gap: clamp(6px, 1vw, 16px);
+  --bc-news-gap: clamp(16px, 2vw, 28px);
+  /* the interface font follows the Font setting (--font is set from settings.js) */
+  font-family: var(--font, system-ui, sans-serif);
+  font-size: calc(var(--fs) * 1px);
+  line-height: 1.4;
+  color: var(--text);
+}
+@media (prefers-color-scheme: dark) {
+  :host(:not([data-theme="light"])) {
+    --bg: #14161a; --card: #1e2127; --text: #e8eaed; --muted: #9aa3ad; --line: #2b2f36;
+  }
+}
+:host([data-theme="dark"]) {
+  --bg: #14161a; --card: #1e2127; --text: #e8eaed; --muted: #9aa3ad; --line: #2b2f36;
+}

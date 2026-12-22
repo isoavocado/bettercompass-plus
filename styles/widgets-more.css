@@ -1,0 +1,142 @@
+/* Source section: widgets-more. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ================= welcome widget ================= */
+.hello { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; padding: 4px 2px; }
+.hello-text { min-width: 0; flex: 1 1 14rem; }
+/* the Up next widget: the groups of lessons, one after another */
+.up-next-body { display: flex; flex-direction: column; gap: 12px; }
+.hello-title { font-size: calc(30px * var(--fs, 14) / 14); font-weight: 760; letter-spacing: -.02em; line-height: 1.15;
+  background: linear-gradient(90deg, var(--text) 40%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hello-sub { color: var(--muted); margin-top: 2px; }
+.hello-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.hello-chip { display: flex; flex-direction: column; gap: 1px; padding: 9px 16px; border-radius: var(--radius); min-width: 7.5rem;
+  background: color-mix(in srgb, var(--accent) 11%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); }
+.hello-chip .k { font-size: calc(11px * var(--fs, 14) / 14); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.hello-chip .v { font-weight: 600; }
+
+/* countdown widget */
+.cd { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px; }
+.cd-num { font-size: calc(56px * var(--fs, 14) / 14); font-weight: 760; line-height: 1; letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums; color: var(--accent); }
+.cd-unit { font-weight: 600; margin-top: 4px; }
+.cd-name { font-size: calc(15px * var(--fs, 14) / 14); margin-top: 6px; overflow-wrap: anywhere; }
+.cd-date, .cd-precise { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.cd-precise { font-variant-numeric: tabular-nums; }
+
+/* ---------- weather widget ---------- */
+.wx { display: flex; flex-direction: column; gap: 10px; }
+.wx-now { display: flex; align-items: center; gap: 10px; }
+.wx-icon { font-size: calc(40px * var(--fs, 14) / 14); line-height: 1; }
+.wx-temp { font-size: calc(44px * var(--fs, 14) / 14); font-weight: 720; line-height: 1; letter-spacing: -.03em; }
+.wx-text { font-weight: 600; }
+.wx-sub, .wx-meta, .wx-credit { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.wx-credit a { color: inherit; }
+.wx-hours { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; text-align: center;
+  padding: 8px 4px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.wx-h-t, .wx-h-r { color: var(--muted); font-size: calc(11px * var(--fs, 14) / 14); white-space: nowrap; }
+.wx-h-i { font-size: calc(18px * var(--fs, 14) / 14); }
+.wx-h-d { font-weight: 600; }
+.wx-days { display: flex; flex-direction: column; }
+.wx-day { display: grid; grid-template-columns: 3.2em 1.8em 1fr 2.6em 2.6em; align-items: center; gap: 6px; padding: 4px 0;
+  border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.wx-d-r { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.wx-d-lo { color: var(--muted); text-align: right; }
+.wx-d-hi { font-weight: 600; text-align: right; }
+
+/* ---------- clock widget ---------- */
+.clk { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.clk-time { font-size: calc(46px * var(--fs, 14) / 14); font-weight: 720; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.clk-date { color: var(--muted); }
+.clk-wk { margin-top: 4px; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: calc(12px * var(--fs, 14) / 14);
+  background: color-mix(in srgb, var(--accent) 24%, transparent); }
+
+/* ---------- to-do, notes, links ---------- */
+.todo-body { display: flex; flex-direction: column; gap: 8px; }
+.todo-add, .ql-form input, .notes-ta { padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: var(--text); font: inherit; min-width: 0; }
+.todo-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.todo-row { display: flex; align-items: center; gap: 8px; padding: 5px 2px; border-top: 1px solid var(--line); cursor: pointer; }
+.todo-row .todo-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.todo-row.done .todo-t { text-decoration: line-through; color: var(--muted); }
+.todo-x { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 6px; font: inherit; opacity: .6; }
+.todo-x:hover { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.todo-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notes-ta { width: 100%; height: 100%; box-sizing: border-box; resize: none; }
+.ql-list { display: flex; flex-direction: column; margin-bottom: 8px; }
+.ql-row { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); }
+.ql { flex: 1; min-width: 0; padding: 7px 2px; color: var(--accent); text-decoration: none; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ql:hover { text-decoration: underline; }
+.ql-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 6px; }
+.ql-form input.bad { border-color: #d9534f; }
+
+/* ---------- what's new (page + widget) ---------- */
+.cl-page { display: flex; flex-direction: column; gap: var(--gap); max-width: 980px; }
+.cl-list { display: flex; flex-direction: column; gap: var(--gap); }
+.cl-release { padding: 0; overflow: hidden; }
+.cl-release > .card-title, .cl-release > .cl-items, .cl-release > .cl-groups { margin-left: 16px; margin-right: 16px; }
+.cl-release > .card-title { margin-top: 14px; }
+.cl-release > .cl-items { margin-bottom: 14px; }
+.cl-release > .cl-groups { padding-bottom: 14px; }
+.cl-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 16px; border: 0; background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cl-head:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.cl-spacer { flex: 1; }
+.cl-count { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.cl-chev { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); width: 1em; text-align: center; }
+.cl-ver { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.cl-groups { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+.cl-group { display: flex; flex-direction: column; gap: 6px; }
+.cl-gh { display: flex; align-items: center; gap: 8px; }
+.cl-gh::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--muted)); flex: none; }
+.cl-group .cl-gh { color: var(--tone, var(--muted)); }
+.cl-items, .cl-sub { margin: 0; padding-left: 1.25em; display: flex; flex-direction: column; gap: 5px; }
+.cl-sub { margin-top: 5px; padding-left: 1.1em; color: var(--muted); }
+.cl-items li { overflow-wrap: anywhere; }
+.cl-items code { font-family: ui-monospace, monospace; font-size: .92em; padding: 1px 5px; border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 9%, transparent); }
+.cl-widget { display: flex; flex-direction: column; gap: 14px; }
+.cl-w-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.cl-w-rel + .cl-w-rel { padding-top: 12px; border-top: 1px solid var(--line); }
+.cl-w-rel .status { margin: 6px 0 0; }
+
+/* ---------- school holidays + term progress ---------- */
+.tw { display: flex; flex-direction: column; gap: 14px; }
+.sh-main { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sh-num, .tp-num { font-size: calc(56px * var(--fs, 14) / 14); font-weight: 760; line-height: 1; letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums; color: var(--accent); }
+.sh-num.sh-word, .tp-num { font-size: calc(40px * var(--fs, 14) / 14); }
+.sh-unit { font-weight: 600; margin-top: 4px; }
+.sh-name { font-size: calc(15px * var(--fs, 14) / 14); margin-top: 4px; }
+.sh-sub, .tp-meta, .tp-of { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); margin: 0; }
+.sh-name + .sh-sub { margin-top: 2px; }
+.sh-list { display: flex; flex-direction: column; }
+.sh-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) auto; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); }
+.sh-r-name { font-weight: 600; }
+.sh-r-when, .sh-r-in { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.sh-r-in { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.tp-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.tp-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+/* The fill's width is layout, so it is not transitioned: the bar is redrawn from scratch every
+   minute anyway, so there was never a width to animate from. */
+.tp-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.ts { position: relative; height: 28px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.ts-seg { position: absolute; top: 3px; bottom: 3px; box-sizing: border-box; border-radius: max(0px, calc(var(--radius-sm) - 2px)); display: flex; align-items: center; justify-content: center;
+  font-size: calc(11px * var(--fs, 14) / 14); font-weight: 600; overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.ts-seg.past { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--muted); }
+.ts-seg.now { background: var(--accent); color: var(--on-accent, #fff); }
+.ts-today { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 1px; background: #e5484d; }
+
+/* ---------- press physics: the ring that spreads from where a card is pressed ---------- */
+.shock-clip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 4; }
+.shock { position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, transparent 52%, color-mix(in srgb, var(--accent) 38%, transparent) 60%, transparent 70%); }
+:is(.card, __FX_CARDS__, __FX_ROWS__).squishing { will-change: scale, translate, rotate; }
+
+/* tasks: written feedback never stretches the grade chip, and long results get their own line */
+.chips .chip { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-result.long { flex: 1 1 100%; flex-direction: column; gap: 2px; }
+.task-result.long strong { font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task .chev { transition: transform calc(.3s * var(--tk, 1)) var(--ease, ease); }
+
+/* raw HTML view (news, tasks, lesson plans) */
+.rich.raw { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); }

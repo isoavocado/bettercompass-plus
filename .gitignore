@@ -10,3 +10,14 @@ __pycache__/
 
 # release archives are built, not committed
 *.zip
+
+# local review safekeeping (not committed)
+review-safekeep/
+
+# development tooling
+node_modules/
+test-results/
+playwright-report/
+blob-report/
+coverage/
+.eslintcache

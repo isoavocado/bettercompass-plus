@@ -23,11 +23,23 @@ const root = () => document.getElementById('cct-tt-host')?.shadowRoot || null;
 const host = () => document.getElementById('cct-tt-host');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// Every rule in the extension's stylesheet, as text.
+// Every rule in the extension's stylesheet, as text. Grouping rules (@layer,
+// @media, @container, @supports) are flattened so a whole layer is not mistaken
+// for one rule that matches every pattern in the sheet.
+const flattenRules = rules => {
+  const out = [];
+  for (const r of rules) {
+    let nested = null;
+    try { nested = r.cssRules; } catch { /* unreadable */ }
+    if (nested && nested.length) out.push(...flattenRules(nested));
+    else out.push(r.cssText);
+  }
+  return out;
+};
 const cssRules = () => {
   const out = [];
   for (const sheet of root()?.adoptedStyleSheets || []) {
-    try { for (const r of sheet.cssRules) out.push(r.cssText); } catch { /* unreadable */ }
+    try { out.push(...flattenRules(sheet.cssRules)); } catch { /* unreadable */ }
   }
   return out;
 };

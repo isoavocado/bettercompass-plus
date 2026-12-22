@@ -1,0 +1,198 @@
+/* Source section: motion. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ================= Motion & effects (Settings > Motion & effects) =================
+   Everything is driven by attributes/variables that applySettingsToHost() puts on the host. */
+:host { --tk: 1; --ease: cubic-bezier(.32, .72, 0, 1); --stagger: 50ms; --orb-speed: 1; --orb-op: .28;
+  --glow-size: 220px; --glow-a: 18; --glow-c: #ffffff; --enter: none; --enter-move: none; --win-in: none; }
+@keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fx-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes fx-scale { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+/* A blur is a paint, and animating it on every card of a list is the most expensive
+   thing the entrance can do. It is kept for the page panel itself (one element) and
+   the list items get a cheap opacity + scale instead (see .fx-in-s below). */
+@keyframes fx-blur { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: none; } }
+@keyframes fx-soft { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes fx-slide { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes fx-win-pop { from { opacity: 0; scale: .94; } to { opacity: 1; scale: 1; } }
+@keyframes fx-win-slide { from { opacity: 0; translate: 40px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes fx-win-zoom { from { opacity: 0; scale: .7; } to { opacity: 1; scale: 1; } }
+@keyframes fx-win-out { to { opacity: 0; scale: .96; } }
+@keyframes fx-ripple { to { transform: scale(1); opacity: 0; } }
+@keyframes glass-bubble { 0% { transform: translateY(0) scale(1); opacity: .8; } 100% { transform: translateY(-40px) scale(1.1); opacity: .5; } }
+
+:host([data-enter="fade"]) { --enter: fx-fade; }  :host([data-enter="rise"]) { --enter: fx-rise; --enter-move: fx-rise-move; }
+:host([data-enter="scale"]) { --enter: fx-scale; --enter-move: fx-scale-move; } :host([data-enter="blur"]) { --enter: fx-blur; }
+:host([data-enter="slide"]) { --enter: fx-slide; --enter-move: fx-slide-move; }
+/* Glass panels need their backdrop while the page enters. Opacity below 1 on an
+   ancestor turns it into a backdrop root and hides the blur of everything inside,
+   so any entrance item that contains a glass panel only moves or scales. */
+@keyframes fx-rise-move { from { translate: 0 16px; } to { translate: 0 0; } }
+@keyframes fx-scale-move { from { scale: .94; } to { scale: 1; } }
+@keyframes fx-slide-move { from { translate: 28px 0; } to { translate: 0 0; } }
+:host([data-winanim="pop"]) { --win-in: fx-win-pop; } :host([data-winanim="slide"]) { --win-in: fx-win-slide; }
+:host([data-winanim="zoom"]) { --win-in: fx-win-zoom; }
+
+/* page entrance (liquid-glass-free): fx.js marks the elements that take part in
+   it (with .fx-in / .fx-in-s) when the page changes, so a card that appears
+   later does not start the whole animation again */
+.main.fx-enter .fx-in { animation: var(--enter) calc(.55s * var(--tk)) var(--ease) both; }
+.main.fx-enter .fx-in-s {
+  animation: var(--enter) calc(.6s * var(--tk)) var(--ease) both; animation-delay: calc(var(--i, 0) * var(--stagger) * var(--tk));
+}
+/* The blur entrance paints every frame, so the list items use the cheap version of it. */
+:host([data-enter="blur"]) .main.fx-enter .fx-in-s { animation-name: fx-soft; }
+.main.fx-enter .fx-in.fx-keep { animation: var(--enter-move) calc(.55s * var(--tk)) var(--ease) both; }
+.main.fx-enter .fx-in-s.fx-keep { animation-name: var(--enter-move); }
+
+.win { animation: var(--win-in) calc(.3s * var(--tk)) var(--ease); }
+.win.closing { pointer-events: none; animation: fx-win-out calc(.2s * var(--tk)) var(--ease) forwards; }
+:is(.menu, .notify-dropdown, .search-results, .profile-popover, .add-menu) { animation: var(--win-in) calc(.25s * var(--tk)) var(--ease) both; }
+:is(.studio-menu, .fav-dropdown, .nav-more).open { animation: var(--win-in) calc(.22s * var(--tk)) var(--ease) both; }
+.filters-panel.open { animation: var(--win-in) calc(.2s * var(--tk)) var(--ease) both; }
+:host([data-winanim="none"]) :is(.menu, .win, .notify-dropdown, .search-results, .profile-popover, .filters-panel, .add-menu, .studio-menu, .fav-dropdown, .nav-more, .bc-palette, .bc-customise, .bc-overlay, .pv-backdrop, .pv-fig, .studio-menu .nav-item, .nav-more .nav-item) { animation: none !important; }
+:host([data-winanim="none"]) :is(.studio-menu, .fav-dropdown, .nav-more, .filters-panel) { transition: visibility 0s; }
+/* The class's banner image, behind the window's contents at a low opacity: there to be
+   noticed, not to be read over. */
+.win.has-banner::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background-image: var(--banner); background-size: cover; background-position: center;
+  opacity: .1;
+}
+.win.has-banner > * { position: relative; z-index: 1; }
+/* The window grows out of the thing that was clicked (like an app opening on a phone): it starts small over
+   the source and expands into place. The offsets and the starting scale are set per window in window.js. */
+@keyframes fx-win-grow {
+  from { opacity: 0; translate: var(--wx-from, 0) var(--wy-from, 0); scale: var(--ws-from, 1); }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+/* the close is the open in reverse: the window shrinks back into the thing it
+   came from, so it reads as one movement rather than two */
+@keyframes fx-win-shrink {
+  from { opacity: 1; translate: 0 0; scale: 1; }
+  to { opacity: 0; translate: var(--wx-from, 0) var(--wy-from, 0); scale: var(--ws-from, 1); }
+}
+.win.win-grow { animation: fx-win-grow calc(.34s * var(--tk)) var(--ease) both; }
+.win.win-grow.closing { animation: fx-win-shrink calc(.26s * var(--tk)) var(--ease) forwards; }
+/* the chosen window animation also applies to windows that would otherwise grow out of their card */
+:host([data-winanim="slide"]) .win.win-grow, :host([data-winanim="zoom"]) .win.win-grow { animation: var(--win-in) calc(.34s * var(--tk)) var(--ease) both; }
+:host([data-winanim="slide"]) .win.win-grow.closing, :host([data-winanim="zoom"]) .win.win-grow.closing { animation: fx-win-out calc(.2s * var(--tk)) var(--ease) forwards; }
+/* Windows opened from a search result that has no card on the page (or whose card is not on screen yet):
+   fade in and out instead of zooming from the whole page. */
+@keyframes fx-win-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fx-win-fade-out { from { opacity: 1; } to { opacity: 0; } }
+.win.win-fade { animation: fx-win-fade calc(.2s * var(--tk)) var(--ease) both; }
+.win.win-fade.closing { animation: fx-win-fade-out calc(.18s * var(--tk)) var(--ease) forwards; }
+
+/* hover on cards (home widgets stay put: they are dragged and resized) */
+:host([data-hover="lift"]) :is(__FX_CARDS__),
+:host([data-hover="scale"]) :is(__FX_CARDS__) { transition: transform calc(.3s * var(--tk)) var(--ease), box-shadow calc(.3s * var(--tk)) var(--ease); }
+:host([data-hover="lift"]) :is(__FX_CARDS__):not(.dragging, .arranging > *):hover { transform: translateY(calc(var(--hl, 4) * -1px)); box-shadow: 0 12px 40px rgba(31, 38, 135, .3); }
+:host([data-hover="scale"]) :is(__FX_CARDS__):not(.dragging, .arranging > *):hover { transform: scale(var(--hs, 1.02)); box-shadow: 0 12px 40px rgba(31, 38, 135, .25); }
+:host([data-hover="tilt"]) :is(__FX_TILT__) { transition: transform calc(.15s * var(--tk)) ease-out; backface-visibility: hidden; }
+:host([data-hover="tilt"]) :is(__FX_TILT__).untilt { transition: transform calc(.45s * var(--tk)) var(--ease); }
+
+/* buttons */
+.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn {
+  transition: transform calc(.3s * var(--tk)) var(--ease), background calc(.3s * var(--tk)) var(--ease), color calc(.3s * var(--tk)) var(--ease), border-color calc(.3s * var(--tk)) var(--ease), box-shadow calc(.3s * var(--tk)) var(--ease);
+}
+:host([data-btn="press"]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn):not(:disabled):active,
+:host([data-btn="both"]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn):not(:disabled):active { transform: scale(.94); }
+:host([data-btn="fill"]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn):not(:disabled):hover,
+:host([data-btn="both"]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn):not(:disabled):hover {
+  background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; box-shadow: 0 8px 24px rgba(31, 38, 135, .3);
+}
+:host([data-btn="fill"]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn):not(:disabled):hover .ico,
+:host([data-btn="both"]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn):not(:disabled):hover .ico { color: inherit; }
+:host([data-ripple]) :is(.btn, .nav-item, .app-icon-btn, .nav-quick-btn, .studio-group-btn, .profile-menu-item, .bc-palette-result, .search-result, .customise-btn, .class-news-item, __FX_ROWS__) { position: relative; overflow: hidden; }
+/* clickable rows and option buttons follow the same press / fill setting as buttons */
+:host([data-btn]) :is(__FX_ROWS__) { transition: transform calc(.22s * var(--tk)) var(--ease), background calc(.22s * var(--tk)) var(--ease), color calc(.22s * var(--tk)) var(--ease), border-color calc(.22s * var(--tk)) var(--ease); }
+:host([data-btn="press"]) :is(__FX_ROWS__):not(:disabled):active,
+:host([data-btn="both"]) :is(__FX_ROWS__):not(:disabled):active { transform: scale(.97); }
+:host([data-btn="fill"]) :is(__FX_ROWS__):not(:disabled):hover,
+:host([data-btn="both"]) :is(__FX_ROWS__):not(:disabled):hover {
+  background: var(--accent); color: var(--on-accent, #fff); border-color: transparent;
+}
+:host([data-btn="fill"]) :is(__FX_ROWS__):not(:disabled):hover :where(:not(.btn, .btn *)),
+:host([data-btn="both"]) :is(__FX_ROWS__):not(:disabled):hover :where(:not(.btn, .btn *)) { color: inherit; }
+.ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: .28; transform: scale(0); pointer-events: none; animation: fx-ripple calc(.6s * var(--tk)) var(--ease) forwards; }
+
+/* sliding highlight behind the active sidebar page */
+.nav { position: relative; }
+.nav-item { position: relative; z-index: 1; }
+/* The pill moves with translate only. Its size is written inline (see placeNavPill), and
+   transitioning width/height re-ran layout on every nav change, so only the position slides. */
+.nav-pill { display: none; position: absolute; left: 0; top: 0; }
+
+/* Jelly sidebar. Every sidebar button is its own see-through pill (no outline); the label stays
+   still on hover, only its fill lightens. The active highlight is a solid accent slider bar,
+   slightly larger than the buttons, that grows smoothly when hovered and that you can drag
+   up and down the sidebar. It only wobbles while moving (jelly squash-and-stretch during the
+   drag, a springy scale wobble when it slides to a new page). Springiness and bounciness come
+   from the --jelly-* variables set in applySettingsToHost. */
+.nav .nav-item {
+  z-index: auto;                            /* no stacking context: the label can sit above the pill */
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 58%, transparent);
+}
+/* Labels and icons paint above the accent pill (z-index 2), so the active text is readable on the pill
+   and the other labels stay visible while the pill slides or is dragged past them. Clicks fall through
+   to the pill underneath so it can still be grabbed. */
+.nav .nav-item > :not(.ripple) { position: relative; z-index: 3; pointer-events: none; }
+.nav .nav-item:hover { background: color-mix(in srgb, var(--card) 74%, transparent); }
+:host([data-navpill]) .nav .nav-item.active { background: transparent; color: var(--on-accent, #fff); }
+:host(:not([data-navpill])) .nav .nav-item.active {
+  background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent);
+}
+:host([data-navpill]) .nav-pill {
+  display: block;
+  z-index: 2; pointer-events: auto; cursor: grab; touch-action: none;
+  border-radius: 999px; background: var(--accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent);
+  transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s,
+              scale calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1)),
+              rotate calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1));
+}
+:host([data-navpill]) .nav-pill.dragging {
+  cursor: grabbing;
+  transition: opacity .2s;                 /* translate/scale/rotate follow the pointer directly */
+}
+/* Hovering the pill grows it smoothly (no wobble): a plain eased scale transition that follows
+   the springiness/bounciness sliders. Wobble is kept for sliding and dragging only. */
+:host([data-navpill]) .nav-pill:hover:not(.dragging):not(.wobble) {
+  scale: calc(1.02 + .025 * var(--jelly-b, 1));
+  transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s,
+              scale calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.32, .72, 0, 1),
+              rotate calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.32, .72, 0, 1);
+}
+@keyframes nav-pill-wobble {
+  0% { scale: 1 1; }
+  22% { scale: calc(1 + .09 * var(--jelly-b, 1)) calc(1 - .12 * var(--jelly-b, 1)); }
+  46% { scale: calc(1 - .06 * var(--jelly-b, 1)) calc(1 + .08 * var(--jelly-b, 1)); }
+  70% { scale: calc(1 + .035 * var(--jelly-b, 1)) calc(1 - .035 * var(--jelly-b, 1)); }
+  100% { scale: 1 1; }
+}
+:host([data-navpill]) .nav-pill.wobble {
+  animation: nav-pill-wobble calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.3, .7, .3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :host([data-navpill]) .nav-pill {
+    transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s;
+  }
+  :host([data-navpill]) .nav-pill.wobble { animation: none; }
+  :host([data-navpill]) .nav-pill:hover:not(.dragging):not(.wobble) { scale: none; }
+}
+
+/* floating glow shapes, cursor glow, parallax, smooth scrolling */
+.bg-orbs { display: none; position: absolute; inset: 0; pointer-events: none; }
+:host([data-orbs]) .bg-orbs { display: block; }
+.bg-orbs i { position: absolute; border-radius: 50%; background: var(--accent); filter: blur(70px); opacity: var(--orb-op); animation: glass-bubble calc(9s * var(--orb-speed)) ease-in-out infinite alternate; }
+.bg-orbs i:nth-child(1) { width: 42vmax; height: 42vmax; left: -8vmax; top: -10vmax; }
+.bg-orbs i:nth-child(2) { width: 36vmax; height: 36vmax; right: -6vmax; bottom: -12vmax; animation-duration: calc(12s * var(--orb-speed)); animation-delay: -4s; background: color-mix(in srgb, var(--accent) 55%, var(--accent2, #af52de)); }
+.bg-orbs i:nth-child(3) { width: 24vmax; height: 24vmax; left: 38%; top: 40%; animation-duration: calc(14s * var(--orb-speed)); animation-delay: -7s; opacity: calc(var(--orb-op) * .65); background: color-mix(in srgb, var(--accent) 50%, #34c759); }
+:host([data-glow]) :is(__FX_TILT__) { position: relative; }
+:host([data-glow]) :is(__FX_GLOW__, .win)::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity calc(.3s * var(--tk)) ease;
+  background: radial-gradient(circle var(--glow-size) at var(--gx, 50%) var(--gy, 50%), color-mix(in srgb, var(--glow-c) calc(var(--glow-a) * 1%), transparent), transparent 70%);
+}
+:host([data-glow]) :is(__FX_GLOW__, .win).glow::after { opacity: 1; }
+:host([data-parallax]) .bg-img { inset: calc(max(64px, var(--bg-blur) * 2) * -1) calc(var(--bg-blur) * -2); transform: translateY(calc(var(--parallax, 0px) * -1)); }
+:host([data-smooth]) .main { scroll-behavior: smooth; }

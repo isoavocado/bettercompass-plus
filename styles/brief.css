@@ -1,0 +1,34 @@
+/* Source section: brief. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- personalised brief widget ---------- */
+.brief { display: flex; flex-direction: column; gap: 10px; }
+.brief-head { display: flex; flex-direction: column; gap: 1px; }
+.brief-greeting { font-size: calc(20px * var(--fs, 14) / 14); font-weight: 720; letter-spacing: -.01em; line-height: 1.2; overflow-wrap: anywhere; }
+.brief-date { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.brief-list { display: flex; flex-direction: column; gap: 7px; }
+.brief-item {
+  --brief-tone: var(--accent);
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: calc(8px * var(--pad)) calc(10px * var(--pad));
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line));
+  border-left: 3px solid var(--brief-tone);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--brief-tone) 8%, transparent);
+}
+.brief-ic { flex: none; display: inline-flex; margin-top: 1px; color: var(--brief-tone); }
+.brief-ic .ico { width: 18px; height: 18px; }
+.brief-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.brief-item-title { font-weight: 650; overflow-wrap: anywhere; }
+.brief-item-text, .brief-item-line { color: var(--muted); font-size: calc(12.5px * var(--fs, 14) / 14); overflow-wrap: anywhere; }
+.brief-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.brief-bar i { display: block; height: 100%; border-radius: 999px; background: var(--brief-tone); }
+.brief-loading { margin: 4px 0; }
+.brief-item.tone-day { --brief-tone: var(--accent); }
+.brief-item.tone-hot { --brief-tone: #d97706; }
+.brief-item.tone-cold { --brief-tone: #3b82f6; }
+.brief-item.tone-rain { --brief-tone: #2f74c0; }
+.brief-item.tone-storm { --brief-tone: #8b5cf6; }
+.brief-item.tone-wind { --brief-tone: #0f8f8f; }
+.brief-item.tone-task { --brief-tone: #d9a400; }
+.brief-item.tone-holiday { --brief-tone: #2e9e5b; }
+.brief-item.tone-absence { --brief-tone: #d64545; }
+.brief-item.tone-ok { --brief-tone: #2e9e5b; }

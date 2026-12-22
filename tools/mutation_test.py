@@ -63,9 +63,9 @@ MUTATIONS = [
          must_fail=['clicking "Show more" animates the height instead of jumping']),
 
     dict(id="BCP-005", file="content/timetable.css", probe="fixes",
-         fixed=".news-pane { max-width: var(--news-feed-max-width, 740px); margin-inline: 0; }",
-         broken=""".news-pane { max-width: var(--news-feed-max-width, 740px); margin-inline: 0; }
-.news-columns { grid-template-columns: minmax(var(--news-feed-max-width, 740px), 1fr) 330px; gap: var(--gap); align-items: start; }""",
+         fixed=".news-columns { display: grid;   grid-template-columns: minmax(0, var(--news-split, 50%)) minmax(0, 1fr); gap: var(--gap); align-items: start; }",
+         broken=""".news-columns { display: grid;   grid-template-columns: minmax(0, var(--news-split, 50%)) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.news-columns { grid-template-columns: minmax(740px, 1fr) 330px; }""",
          must_fail=["no .news-columns rule pins a 740px minimum"]),
 
     dict(id="BCP-006", file="content/timetable.css", probe="fixes",

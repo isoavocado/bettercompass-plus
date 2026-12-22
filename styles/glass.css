@@ -1,0 +1,125 @@
+/* Source section: glass. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ================= Liquid glass (optional) =================
+   Gradient and edge colours adapted from the Liquid Glass Framework (MIT, see THIRD_PARTY_NOTICES.md).
+   Blur, overlay colour and strength come from Settings as --lg-blur / --lg-tint / --lg-a. Only applies while data-liquid is set. */
+:host([data-liquid]) {
+  --lg-tint: 255, 255, 255; --lg-a: .3; --lg-blur: 20px;
+  --lg-gradient: linear-gradient(135deg, #ffffff, #e6f0ff);
+  --lg-border: rgba(255, 255, 255, .55);
+  --lg-shadow: 0 8px 32px rgba(31, 38, 135, .18), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+@media (prefers-color-scheme: dark) {
+  :host([data-liquid]:not([data-theme="light"])) {
+    --lg-tint: 0, 0, 0;
+    --lg-gradient: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    --lg-border: rgba(255, 255, 255, .1);
+    --lg-shadow: 0 8px 32px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+}
+:host([data-liquid][data-theme="dark"]) {
+  --lg-tint: 0, 0, 0;
+  --lg-gradient: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+  --lg-border: rgba(255, 255, 255, .1);
+  --lg-shadow: 0 8px 32px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+:host([data-liquid]) { --surf: rgba(var(--lg-tint), var(--lg-a)); --surf2: var(--surf); }
+:host([data-liquid]) .bg:not(.has-image) { background: var(--lg-gradient); }
+:host([data-liquid]) .main { background: transparent; }
+:host([data-liquid]) :is(__GLASS_SURFACES__) { background: rgba(var(--lg-tint), 0.42); -webkit-backdrop-filter: blur(var(--lg-blur, 12px));
+  backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%); }
+:host([data-liquid]) :is(__GLASS_SURFACES__) { border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow); }
+/* Frosted-blur mode: a readable frosted surface without WebGL refraction. Cards stay at a solid
+   frosted opacity so the backdrop blur is visible instead of the cards looking clear. */
+:host([data-glass-frosted]) :is(__GLASS_SURFACES__) {
+  background: color-mix(in srgb, var(--bg) 70%, rgba(var(--lg-tint), var(--lg-a)));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 12px));
+  backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%);
+}
+:host([data-glass-frosted]) :is(__GLASS_SURFACES__) {
+  border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow);
+}
+/* A menu floats above the page, so it must not blur the page that is already frosted:
+   a second blur layer re-blurs the first. It keeps a nearly-opaque surface instead. */
+:host([data-glass-frosted]) .menu { background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: none; }
+:host([data-glass-frosted]) .btn { backdrop-filter: none; box-shadow: 0 4px 12px rgba(31, 38, 135, .18); }
+/* Buttons sit inside frosted cards. Their own blur would stack on the card's, so they
+   keep the card's surface (the button background is already opaque) and only add depth. */
+:host([data-liquid]) .btn { backdrop-filter: none; box-shadow: 0 4px 12px rgba(31, 38, 135, .18); }
+
+/* Hide refraction-only settings when frosted (CSS-only) mode is active */
+:host([data-glass-frosted]) [hidden] { display: none !important; }
+/* glass on more surfaces (Settings > Liquid glass > "Also give the glass look to") */
+:host([data-glass-lessons]) :is(__GLASS_LESSONS__) {
+  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .75)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
+  backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6)) saturate(140%);
+  border-top: 1px solid var(--bc-glass, var(--lg-border)); border-right: 1px solid var(--bc-glass, var(--lg-border)); border-bottom: 1px solid var(--bc-glass, var(--lg-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 14px rgba(0, 0, 0, .12);
+}
+:host([data-glass-rows]) :is(__GLASS_ROWS__) {
+  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .55)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
+  backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5)) saturate(130%);
+  border-color: var(--bc-glass, var(--lg-border));
+}
+:host([data-glass-rows]) :is(__GLASS_ROWS__):hover { background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .9)); }
+:host([data-glass-rows]) :is(.set-tab, .pal-mode, .pal-scheme)[aria-current="page"], :host([data-glass-rows]) :is(.pal-mode, .pal-scheme)[aria-checked="true"] {
+  background-color: color-mix(in srgb, var(--accent) 22%, rgba(var(--lg-tint), calc(var(--lg-a) * .6)));
+}
+:host([data-glass-inner]) :is(__GLASS_INNER__) {
+  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .7)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
+  backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6)) saturate(130%);
+  border-top-color: var(--bc-glass, var(--lg-border)); border-right-color: var(--bc-glass, var(--lg-border)); border-bottom-color: var(--bc-glass, var(--lg-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+:host([data-glass-inner]) .lw-hero { background-image: linear-gradient(color-mix(in srgb, var(--spine, var(--accent)) 18%, transparent), transparent); }
+:host([data-glass-controls]) :is(__GLASS_CONTROLS__) {
+  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * 1.1)); border-color: var(--bc-glass, var(--lg-border));
+  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
+  backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5)) saturate(130%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host *, :host *::before, :host *::after { animation: none !important; }
+  :host *, :host *::before, :host *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- opt-in contrast and platform fallbacks ---------- */
+.tnum { font-variant-numeric: tabular-nums; }
+select { min-height: 32px; max-width: 100%; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: var(--bc-radius-sm); padding: 5px 28px 5px 9px; font: inherit; }
+.guard, .text-guard { color: var(--bc-safe-text); backdrop-filter: none !important; }
+.guard { background: var(--bc-safe-surface); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); }
+.text-guard { background: var(--bc-safe-surface); border-radius: var(--bc-radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+/* Popups that float above the glass (the notification dropdown, the profile menu) are not drawn by the WebGL
+   layer, so they must keep an opaque surface even when refraction is live — otherwise they turn invisible.
+   .text-guard is text laid over a glass panel, so it stays transparent. */
+:host([data-refract-live]) .guard:not(.text-guard) { background: var(--bc-safe-surface) !important; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :host([data-liquid]) :is(__GLASS_SURFACES__) {
+    background: var(--bc-surface-solid) !important; backdrop-filter: none !important;
+  }
+  /* The buttons and inputs that sit on a glass panel need an opaque surface of their own,
+     because the panel underneath will not be frosted either. */
+  :host([data-liquid]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn, [data-glass-controls] :is(input, select, textarea)) {
+    background: var(--bc-surface-solid) !important; backdrop-filter: none !important;
+  }
+  /* The overlay is a full-screen scrim: without backdrop-filter it must be opaque enough
+     to separate the dialog from the page. */
+  :host([data-liquid]) .bc-overlay { background: color-mix(in srgb, #000 72%, transparent); backdrop-filter: none !important; }
+  /* The photo viewer's backdrop is not a glass panel, but it blurs too. */
+  .pv-backdrop { backdrop-filter: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :host([data-liquid]) :is(__GLASS_SURFACES__),
+  :host([data-refract-live]) :is(__GLASS_SURFACES__) {
+    background: var(--bc-surface-solid) !important; backdrop-filter: none !important;
+  }
+  :host([data-liquid]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn, [data-glass-controls] :is(input, select, textarea)),
+  :host([data-refract-live]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn, [data-glass-controls] :is(input, select, textarea)) {
+    background: var(--bc-surface-solid) !important; backdrop-filter: none !important;
+  }
+  :host([data-liquid]) .bc-overlay,
+  :host([data-refract-live]) .bc-overlay {
+    background: color-mix(in srgb, #000 72%, transparent); backdrop-filter: none !important;
+  }
+  /* The photo viewer's backdrop is not a glass panel, but it blurs too. */
+  .pv-backdrop { backdrop-filter: none !important; }
+}

@@ -1,0 +1,176 @@
+/* Source section: lessons. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- floating class/lesson window ---------- */
+.win-scrim { position: fixed; inset: 0; z-index: 2147483000; background: transparent; }
+.win {
+  position: fixed; z-index: 2147483001; display: flex; flex-direction: column; container-type: inline-size;
+  background: var(--surf); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px)); color: var(--text); overflow: hidden;
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+}
+.win-bar {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex: none;
+  /* the bar carries the window's title, so it needs a surface of its own: over the
+     glass behind the window a translucent bar left the small text hard to read */
+  background: var(--bc-safe-surface); border-bottom: 1px solid var(--line);
+  cursor: grab; user-select: none; touch-action: none;
+}
+.win-bar:active { cursor: grabbing; }
+.win-titles { flex: 1; min-width: 0; }
+.win h2 { margin: 0; font-size: calc(16px * var(--fs, 14) / 14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win .sub { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-tools { display: flex; gap: 6px; flex: none; }
+.win-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+.lw-list { overflow: auto; padding: 10px; border-right: 1px solid var(--line); }
+.lw-detail { overflow: auto; padding: 4px 16px 24px; }
+@container (max-width: 640px) {
+  .win-body { grid-template-columns: 1fr; grid-template-rows: minmax(90px, 32%) minmax(0, 1fr); }
+  .lw-list { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+.win-grip { position: absolute; z-index: 2; }
+.win-grip.n, .win-grip.s { left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+.win-grip.e, .win-grip.w { top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.win-grip.n { top: 0; } .win-grip.s { bottom: 0; } .win-grip.e { right: 0; } .win-grip.w { left: 0; }
+.win-grip.ne, .win-grip.nw, .win-grip.se, .win-grip.sw { width: 14px; height: 14px; }
+.win-grip.ne { top: 0; right: 0; cursor: nesw-resize; } .win-grip.nw { top: 0; left: 0; cursor: nwse-resize; }
+.win-grip.se { bottom: 0; right: 0; cursor: nwse-resize; } .win-grip.sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.d-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 4px 18px; }
+.d-section { margin-top: 16px; }
+.d-section .group-label { margin-bottom: 6px; }
+.d-person { display: flex; align-items: center; gap: 10px; }
+.win .chips { margin: 6px 0 0; }
+
+/* ---------- class lesson list (in the window) + classes page ---------- */
+.lesson-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.lesson-head .group-label { margin: 0; }
+.lesson-head .row { margin: 0; }
+.lesson-list { display: flex; flex-direction: column; gap: 2px; }
+.lesson-row {
+  display: grid; grid-template-columns: 9.5em 1fr 1.5em; gap: 8px; align-items: center; text-align: left;
+  padding: 6px 8px; border: 1px solid transparent; border-radius: var(--control-radius); cursor: pointer;
+  background: none; color: var(--text); font: inherit;
+}
+.lesson-row:hover { background: var(--card); }
+.lesson-row.past { color: var(--muted); }
+.lesson-row.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); }
+.lr-date { font-size: calc(12px * var(--fs, 14) / 14); font-variant-numeric: tabular-nums; }
+.lr-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.classes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(14rem, 16vw, 19rem)), 1fr)); gap: var(--gap); align-items: stretch; margin-top: 0; }
+.class-card { cursor: pointer; }
+.class-card:hover { border-color: var(--accent); }
+
+/* ---------- lesson plans ---------- */
+.plan-box { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.rich.plan-content { align-self: stretch; padding: 12px 14px; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius-sm); background: var(--card); }
+.rich img { max-width: 100%; height: auto; }
+
+/* lazy-loading avatars (staff list): opacity, not display:none, so lazy loading still triggers */
+.avatar.lazy { position: relative; }
+.avatar.lazy img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.avatar.lazy.has-photo img { opacity: 1; }
+.avatar.lazy.has-photo .ini { visibility: hidden; }
+
+/* task submissions */
+.sub-row a { color: var(--accent); text-decoration: none; }
+.sub-row a:hover { text-decoration: underline; }
+.task-upload { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.task-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.task-upload .file-name { font-size: calc(12px * var(--fs, 14) / 14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.task-upload .status { margin: 6px 0 0; text-align: left; }
+.status.error { color: #d64545; }
+
+/* compact lesson rows inside the window's list pane */
+.lw-list .lesson-row { grid-template-columns: 1fr auto; gap: 0 6px; }
+.lw-list .lr-date { grid-column: 1; grid-row: 1; }
+.lw-list .lr-title { grid-column: 1; grid-row: 2; white-space: normal; }
+.lw-list .lr-plan { grid-column: 2; grid-row: 1 / span 2; }
+.lw-list .lesson-head { margin-bottom: 6px; }
+
+/* ---------- lessons: cancelled ---------- */
+.period.subject-highlight, .tpg-item.subject-highlight, .tpg-name.subject-highlight { outline: 2px solid var(--accent); outline-offset: 1px; }
+.period.subject-highlight { animation: subject-highlight-in calc(.24s * var(--tk, 1)) var(--ease, ease) both; }
+.tpg-day.subject-highlight { outline: 2px solid var(--accent); outline-offset: -2px; }
+@keyframes subject-highlight-in { from { opacity: .65; transform: scale(.985); } to { opacity: 1; transform: none; } }
+.period.cancelled { opacity: .5; filter: grayscale(1); }
+.period.cancelled .title { text-decoration: line-through; }
+/* an all-day entry: no time, a quieter edge, and it sits at the top of its day */
+.period.allday { border-left-style: dashed; opacity: .92; }
+.period.allday .time { opacity: .8; }
+.tt-card.allday { border-left-style: dashed; }
+.lesson-row.cancelled { color: var(--muted); }
+.lesson-row.cancelled .lr-title { text-decoration: line-through; }
+
+/* ---------- time-scaled timetable ---------- */
+.tt-content { height: 100%; min-height: 0; overflow: auto; }
+.tt { display: flex; flex-direction: column; height: 100%; }
+.tt.fixed { height: auto; }
+.tt-heads, .tt-main {
+  display: grid; column-gap: 6px;
+  grid-template-columns: var(--axis-w, 3.4em) repeat(var(--cols, 5), minmax(0, 1fr));
+}
+.tt-corner { min-width: 0; }
+.tt.fit .tt-main { min-height: 0; }
+.tt-heads { flex: none; padding-bottom: 6px; }
+.tt-main { position: relative; flex: 1 1 auto; }
+.tt.fixed .tt-main { flex: none; }
+.tt-dayhead h3 { margin: 0 0 4px; font-size: calc(12px * var(--fs, 14) / 14); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.tt-dayhead.today h3 { color: var(--text); }
+.tt-dayhead.today h3::after { content: ' · today'; text-transform: none; color: var(--accent); }
+.tt-allday { display: flex; flex-direction: column; gap: 4px; }
+.tt-allday .period { padding: 3px 8px; }
+.tt-axis { position: relative; }
+.tt-hour { position: absolute; right: 6px; transform: translateY(-50%); font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tt-lines { position: absolute; left: var(--axis-w, 3.4em); right: 0; top: 0; bottom: 0; pointer-events: none; }
+.tt-line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.tt-col { position: relative; border-left: 1px solid var(--line); height: 100%; }
+.tt-col.today { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.tt-empty { position: absolute; top: 8px; left: 0; right: 0; margin: 0; text-align: center; color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.tt-card {
+  position: absolute; box-sizing: border-box; overflow: hidden; container: tt / inline-size; z-index: 1;
+  margin: 0; padding: 3px 6px 3px 7px; border-left-width: 3px; border-radius: calc(var(--radius) * .5);
+}
+.tt-card .time, .tt-card .meta { font-size: calc(11px * var(--fs, 14) / 14); line-height: 1.2; }
+.tt-card .title { margin: 0; line-height: 1.2; }
+/* Teacher changes (amber) and room changes (blue) stand out from cancelled classes
+   (which keep their red/danger look) without stealing attention from the lesson itself. */
+.tt-card .meta .teacher.changed { color: #d97706; font-weight: 600; }
+.tt-card .title .room.changed { color: #1d4ed8; font-weight: 600; }
+.tt-card.has-change { background: color-mix(in srgb, #d9770d 8%, transparent); background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, #d9770d 28%, transparent) 5px 10px); }
+/* short or narrow lessons shrink their text and padding instead of clipping the details */
+@container tt (max-height: 62px) {
+  .tt-card { padding: 2px 5px 2px 6px; }
+  .tt-card .time, .tt-card .meta { font-size: calc(9px * var(--fs, 14) / 14); line-height: 1.1; }
+  .tt-card .title { font-size: calc(10px * var(--fs, 14) / 14); line-height: 1.1; }
+}
+@container tt (max-height: 44px) {
+  .tt-card { padding: 1px 4px; }
+  .tt-card .time { display: none; }
+  .tt-card .meta { display: block; font-size: calc(8px * var(--fs, 14) / 14); line-height: 1; }
+  .tt-card .title { font-size: calc(9px * var(--fs, 14) / 14); line-height: 1; }
+}
+@container tt (max-width: 110px) {
+  .tt-card { padding-left: 4px; padding-right: 4px; }
+  .tt-card .time, .tt-card .meta { font-size: calc(9px * var(--fs, 14) / 14); line-height: 1.1; }
+  .tt-card .title { font-size: calc(10px * var(--fs, 14) / 14); line-height: 1.1; }
+}
+@container tt (max-width: 110px) {
+  .tt-card { padding-left: 4px; padding-right: 4px; }
+  .tt-card .time, .tt-card .meta { font-size: calc(9px * var(--fs, 14) / 14); line-height: 1.1; }
+  .tt-card .title { font-size: calc(10px * var(--fs, 14) / 14); line-height: 1.1; }
+}
+@container tt (max-width: 80px) {
+  .tt-card { padding: 1px 3px; }
+  .tt-card .time, .tt-card .meta { font-size: calc(8px * var(--fs, 14) / 14); line-height: 1; }
+  .tt-card .title { font-size: calc(8px * var(--fs, 14) / 14); line-height: 1; }
+}
+@container tt (max-width: 70px) { .tt-card .time { display: none; } }
+@container (max-height: 30px) { .tt-card .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+.tt-gap {
+  position: absolute; left: 3px; right: 3px; z-index: 0; container-type: size; pointer-events: none;
+  display: grid; place-items: center; border-radius: 6px; color: var(--muted); font-size: calc(11px * var(--fs, 14) / 14);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted) 12%, transparent) 6px 12px);
+}
+@container (max-height: 16px) { .tt-gap span { display: none; } }
+.tt-now { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid #e5484d; z-index: 3; pointer-events: none; }
+.tt-now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
+.tt-scroll-notice { flex: none; position: sticky; bottom: 0; z-index: 2; padding: 6px 10px; text-align: center; color: var(--muted); font-size: calc(11px * var(--fs, 14) / 14); background: var(--surf); border-top: 1px solid var(--line); pointer-events: none; }

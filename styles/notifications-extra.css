@@ -1,0 +1,25 @@
+/* Source section: notifications-extra. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- search follow-ups ---------- */
+.search-body { min-width: 0; }
+.search-more, .bc-palette-more {
+  display: block; width: 100%; padding: 8px 12px; border: 0; border-top: 1px solid var(--line);
+  background: transparent; color: var(--accent); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.search-more:hover, .search-more:focus-visible, .bc-palette-more:hover, .bc-palette-more:focus-visible {
+  background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 0;
+}
+.search-more:disabled, .bc-palette-more:disabled { opacity: .6; cursor: default; }
+.search-recent { color: var(--text); }
+.search-recent .ico { color: var(--muted); }
+.search-recent-clear, .search-more-news, .search-more-chronicle, .bc-palette-more-chronicle { font-size: 11.5px; }
+.search-recent-clear { color: var(--muted); }
+
+/* ---------- notifications: clickable rows, unread filter, mark all ---------- */
+.notify-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notify-mark-all { flex: none; }
+.notify-row {
+  box-sizing: border-box; width: 100%; text-align: left; background: transparent; border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  color: var(--text); font: inherit; cursor: pointer;
+}
+.notify-row:hover, .notify-row:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 0; }

@@ -1,0 +1,105 @@
+/* Source section: class-window. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- class window: separated blocks ---------- */
+.lw-list { background: color-mix(in srgb, var(--text) 3%, transparent); }
+.lw-list-h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: calc(13px * var(--fs, 14) / 14); font-weight: 600; }
+.lw-list .lesson-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.lw-detail { padding: 14px 16px 24px; }
+.lw-body { display: flex; flex-direction: column; gap: 12px; }
+.lw-hero { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: calc(var(--radius) * .8);
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-left: 4px solid var(--spine, var(--accent));
+  background: color-mix(in srgb, var(--spine, var(--accent)) 10%, var(--card)); }
+/* the hero is tinted with the subject's colour, so its text follows that colour (dark on bright, light on dark) */
+.lw-hero { color: var(--card-fg, var(--text)); }
+.lw-hero .lw-time, .lw-hero .feed-meta { color: color-mix(in srgb, var(--card-fg, var(--muted)) 78%, transparent); }
+.lw-title { font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.lw-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.lw-date { font-weight: 600; }
+.lw-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.lw-hero .chips { margin: 2px 0 0; }
+/* the class banner shows in the top section of the class window, beside the subject title */
+.lw-hero.has-banner {
+  background-image: var(--banner);
+  background-size: cover;
+  background-position: center;
+}
+.lw-hero.has-banner::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: color-mix(in srgb, #000 35%, transparent);
+  pointer-events: none;
+}
+.lw-hero.has-banner > * { position: relative; z-index: 1; }
+.lw-hero.has-banner { color: #fff; }
+.lw-hero.has-banner .lw-time, .lw-hero.has-banner .feed-meta { color: color-mix(in srgb, #fff 70%, transparent); }
+
+/* Class news in the class window: items cannot be saved or marked read, but can be opened to read in full */
+.class-news-list { display: flex; flex-direction: column; gap: 8px; }
+.class-news-item {
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
+  background: var(--card); color: var(--text); padding: 10px 12px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.class-news-item:hover { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.class-news-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+button.class-news-head { width: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.class-news-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.class-news-head .feed-title { font-weight: 700; overflow-wrap: anywhere; }
+.class-news-views { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.class-news-text {
+  margin-top: 6px; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.class-news-text.clamped {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.class-news-item.open .class-news-text { max-height: none; -webkit-line-clamp: unset; overflow: visible; }
+.lw-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.lw-card { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: calc(var(--radius) * .8);
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); background: var(--card); min-width: 0; }
+.lw-card-h { display: flex; align-items: center; gap: 8px; }
+.lw-card-h h4 { margin: 0; font-size: calc(13px * var(--fs, 14) / 14); font-weight: 600; }
+/* the short note that sits on the heading's own line, such as the lesson plan's date */
+.lw-card-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: calc(12px * var(--fs, 14) / 14); font-weight: 500; color: var(--muted); }
+.lw-card-meta::before { content: '· '; }
+.lw-ic { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-sm); font-size: calc(13px * var(--fs, 14) / 14);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); flex: none; }
+.lw-plan .rich.plan-content { padding: 0; border: 0; background: none; }
+.lw-plan .plan-box { gap: 10px; }
+
+/* ---------- class resources (the folder tree inside the lesson window) ---------- */
+.lw-res { min-width: 0; }
+/* the class's own news feed */
+.lw-classnews { min-width: 0; }
+.class-news { display: flex; flex-direction: column; gap: 8px; }
+.class-news-list { display: flex; flex-direction: column; gap: 10px; }
+.class-news-item { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 4%, transparent); border-left: 3px solid var(--accent); }
+.class-news-item .feed-title { font-weight: 600; }
+.class-news-text { font-size: calc(13px * var(--fs, 14) / 14); color: var(--muted); overflow-wrap: anywhere; }
+.res-tree { display: flex; flex-direction: column; gap: 6px; }
+.res-folder { border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius-sm); overflow: hidden; background: var(--surf); }
+.res-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px;
+  border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.res-head:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.res-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.res-head .tg-chev { flex: none; transition: transform calc(.25s * var(--tk, 1)) var(--ease, ease); }
+.res-head[aria-expanded="false"] .tg-chev { transform: rotate(-90deg); }
+.res-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res-count { font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); }
+.res-body { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px 8px 12px; border-top: 1px solid var(--line); }
+.res-file {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--radius-sm);
+  min-width: 0; color: var(--text); text-decoration: none;
+}
+.res-file:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.res-file .ico { flex: none; width: 1.1em; color: var(--muted); }
+.res-file .chip { flex: none; }
+/* who shared the file, and when, on the same line as the file */
+.res-meta { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis;
+  font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); white-space: nowrap; }
+.res-file .btn { flex: none; }
+@media (max-width: 640px) { .res-meta { display: none; } }
+.plan-slot { margin-top: 6px; }
+.plan-slot .plan-content { max-height: 60vh; overflow: auto; }

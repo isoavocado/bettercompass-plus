@@ -1,0 +1,177 @@
+/* Source section: layouts. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ================= Studio layout (Settings > Pages > Interface layout) =================
+   The navigation is folded into the app bar: one dropdown per group of related pages, like the More button. */
+:host([data-layout="studio"]) .shell, :host([data-layout="studio"]) .shell.nav-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--appbar-h) minmax(0, 1fr);
+  grid-template-areas: "appbar" "body";
+}
+:host([data-layout="studio"]) .nav { display: none; }
+:host([data-layout="studio"]) .appbar { gap: 12px; }
+:host([data-layout="studio"]) .page-head h1 { font-size: calc(26px * var(--fs, 14) / 14); }
+:host([data-layout="studio"]) .main { background: transparent; }
+:host([data-layout="studio"]) .page {
+  --page-pad: calc(clamp(18px, 2vw, 30px) * var(--pad));
+}
+:host([data-layout="studio"]) :is(.settings-page, .att-page, .tasks-list, .task-group, .classes-grid, .staff-list) { grid-auto-flow: dense; }
+
+/* the app-bar group dropdowns (Studio only) */
+.studio-groups { display: none; align-items: center; gap: 4px; }
+:host([data-layout="studio"]) .studio-groups { display: flex; }
+.studio-group { position: relative; }
+.studio-group-btn {
+  display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+  border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text);
+  font: inherit; font-size: calc(13px * var(--fs, 14) / 14); white-space: nowrap; cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.studio-group-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+/* "active" = the page you are on is in this group; "open" = this menu is showing */
+.studio-group-btn.active { background: var(--accent); color: var(--on-accent, #fff); }
+.studio-group-btn.open:not(.active) { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.studio-group-btn.open:not(.active) .ico { transform: rotate(180deg); }
+.studio-group-btn .ico { width: 1em; display: inline-flex; transition: transform calc(.22s * var(--tk, 1)) var(--ease, ease); }
+.studio-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; min-width: 200px;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
+  background: var(--bc-surface-solid); box-shadow: 0 14px 38px rgba(0, 0, 0, .26);
+  opacity: 0; visibility: hidden; transform: translateY(-8px) scale(.97); transform-origin: top left;
+  transition: opacity calc(.18s * var(--tk, 1)) var(--ease, ease), transform calc(.18s * var(--tk, 1)) var(--ease, ease), visibility 0s calc(.18s * var(--tk, 1));
+}
+.studio-menu.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.studio-menu-in { display: flex; flex-direction: column; gap: 4px; }
+.studio-menu .nav-item { width: 100%; border-radius: 999px; justify-content: flex-start; white-space: nowrap; }
+:host([data-winanim="pop"]) .studio-menu.open .nav-item { animation: navmore-pop calc(.22s * var(--tk, 1)) var(--ease, ease) backwards; animation-delay: calc(var(--i, 0) * 28ms * var(--tk, 1)); }
+:host([data-navpill]) .studio-menu .nav-item.active { background: var(--accent); color: var(--on-accent, #fff); }
+@media (max-width: 760px) { :host([data-layout="studio"]) .studio-group-btn .lbl { display: none; } }
+
+/* Favourites dropdown in the top bar — expands smoothly like the More / studio menus */
+.fav-wrap { position: relative; display: inline-flex; align-items: center; }
+.fav-dropdown {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; min-width: 220px;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
+  background: var(--bc-surface-solid); box-shadow: 0 14px 38px rgba(0, 0, 0, .26);
+  opacity: 0; visibility: hidden; transform: translateY(-8px) scale(.97); transform-origin: top right;
+  transition: opacity calc(.18s * var(--tk, 1)) var(--ease, ease), transform calc(.18s * var(--tk, 1)) var(--ease, ease), visibility 0s calc(.18s * var(--tk, 1));
+}
+.fav-dropdown.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.fav-item {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--radius-sm);
+  text-decoration: none; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); white-space: nowrap; cursor: pointer;
+}
+.fav-item:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.fav-item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-empty { padding: 10px; color: var(--muted); font-size: calc(13px * var(--fs, 14) / 14); }
+
+/* ================= soft scroll edges ================= */
+/* The bottom edge fades out. The top does not: the app bar covers that edge, and a
+   fade there made the first cards look half-transparent under it. */
+:host([data-softedges]) .main {
+  --fb: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fb)), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fb)), transparent 100%);
+}
+:host([data-softedges]) .main.fade-bottom { --fb: 26px; }
+/* With liquid glass on, the mask on .main creates a backdrop root that blocks
+   backdrop-filter from seeing the real background (frosted glass and CSS glass
+   rows under live refraction). This comes after the mask rule, so it wins. */
+:host([data-liquid]) .main { -webkit-mask-image: none; mask-image: none; }
+.set-adv { margin: 6px 0 2px; }
+.set-adv summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+
+/* ================= flair (Settings > Pages > Visual flair) ================= */
+@keyframes flair-slide { to { background-position: 200% 0; } }
+@keyframes flair-pop { 0% { transform: scale(.8); } 60% { transform: scale(1.22) rotate(-5deg); } 100% { transform: scale(1.1); } }
+:host(:not([data-flair="off"])) .top h1 {
+  display: flex; align-items: center; gap: .5em; letter-spacing: -.01em;
+  background: linear-gradient(90deg, var(--text) 50%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+/* the h1 is gradient-clipped text (color: transparent), which also made the iconNode's SVG (fill: currentColor)
+   invisible — so the icon gets its own colour and the old empty ::before attr() badge is dropped */
+:host(:not([data-flair="off"])) .top h1 .ico {
+  color: var(--text); flex: none; width: 1.55em; height: 1.55em; font-size: .78em; line-height: 1; vertical-align: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: .55em; background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 14px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+:host(:not([data-flair="off"])) :is(__FX_TITLES__) { display: flex; align-items: center; gap: .55em; }
+:host(:not([data-flair="off"])) :is(__FX_TITLES__)::before {
+  content: ''; flex: none; width: 4px; height: 1.05em; border-radius: 2px;
+  background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 35%, var(--accent2, #af52de)));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+:host(:not([data-flair="off"])) :is(__FX_SURFACES__) { position: relative; isolation: isolate; }
+:host(:not([data-flair="off"])) :is(__FX_SURFACES__)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 54%),
+    radial-gradient(85% 65% at 100% 100%, color-mix(in srgb, var(--accent2, #af52de) 4%, transparent), transparent 60%);
+}
+/* shared shell: soft accent washes on the app bar, sidebar and page background */
+:host(:not([data-flair="off"])) .appbar {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, transparent), transparent 80%);
+  border-bottom-color: color-mix(in srgb, var(--accent) 16%, var(--line));
+}
+:host(:not([data-flair="off"])) .nav {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 4.5%, transparent), transparent 38%);
+}
+:host(:not([data-flair="off"])) .nav-group + .nav-group {
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--page-line));
+}
+:host(:not([data-flair="off"]):not([data-liquid]):not([data-bgimg])) .main {
+  background-image: radial-gradient(1050px 500px at 8% -8%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 60%);
+}
+:host(:not([data-flair="off"])) .page-head { border-bottom-color: color-mix(in srgb, var(--accent) 16%, var(--page-line)); }
+:host(:not([data-flair="off"])) .nav-quick-btn {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, transparent), transparent);
+  border-color: color-mix(in srgb, var(--accent) 16%, var(--line));
+}
+:host(:not([data-flair="off"])) .nav-pill {
+  background-image: linear-gradient(135deg, color-mix(in srgb, #fff 7%, transparent), transparent 56%);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 36%, transparent), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+:host(:not([data-flair="off"])) :is(.btn.primary, .btn.active, .feed-show-more.active, .studio-group-btn.active, .tpg-cell.today .tpg-num, .ts-seg.now) {
+  background-image: linear-gradient(135deg, color-mix(in srgb, #fff 6%, transparent), transparent 56%);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+:host(:not([data-flair="off"])) .btn:not(.primary):not(.active) {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 3%, transparent), transparent 85%);
+}
+:host(:not([data-flair="off"])) :is(.set-tab[aria-current="page"], .pal-mode[aria-checked="true"], .pal-scheme[aria-checked="true"], .feed-index-item.active, .doc-tree .res-file.active) {
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--accent) 4.5%, transparent), transparent 70%);
+}
+:host(:not([data-flair="off"])) .set-tabs {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 3.5%, transparent), transparent 40%);
+}
+:host(:not([data-flair="off"])) .app-search {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 3%, transparent), transparent);
+}
+:host(:not([data-flair="off"])) .chip {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--chip, var(--muted)) 4%, transparent), transparent 90%);
+}
+:host(:not([data-flair="off"])) .hello-chip {
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--accent) 4.5%, transparent), transparent 56%);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+:host(:not([data-flair="off"])) :is(.cd-num, .sh-num, .tp-num) {
+  text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+:host(:not([data-flair="off"])) :is(.tp-bar i, .graph-bar i) {
+  background-image: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--accent2, #af52de)));
+}
+:host(:not([data-flair="off"])) :is(.menu, .search-results, .filters-panel, .studio-menu, .fav-dropdown, .nav-more, .notify-dropdown, .profile-popover, .add-menu, .bc-palette, .bc-customise, .win) {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, transparent), transparent 28%);
+}
+:host(:not([data-flair="off"])) .nav-item .ico { transition: transform calc(.35s * var(--tk)) var(--ease); }
+:host(:not([data-flair="off"])) .nav-item:hover .ico { transform: translateY(-2px) scale(1.18) rotate(-6deg); }
+:host(:not([data-flair="off"])) .nav-item.active .ico { transform: scale(1.1); }
+:host([data-flair="bold"]) :is(__FX_SURFACES__)::before { background: radial-gradient(130% 100% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 58%), radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--accent2, #af52de) 10%, transparent), transparent 58%); }
+:host([data-flair="bold"]) .appbar { border-bottom-color: color-mix(in srgb, var(--accent) 34%, var(--line)); }
+:host([data-flair="bold"]) .top::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none; opacity: .85;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--accent2, #af52de), var(--accent3, #ff2d55), transparent); background-size: 200% 100%; animation: flair-slide 7s linear infinite;
+}
+:host([data-flair="bold"]) .nav-item.active .ico { animation: flair-pop calc(.5s * var(--tk)) var(--ease) both; }
+:host([data-flair="bold"]) :is(__FX_TITLES__)::before { width: 5px; box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent); }

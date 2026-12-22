@@ -1,0 +1,42 @@
+/* Source section: arrange. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- arrange mode (any page) ---------- */
+.arrange-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.feed-page > .arrange-bar, .staff-page > .arrange-bar, .tasks-main > .arrange-bar, .classes-main > .arrange-bar { margin: 0; }
+.arranging > * { position: relative; outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+.arrange-grip { display: none; position: absolute; top: 6px; right: 6px; z-index: 6; width: 28px; height: 28px; border: 0; border-radius: 8px; padding: 0;
+  background: var(--accent); color: var(--on-accent, #fff); font-size: 16px; line-height: 1; cursor: grab; touch-action: none; }
+.arranging > * > .arrange-grip { display: flex; align-items: center; justify-content: center; }
+.arrange-grip:active { cursor: grabbing; }
+
+/* ---------- task grades by subject ---------- */
+.grades-card { margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
+.grade-row { display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(80px, 1fr) 64px minmax(0, 2fr); gap: 12px; align-items: center; text-align: left;
+  border: 0; background: none; color: var(--text); font: inherit; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.grade-row:hover, .grade-row.current { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.grade-row.current { outline: 1px solid var(--accent); }
+.grade-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grade-bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.grade-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transform-origin: left center; transition: transform calc(.5s * var(--tk, 1)) var(--ease, ease); }
+.grade-avg { text-align: right; font-variant-numeric: tabular-nums; }
+.grade-meta { font-size: calc(12px * var(--fs, 14) / 14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grades-foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: calc(12px * var(--fs, 14) / 14); }
+
+/* real refraction: one viewport-sized canvas (in the background layer, wrapped in .lg-wrap) draws the glass.
+   The canvas is redrawn in screen pixels while scrolling, so sticky panels and the sidebar stay correct too. */
+.lg-wrap { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lg-layer { position: absolute; top: 0; left: 0; pointer-events: none; }
+/* Only surfaces that the GPU layer actually drew go see-through: the page panels, the sidebar and the app bar.
+   Any panel too big for the canvas (data-glass-css) and floating windows/menus keep their CSS frosted glass. */
+:host([data-refract][data-refract-live]) :is(__GLASS_REFRACT__)[data-glass-live]:not([data-glass-css]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.set-diag { white-space: pre-wrap; font-family: ui-monospace, monospace; }
+
+/* user details (staff page rows + the "look up a user ID" card) */
+.staff-row.open { flex-wrap: wrap; }
+.staff-detail { flex: 1 1 100%; display: flex; gap: 14px; align-items: flex-start; padding-top: 8px; border-top: 1px dashed var(--line); }
+.user-card { display: flex; gap: 14px; align-items: flex-start; margin: 4px 0 12px; }
+.user-photo { width: 84px; height: 84px; border-radius: var(--radius); object-fit: cover; flex: none; background: var(--card); }
+.user-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; margin: 6px 0 0; font-size: calc(13px * var(--fs, 14) / 14); }
+.user-fields dt { color: var(--muted); }
+.user-fields dd { margin: 0; overflow-wrap: anywhere; }
+.user-result { margin: 4px 0; }
+.user-result:empty { display: none; }

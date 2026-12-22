@@ -1,0 +1,31 @@
+/* Source section: home. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- cards / home ---------- */
+.dash { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.dash .wide { grid-column: 1 / -1; }
+@media (max-width: 900px) { .dash { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--surf); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px)); color: var(--text);
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); padding: calc(clamp(12px, .8vw + 7px, 20px) * var(--pad));
+}
+.card-title { margin: 0 0 12px; font-size: calc(14px * var(--fs, 14) / 14); letter-spacing: .02em; }
+.group-label {
+  margin: 0 0 6px; font-size: calc(11px * var(--fs, 14) / 14); letter-spacing: .06em;
+  text-transform: uppercase; color: var(--muted);
+}
+.upgroup + .upgroup { margin-top: 14px; }
+.countdown { margin-top: 6px; font-size: calc(12px * var(--fs, 14) / 14); font-weight: 600; }
+
+.bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.week-title { flex: 1; margin: 0; font-size: calc(16px * var(--fs, 14) / 14); text-align: center; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--line); background: var(--card); color: var(--text);
+  border-radius: var(--control-radius); padding: 6px 12px; cursor: pointer; font: inherit;
+}
+.btn .ico { flex: none; }
+:host(:not([data-btn="none"])) .btn:hover { filter: brightness(1.08); }
+.btn.primary { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
+
+.status, .empty { color: var(--muted); margin: 8px 0; }

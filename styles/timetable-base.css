@@ -1,0 +1,28 @@
+/* Source section: timetable-base. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- timetable ---------- */
+.week { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+
+.day h3 {
+  margin: 0 0 8px; font-size: calc(12px * var(--fs, 14) / 14); letter-spacing: .04em;
+  text-transform: uppercase; color: var(--muted);
+}
+.day.today h3 { color: var(--text); }
+.day.today h3::after { content: ' · today'; text-transform: none; color: var(--accent); }
+
+/* overlapping classes sit side by side */
+.slot { display: flex; gap: 8px; margin-bottom: 8px; }
+.slot .period { flex: 1 1 0; min-width: 0; }
+
+.period {
+  background-color: var(--card);
+  background-image: linear-gradient(color-mix(in srgb, var(--tint, transparent) var(--tint-pct, 35%), transparent), transparent);
+  border-left: 4px solid var(--accent-card, #888);
+  border-radius: var(--radius);
+  padding: 10px 12px; margin-bottom: 0;
+  cursor: pointer;
+  color: var(--card-fg, var(--text));
+}
+.period .time, .period .meta { color: color-mix(in srgb, var(--card-fg, var(--muted)) 78%, transparent); }
+.time  { font-size: calc(12px * var(--fs, 14) / 14); font-variant-numeric: tabular-nums; color: var(--muted); }
+.title { font-weight: 600; margin: 2px 0; overflow-wrap: anywhere; }
+.meta  { font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); }

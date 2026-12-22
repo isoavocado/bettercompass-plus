@@ -1,0 +1,295 @@
+/* Source section: shell. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- background image (behind the shell) ---------- */
+.bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--bg); }
+.bg-img { position: absolute; inset: calc(var(--bg-blur) * -2); background: center / cover no-repeat; filter: blur(var(--bg-blur)); }
+.bg-dim { position: absolute; inset: 0; background: #000; opacity: calc(var(--bg-dim) / 100); }
+.bg:not(.has-image) .bg-dim { display: none; }
+
+/* ---------- toggle ---------- */
+.fab {
+  position: fixed; top: 12px; right: 12px; z-index: 2147483647 !important;
+  padding: 8px 14px; border: 0; border-radius: 999px; cursor: pointer;
+  pointer-events: auto;
+  background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+}
+
+/* ---------- shared frame: app bar + navigation + page ---------- */
+.shell {
+  position: absolute; top: 0; left: 0; z-index: 1;
+  width: calc(100vw / var(--z)); height: calc(100vh / var(--z));          /* UI scale: shrink the box, scale it back up */
+  transform: scale(var(--z)); transform-origin: 0 0;
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  grid-template-rows: var(--appbar-h) minmax(0, 1fr);
+  grid-template-areas: "appbar appbar" "nav body";
+  overflow: hidden; background: transparent; color: var(--text);
+  transition: grid-template-columns .25s var(--ease), width .28s var(--ease);
+}
+.shell[hidden] { display: none; }
+/* the Customise settings drawer is a side panel: on wide screens the page shifts left to make room */
+@media (min-width: 641px) {
+  :host([data-customise-open]) .shell { width: calc((100vw - var(--bc-drawer-w, 440px)) / var(--z)); }
+}
+/* drag handle on the sidebar's right edge: only where the sidebar is a vertical rail */
+.nav-resize {
+  position: absolute; top: var(--appbar-h); bottom: 0;
+  left: calc(var(--rail-w) - 5px); width: 10px; z-index: 35;
+  display: flex; align-items: center; justify-content: center;
+  cursor: col-resize; touch-action: none;
+}
+.nav-resize::after {
+  content: ""; width: 2px; height: 100%; border-radius: 999px; background: transparent;
+  transition: background .15s, width .15s, box-shadow .15s;
+}
+.nav-resize:hover::after, .nav-resize:focus-visible::after, .shell.resizing .nav-resize::after {
+  width: 3px; background: color-mix(in srgb, var(--accent) 65%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.nav-resize:focus-visible { outline: none; }
+.shell.resizing { transition: none; }
+.shell.nav-collapsed .nav-resize { display: none; }
+:host([data-layout="studio"]) .nav-resize,
+:host([data-layout="dock"]) .nav-resize { display: none; }
+.body { grid-area: body; display: flex; min-width: 0; min-height: 0; }
+
+.nav {
+  position: relative; grid-area: nav; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 10px 12px; overflow-x: hidden; overflow-y: auto;
+  background: var(--surf2); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px));
+  border-right: 1px solid var(--line); scrollbar-width: thin;
+}
+.nav-group { position: static; display: flex; flex-direction: column; gap: 3px; }
+.nav-group + .nav-group { padding-top: 10px; border-top: 1px solid var(--page-line); }
+.nav-group-label {
+  padding: 0 12px 4px; color: var(--muted); font-size: calc(10px * var(--fs, 14) / 14);
+  font-weight: 750; letter-spacing: .08em; line-height: 1.4; text-transform: uppercase;
+}
+.nav-item {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 10px;
+  min-height: 38px; padding: 9px 12px; border: 0; border-radius: var(--control-radius);
+  background: none; color: var(--text); font: inherit; font-size: calc(13px * var(--fs, 14) / 14);
+  text-align: left; white-space: nowrap; cursor: pointer;
+  transition: color .15s, background .15s;
+}
+.nav-item .ico, .brand .ico { width: 1.5em; text-align: center; flex: none; }
+/* iconNode() spans: centre the SVG (or emoji) inside the .ico box, at text size */
+.ico.icn { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.ico.icn > svg { width: 1.15em; height: 1.15em; display: block; flex: none; }
+.nav-toggle { margin-top: auto; color: var(--muted); }
+.shell.nav-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
+.shell.nav-collapsed .lbl, .shell.nav-collapsed .nav-group-label { display: none; }
+.shell.nav-collapsed .nav { padding-left: 8px; padding-right: 8px; }
+.shell.nav-collapsed .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+.nav-item:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.nav-item.active { background: var(--accent); color: var(--on-accent, #fff); }
+
+.appbar {
+  position: relative; z-index: 30; grid-area: appbar; min-width: 0;
+  display: flex; align-items: center; gap: 14px; padding: 0 18px;
+  background: var(--surf); -webkit-backdrop-filter: blur(var(--panel-blur, 12px));
+  backdrop-filter: blur(var(--panel-blur, 12px));
+  border-bottom: 1px solid var(--line);
+}
+/* the page title and date, when they live in the app bar (the classic layout) */
+.appbar-title { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
+/* the date sits on the same line as the title, to its right, not underneath it */
+.appbar-title .page-heading { min-width: 0; display: flex; align-items: center; gap: 10px; }
+/* h1 is an inline flex row so its leading icon shares the text's vertical centre. */
+.page-heading h1 { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.page-heading h1 .ico { align-self: center; flex: none; }
+.page-heading h1 .title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appbar-title h1 { font-size: calc(20px * var(--fs, 14) / 14); }
+.appbar-title { padding-left: 6px; } /* shift the title/date section slightly right to line up with the page */
+.appbar-title .sub { display: inline; margin-top: 0; font-size: calc(12px * var(--fs, 14) / 14); white-space: nowrap; color: var(--muted); }
+/* the other layouts keep the title in the page */
+:host([data-layout="studio"]) .appbar-title, :host([data-layout="dock"]) .appbar-title { display: none; }
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 750; font-size: calc(15px * var(--fs, 14) / 14); }
+/* the logo is the way home, so it behaves like a button */
+.appbar-brand {
+  border: 0; padding: 4px 6px; margin: 0; background: none; color: inherit; font: inherit;
+  font-weight: 750; font-size: calc(15px * var(--fs, 14) / 14); cursor: pointer; border-radius: var(--radius-sm);
+  transition: background .15s, transform calc(.15s * var(--tk, 1)) var(--ease, ease);
+}
+.appbar-brand:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+:host([data-btn="press"]) .appbar-brand:active,
+:host([data-btn="both"]) .appbar-brand:active { transform: scale(.96); }
+.appbar-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.appbar-brand .ico { color: var(--accent); font-size: 1.25em; }
+.brand-text { display: flex; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.05; overflow: hidden; }
+.brand-logo { width: 22px; height: 22px; flex: none; object-fit: contain; display: block; color: var(--accent); }
+.brand-better { opacity: .6; font-weight: 600; font-size: .78em; line-height: 1; }
+.brand-compass { font-weight: 750; line-height: 1.1; }
+.brand-plus {
+  padding: 2px 6px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 6px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+}
+.app-search {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  /* the search sits at the right of the bar, next to the actions, with the title
+     and date on the left */
+  flex: 0 1 380px; max-width: 380px; min-width: 180px; margin-left: auto; height: 36px; padding: 0 11px;
+  border: 1px solid var(--line); border-radius: var(--control-radius);
+  background: color-mix(in srgb, var(--card) 72%, transparent); color: var(--muted);
+  transition: border-color .15s, box-shadow .15s;
+}
+.app-search:focus-within { border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
+.app-search > .ico { flex: none; font-size: 13px; }
+.app-search-filter {
+  flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.app-search-filter:hover, .app-search-filter:focus-visible, .app-search-filter[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); outline: 0;
+}
+.app-search-filter .ico { display: inline-flex; }
+.app-search-input {
+  width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0;
+  background: transparent; color: var(--text); font: inherit; font-size: calc(13px * var(--fs, 14) / 14);
+}
+.app-search-input::placeholder { color: var(--muted); opacity: .8; }
+.search-results {
+  position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 60;
+  max-height: min(380px, 60vh); overflow-y: auto; padding: 6px;
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius);
+  background: var(--bc-surface-solid); box-shadow: var(--shadow-1); color: var(--text);
+}
+.search-result {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.search-result:hover, .search-result:focus-visible, .search-result.active { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); outline: 0; }
+.search-result .ico { flex: none; width: 1.4em; text-align: center; }
+.search-result-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.search-result-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-meta { flex: none; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11.5px; }
+.search-result:hover .search-meta, .search-result.active .search-meta { color: inherit; opacity: .75; }
+.search-result:has(.search-result-snippet, .bc-palette-snippet) .search-meta { align-self: flex-start; margin-top: 3px; }
+.search-group { padding: 8px 10px 4px; color: var(--muted); font-size: 10.5px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+.search-loading { padding: 8px 10px; color: var(--muted); font-size: 12px; }
+.search-empty { padding: 14px 10px; color: var(--muted); font-size: 13px; }
+.search-hit { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* ---------- search snippets, highlights and filters (app-bar search + command palette) ---------- */
+:is(.search-result-snippet, .bc-palette-snippet) {
+  display: flex; align-items: baseline; gap: 6px; min-width: 0;
+  color: var(--muted); font-size: calc(11.5px * var(--fs, 14) / 14); line-height: 1.35; font-weight: 400;
+}
+:is(.search-result-snippet-label, .bc-palette-snippet-label) {
+  flex: none; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text); font-weight: 650; font-size: .9em; white-space: nowrap;
+}
+:is(.search-result-snippet-text, .bc-palette-snippet-text) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-mark { padding: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--text); font-weight: 650; }
+.search-filters { display: flex; flex-direction: column; gap: 10px; }
+.search-filter-group { display: flex; flex-direction: column; gap: 4px; }
+.search-filter-title { color: var(--muted); font-size: calc(10.5px * var(--fs, 14) / 14); font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+.search-filter-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 2px 10px; }
+.search-filter-group:first-child .search-filter-list { grid-template-columns: minmax(0, 1fr); }
+.search-filter-row { display: flex; align-items: flex-start; gap: 6px; min-width: 0; color: var(--text); font-size: calc(12.5px * var(--fs, 14) / 14); line-height: 1.35; cursor: pointer; }
+.search-filter-row span { min-width: 0; overflow-wrap: anywhere; }
+.search-filter-row input { flex: none; margin: 2px 0 0; accent-color: var(--accent); }
+.search-filter-actions { display: flex; justify-content: flex-end; }
+.search-filter-reset { padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: transparent; color: var(--muted); font: inherit; font-size: calc(11.5px * var(--fs, 14) / 14); cursor: pointer; }
+.search-filter-reset:hover, .search-filter-reset:focus-visible { color: var(--accent); border-color: var(--accent); outline: 0; }
+.app-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; }
+.app-actions .app-icon-btn, .bc-dialog .app-icon-btn {
+  display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0;
+  border: 1px solid transparent; border-radius: var(--control-radius);
+  background: transparent; color: var(--muted); font: inherit; cursor: pointer;
+  transition: color .15s, background .15s, border-color .15s;
+}
+.app-actions .app-icon-btn:hover, .app-actions .app-icon-btn:focus-visible, .app-actions .app-icon-btn[aria-expanded="true"],
+.bc-dialog .app-icon-btn:hover, .bc-dialog .app-icon-btn:focus-visible, .bc-dialog .app-icon-btn[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); outline: 0;
+}
+.app-icon-btn .ico { display: inline-flex; line-height: 1; }
+.app-toggle { white-space: nowrap; }
+.notify-wrap { position: relative; flex: none; }
+.page-head {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-bottom: var(--page-gap); padding: 0 0 14px;
+  border-bottom: 1px solid var(--page-line);
+}
+.page-heading { min-width: 0; }
+.page-heading .ico { align-self: center; }
+/* classic layout: the heading is in the app bar, so an empty page head (no buttons
+   of its own) is not shown at all rather than leaving a blank strip above the page */
+.page-head.heading-in-bar.head-empty { display: none; }
+.page-head h1 { margin: 0; font-size: calc(24px * var(--fs, 14) / 14); line-height: 1.2; letter-spacing: -.02em; }
+.page-head h1 .ico { align-self: center; }
+.page-head .sub { display: block; margin-top: 4px; color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.page-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; }
+.page-actions:empty { display: none; }
+.main {
+  flex: 1; min-width: 0; min-height: 0; overflow: auto;
+  /* "none", not "contain": the rubber-band bounce at the ends moves the cards on the compositor without any event, so the glass
+     canvas behind them cannot follow it and would come apart from the cards */
+  overscroll-behavior: none;
+  container: main / inline-size;                                  /* pages reflow by the width of this area, not of the window */
+  background: color-mix(in srgb, var(--card) 55%, var(--bg));        /* not tied to card opacity */
+}
+.page {
+  box-sizing: border-box; width: 100%; max-width: var(--page-max); min-height: 100%; margin: 0 auto;
+  padding: var(--page-pad) var(--page-margin);
+  container: main / inline-size;
+  display: flex; flex-direction: column;      /* so a page can fill the viewport exactly (the calendar does) */
+  --gap: var(--page-gap, calc(clamp(10px, .7vw + 6px, 20px) * var(--pad)));       /* one spacing rhythm */
+  --col: clamp(16rem, 20vw, 26rem);                              /* one fluid column width */
+}
+/* the classic layout has its title in the app bar, so the page does not need the
+   full gap at the top that used to sit above the old in-page title */
+:host([data-layout="classic"]) .page { padding-top: calc(var(--page-pad) * .45); }
+/* a page that fills the viewport (the calendar) drops the max-width constraint so it spans full width */
+.page.page-fill { max-width: none; width: 100%; margin: 0; padding: 0; }
+.page.page-fill .page-body { padding: 0; }
+.page-body { flex: 1; min-width: 0; min-height: 0; }
+/* a page that fills the viewport (the timetable) opts in from its view */
+.page-body.fill { display: flex; flex-direction: column; }
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--appbar-h) auto minmax(0, 1fr);
+    grid-template-areas: "appbar" "nav" "body";
+  }
+  .nav {
+    flex-direction: row; gap: 8px; padding: 8px 12px;
+    overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav-group { flex: none; flex-direction: row; }
+  .nav-group-label { display: none; }
+  .nav-group + .nav-group { padding: 0 0 0 8px; border-top: 0; border-left: 1px solid var(--page-line); }
+  .nav > .nav-more-btn, .nav-item { flex: none; }
+  .nav-toggle { display: none; }
+  .nav-resize { display: none; }
+  .shell.nav-collapsed { grid-template-columns: minmax(0, 1fr); }
+  .shell.nav-collapsed .lbl { display: inline; }
+  .shell.nav-collapsed .nav-item { justify-content: flex-start; padding: 9px 12px; }
+}
+@media (max-width: 640px) {
+  /* Keep the app bar to one clean row: Home is in the top nav strip, and the
+     date stays on the page and widgets. Search shrinks; secondary favourites hide. */
+  .appbar { gap: 6px; padding: 0 8px; }
+  .appbar-brand, .appbar-title .sub, .app-actions .fav-wrap { display: none; }
+  .appbar-title { padding-left: 0; }
+  .appbar-title h1 { font-size: calc(18px * var(--fs, 14) / 14); white-space: nowrap; }
+  .app-search { flex: 1 1 100px; min-width: 0; height: 34px; padding: 0 8px; gap: 6px; }
+  .app-search-input { font-size: calc(12px * var(--fs, 14) / 14); }
+  .app-search kbd { display: none; }
+  .app-actions { gap: 4px; }
+  .app-actions .app-icon-btn { width: 32px; height: 32px; }
+  .app-actions .btn.app-toggle { width: 32px; height: 32px; padding: 0; font-size: 0; line-height: 0; }
+  .app-toggle::before { content: "↩"; font-size: 17px; line-height: 1; }
+  .page { --page-pad: calc(16px * var(--pad)); }
+  .page-head { align-items: flex-start; flex-wrap: wrap; }
+  .page-head h1 { font-size: calc(20px * var(--fs, 14) / 14); }
+}

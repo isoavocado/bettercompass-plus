@@ -1,0 +1,147 @@
+/* Source section: news-layout. Built into content/timetable.css by scripts/build-css.mjs. */
+/* news layout + list columns */
+.feed { display: flex; flex-direction: column; gap: var(--gap); max-width: 100%; }
+.feed-split-page { --feed-index-width: clamp(240px, 31cqw, 360px); }
+.feed-split { display: grid; grid-template-columns: var(--feed-index-width) minmax(0, 1fr); align-items: start; gap: var(--gap); }
+.feed-index { min-width: 0; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); background: var(--surf); overflow: hidden; }
+.feed-index > .day-head { margin: 0; padding: 12px 14px 6px; color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); font-weight: 700; }
+.feed-index-item {
+  box-sizing: border-box; display: block; width: 100%; min-width: 0; padding: 13px 14px;
+  border: 0; border-top: 1px solid var(--line); border-left: 3px solid transparent;
+  border-radius: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.feed-index > .day-head + .feed-index-item { border-top: 0; }
+.feed-index-item:hover, .feed-index-item:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.feed-index-item.active { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.feed-index-item.unread .feed-title { font-weight: 750; }
+.feed-index-item .feed-preview {
+  display: -webkit-box; margin-top: 6px; overflow: hidden; overflow-wrap: anywhere;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); font-size: .9em;
+}
+.feed-reader { min-width: 0; }
+.feed-reader-item { margin: 0; }
+.feed-reader-item .feed-body { cursor: default; }
+.feed-reader-empty { margin: 0; padding: 24px; }
+@container main (max-width: 700px) {
+  .feed-split { grid-template-columns: minmax(0, 1fr); }
+  .feed-reader { grid-row: 1; }
+  .feed-index { grid-row: 2; }
+}
+
+/* the news page: the feed on the left, the chronicle on the right.
+   The columns follow the width of the page, not of the window: the sidebar takes room away from the
+   page, so a window-wide rule would push the chronicle below the feed on any normal screen. */
+.news-columns { display: grid;   grid-template-columns: minmax(0, var(--news-split, 50%)) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.news-switch { grid-column: 1 / -1; display: none; align-items: center; gap: 6px; margin-bottom: 2px; }
+.news-switch .btn { padding: 5px 12px; }
+.news-pane { min-width: 0; container: pane / inline-size; }
+/* the Chronicle pane is a glass panel like the feed's cards, and its entries are
+   laid out the same way: a day heading, then the items with room between them */
+.chronicle-pane {
+  min-width: 0; container: pane / inline-size;
+  background: var(--surf); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line));
+  border-radius: var(--radius); padding: 12px 14px;
+}
+.chronicle-list { display: flex; flex-direction: column; }
+/* a pane that is not wide enough for an index and a reader shows them one above the other */
+@container pane (max-width: 640px) {
+  .news-pane .feed-split, .chronicle-pane .feed-split { grid-template-columns: minmax(0, 1fr); }
+  .news-pane .feed-reader, .chronicle-pane .feed-reader { grid-row: 1; }
+  .news-pane .feed-index, .chronicle-pane .feed-index { grid-row: 2; }
+}
+@container main (max-width: 760px) {
+  .news-columns { grid-template-columns: minmax(0, 1fr); }
+  /* not enough room for two panels: the switch decides which one is shown, so
+     the Chronicle is never pushed far below the feed */
+  .news-switch { display: flex; }
+  .news-columns.show-feed .chronicle-pane { display: none; }
+  .news-columns.show-chronicle .news-pane { display: none; }
+}
+.chronicle-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.chronicle-title { margin: 0; font-size: calc(15px * var(--fs, 14) / 14); letter-spacing: .02em; }
+.chronicle-head .muted { font-size: calc(12px * var(--fs, 14) / 14); }
+
+/* the Chronicle is a timeline: a day, then its entries on a rail, each one
+   marked with a dot in the rating's colour. */
+.chronicle-list { display: flex; flex-direction: column; gap: 14px; }
+.chron-day-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chron-day {
+  margin: 0; padding: 0 0 0 42px;
+  font-size: calc(11px * var(--fs, 14) / 14); font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted);
+}
+/* The gutter is wide enough for the points badge to sit between the rail and the
+   card. The badge is right-anchored to the card, so it stays clear of the card
+   whatever the points value is. */
+.chron-day-entries { position: relative; display: flex; flex-direction: column; gap: 6px; padding-left: 44px; }
+.chron-day-entries::before {
+  content: ''; position: absolute; left: 5px; top: 10px; bottom: 10px; width: 2px;
+  background: var(--line); border-radius: 2px;
+}
+.chron-entry {
+  position: relative; min-width: 0;
+  border: var(--bw, 1px) var(--bs, solid) color-mix(in srgb, var(--tone, var(--muted)) 30%, var(--line));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone, var(--muted)) 6%, transparent);
+  padding: 7px 9px 8px;
+}
+/* tinted pill badge on the rail instead of a plain dot */
+.chron-entry .chron-dot {
+  position: absolute; right: calc(100% + 8px); top: 13px;
+  display: inline-flex; align-items: center;
+  padding: 1px 7px; border-radius: 999px; font-size: calc(10px * var(--fs, 14) / 14); font-weight: 700;
+  border: 1px solid transparent;
+}
+.chron-entry .chron-dot { background: rgba(34, 197, 94, 0.15); color: #4ade80; border-color: rgba(34, 197, 94, 0.35); }
+.chron-entry.tone-warn .chron-dot { background: rgba(217, 164, 0, 0.15); color: #fbbf24; border-color: rgba(217, 164, 0, 0.35); }
+.chron-entry.tone-bad .chron-dot { background: rgba(214, 69, 69, 0.15); color: #f87171; border-color: rgba(214, 69, 69, 0.35); }
+.chron-entry.tone-none .chron-dot { background: rgba(138, 143, 152, 0.15); color: #94a3b8; border-color: rgba(138, 143, 152, 0.35); }
+.chron-main { min-width: 0; }
+.chron-top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%;
+  padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.chron-title-row { display: flex; align-items: baseline; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.chron-title { font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.chron-points {
+  flex: none; padding: 1px 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--tone, var(--muted)) 20%, transparent);
+  color: var(--text); font-size: calc(12px * var(--fs, 14) / 14); font-weight: 650; white-space: nowrap;
+}
+.chron-chev {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; margin-left: auto;
+  color: var(--muted); font-size: calc(11px * var(--fs, 14) / 14);
+  transition: transform calc(.18s * var(--tk, 1)) var(--ease, ease);
+}
+.chron-entry.open .chron-chev { transform: rotate(180deg); }
+.chron-meta {
+  flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 3px 8px;
+  color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14);
+}
+.chron-cat { font-style: italic; }
+/* the date stays quiet, the author is worth reading */
+.chron-when { color: var(--muted); }
+.chron-author { color: var(--text); font-weight: 600; }
+.chron-body {
+  margin-top: 6px; color: var(--text); font-size: calc(13px * var(--fs, 14) / 14); line-height: 1.5;
+  white-space: pre-line; overflow-wrap: anywhere;
+}
+.chron-body.clamped {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.chron-entry.open .chron-body.clamped { display: block; -webkit-line-clamp: unset; }
+/* the rating gives the entry its colour: green, amber, red or grey */
+.chron-entry.tone-ok { --tone: #2e9e5b; }
+.chron-entry.tone-warn { --tone: #d9a400; }
+.chron-entry.tone-bad { --tone: #d64545; }
+.chron-entry.tone-none { --tone: #8a8f98; }
+/* a plain list, for a panel inside a window: no day headings, no rail */
+.chronicle-list-compact { gap: 8px; }
+.chronicle-list-compact .chron-entry { border-radius: var(--radius-sm); }
+.chronicle-list-compact .chron-entry .chron-dot { display: none; }
+:host([data-listcols="1"]) :is(.staff-list, .room-grid) { grid-template-columns: minmax(0, 1fr); }
+:host([data-listcols="2"]) :is(.staff-list, .room-grid, .tg-body) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:host([data-listcols="3"]) :is(.staff-list, .room-grid, .tg-body) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:host([data-listcols="2"]) .tg-body, :host([data-listcols="3"]) .tg-body { gap: 1px; background: var(--line); }
+:host([data-listcols="2"]) .tg-body > .task, :host([data-listcols="3"]) .tg-body > .task { background: var(--surf); border-top: 0; }

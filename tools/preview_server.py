@@ -35,10 +35,17 @@ window.wrappedJSObject = window;
 window.__previewErrors = [];
 window.addEventListener('error', event => window.__previewErrors.push(String(event.error?.stack || event.message || event)));
 window.addEventListener('unhandledrejection', event => window.__previewErrors.push('unhandled rejection: ' + String(event.reason?.stack || event.reason)));
+const previewStorageKey = 'bcPreviewStorageV1';
+let previewSaved = {};
+try { previewSaved = JSON.parse(localStorage.getItem(previewStorageKey) || '{}') || {}; } catch {}
 const previewValues = new Map([
-  ['prefs', { enabled: true, view: 'home' }],
+  ['prefs', { enabled: true, view: 'home', ...(previewSaved.prefs || {}) }],
   ['userId', 1],
+  ...Object.entries(previewSaved).filter(([k]) => k !== 'prefs'),
 ]);
+const previewPersist = () => {
+  try { localStorage.setItem(previewStorageKey, JSON.stringify(Object.fromEntries(previewValues))); } catch {}
+};
 const previewManifest = __MANIFEST__;
 const previewWeather = {
   current: { temperature_2m: 18, apparent_temperature: 17, relative_humidity_2m: 62,
@@ -89,7 +96,12 @@ window.browser = {
       get: previewGet,
       set: async values => {
         for (const [k, v] of Object.entries(values || {})) previewValues.set(k, v);
+        previewPersist();
         if (values && values.settings) previewApplyGlassSettings();
+      },
+      remove: async keys => {
+        for (const k of Array.isArray(keys) ? keys : [keys]) previewValues.delete(k);
+        previewPersist();
       },
     },
     onChanged: { addListener() {} },
@@ -183,11 +195,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1", help="bind address (default: localhost only)")
     parser.add_argument("--port", type=int, default=8765, help="HTTP port (default: 8765)")
+    parser.add_argument("--delay-ms", type=int, default=0, help="delay every Compass service answer (error/loading states)")
+    parser.add_argument("--fail-path", action="append", default=[], help="return HTTP 503 for a service path containing this text; repeatable")
+    parser.add_argument("--signed-out", action="store_true", help="return HTTP 401 for every Compass service call")
+    parser.add_argument("--today", default="", help="freeze mock data dates to YYYY-MM-DD (deterministic screenshots)")
     args = parser.parse_args()
+    mock.MOCK_TODAY = args.today
     server = ThreadingHTTPServer((args.host, args.port), PreviewHandler)
     server.daemon_threads = True
+    server.delay_ms = max(0, args.delay_ms)
+    server.fail_paths = tuple(args.fail_path)
+    server.signed_out = bool(args.signed_out)
     print(f"BetterCompass+ source preview: http://{args.host}:{args.port}/", flush=True)
     print("Dummy Compass API + current content files; refresh after a release/checkout.", flush=True)
+    if server.delay_ms or server.fail_paths or server.signed_out:
+        print(f"Test modes: delay={server.delay_ms}ms fail={list(server.fail_paths)} signed_out={server.signed_out}", flush=True)
     print("Press Ctrl-C to stop.", flush=True)
     try:
         server.serve_forever()

@@ -1,0 +1,28 @@
+/* Source section: spacing. Built into content/timetable.css by scripts/build-css.mjs. */
+
+/* Spacing (Settings > Appearance): list rows and panel padding follow --pad too, so
+   Compact / Normal / Relaxed change the whole interface, not only the big cards. */
+.task-head { padding: calc(12px * var(--pad)) calc(14px * var(--pad)); }
+.tg-head { padding: calc(11px * var(--pad)) calc(14px * var(--pad)); }
+.task-group-title { padding: calc(10px * var(--pad)) calc(14px * var(--pad)) calc(8px * var(--pad)); }
+.staff-row { padding: calc(8px * var(--pad)) calc(12px * var(--pad)); }
+.room-head { padding: calc(9px * var(--pad)) calc(12px * var(--pad)); }
+.room-detail { padding: calc(2px * var(--pad)) calc(12px * var(--pad)) calc(10px * var(--pad)); }
+.lesson-row { padding: calc(6px * var(--pad)) calc(8px * var(--pad)); }
+.notify-item { padding: calc(9px * var(--pad)) calc(14px * var(--pad)); }
+.notify-row { padding: calc(11px * var(--pad)) calc(14px * var(--pad)); }
+.ev-row { padding: calc(10px * var(--pad)) calc(14px * var(--pad)); }
+.chron-entry { padding: calc(10px * var(--pad)) calc(12px * var(--pad)); }
+.doc-row { padding: calc(5px * var(--pad)) calc(8px * var(--pad)); }
+.health-stat { padding: calc(12px * var(--pad)) calc(14px * var(--pad)); }
+.planner-card { padding: calc(8px * var(--pad)) calc(9px * var(--pad)); }
+.class-news-item { padding: calc(8px * var(--pad)) calc(10px * var(--pad)); }
+.res-file { padding: calc(5px * var(--pad)) calc(8px * var(--pad)); }
+.feed-attachment { padding: calc(5px * var(--pad)) calc(10px * var(--pad)); }
+.set-tab { padding: calc(9px * var(--pad)) calc(12px * var(--pad)); }
+.whead { margin-bottom: calc(12px * var(--pad)); }
+.health-toolbar { padding: calc(10px * var(--pad)) calc(12px * var(--pad)); }
+.health-original { padding: calc(12px * var(--pad)) calc(14px * var(--pad)); }
+.health-filter, .health-search { padding: calc(6px * var(--pad)) calc(10px * var(--pad)); }
+/* window animations none also covers overlays, dialogs and the photo viewer */
+:host([data-winanim="none"]) :is(.bc-overlay, .bc-overlay.closing, .pv-backdrop, .pv-fig, .bc-customise.closing, .bc-palette.closing) { animation: none !important; }

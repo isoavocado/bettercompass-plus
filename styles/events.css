@@ -1,0 +1,65 @@
+/* Source section: events. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- events page ---------- */
+.ev-list { display: flex; flex-direction: column; gap: 8px; max-width: min(100%, 64rem); }
+/* month / year headings on the events and reports pages: they can sit over a
+   background image or glass, so they get the same surface the news feed's
+   date headings have */
+.ev-month {
+  display: flow-root; align-self: flex-start; width: fit-content; margin: 14px 0 6px; padding: 3px 9px;
+  font-size: calc(15px * var(--fs, 14) / 14); font-weight: 600; color: var(--bc-safe-text);
+  background: var(--bc-safe-surface); border-radius: var(--bc-radius-sm); backdrop-filter: none;
+}
+.ev-month:first-child { margin-top: 0; }
+.ev-month .muted { font-weight: 400; font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); }
+.ev-panel { overflow: hidden; border-radius: var(--radius); background: var(--surf); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); }
+.ev-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ev-row:first-child { border-top: 0; }
+.ev-row:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.ev-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ev-tile { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: var(--radius-sm); line-height: 1.1;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.ev-tile b { font-size: calc(18px * var(--fs, 14) / 14); font-variant-numeric: tabular-nums; }
+.ev-tile span { font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); }
+.ev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ev-name { font-weight: 600; overflow-wrap: anywhere; }
+.ev-meta { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); }
+.ev-row .chips { margin: 0; flex: none; justify-content: flex-end; max-width: 40%; }
+.ev-text { margin: 0; line-height: 1.5; }
+.ev-status { display: flex; flex-direction: column; gap: 4px; }
+
+/* task groups, event months, the month calendar and the settings rail are glass panels too (class "glass") */
+:host([data-liquid]) .tpg-month { background: color-mix(in srgb, var(--text) 15%, transparent); }   /* keep the grid lines */
+:host([data-liquid]) :is(.tpg-cell, .tpg-dowrow .tpg-dow) { background: transparent; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent); }
+:host([data-liquid]) .task-group { border-left-color: var(--spine, var(--bc-glass, var(--lg-border))); }
+:host([data-liquid]) :is(.tg-body > .task, .ev-row) { border-top-color: color-mix(in srgb, var(--text) 12%, transparent); }
+
+/* Page margins and gap (Settings > Pages): every top-level page container uses the
+   same rhythm, and the page gap setting drives grids, overlays and parts alike. */
+.page { padding-left: var(--page-margin); padding-right: var(--page-margin); }
+.page-head { margin-bottom: var(--page-gap); }
+.feed-page, .staff-page { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+.feed-page > .bar, .feed-page > .tabs, .feed-page > .classes-header, .feed-page > .planner,
+.feed-page > .staff-bar, .feed-page > .status, .feed-page > .btn { margin-top: 0; margin-bottom: 0; }
+.notify-page > .staff-bar, .notify-page > .status, .notify-page > .btn { margin-top: 0; margin-bottom: 0; }
+.notify-page > .notify-list:empty, .notify-page > .status:empty { display: none; }
+.page-body > .arrange-bar { margin: 0 0 var(--page-gap); }
+.staff-page > .staff-bar, .staff-page > .status, .staff-page > .staff-list, .staff-page > .tasks-list,
+.staff-page > .btn { margin-top: 0; margin-bottom: 0; }
+.feed-page > .status:empty, .staff-page > .status:empty { display: none; }
+.tasks-list, .planner, .tasks-split, .classes-grid { margin-top: 0; margin-bottom: 0; }
+.planner { gap: var(--page-gap); }
+.tasks-main, .classes-main { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+.tasks-main > .status, .tasks-main > .btn, .classes-main > .status { margin: 0; }
+.classes-split { gap: var(--page-gap); }
+.tpg, .tpg-body, .notify-page, .doc-page, .fav-page, .health-page { gap: var(--page-gap); }
+
+/* list columns setting: tasks, staff and locations */
+.room-grid > .room { min-width: 0; }
+
+/* The task groups and the grade card clip their contents to their rounded corners.
+   The soft fade belongs to the edges of the page, which .main does (see updateEdgeFade in fx.js).
+   Fading every group made the last task in every group fade out for good, and `max-height: 100%`
+   on the body was a percentage that could not resolve (the group is sized by its content), which
+   stretched the whole Learning tasks page to 100,000 pixels and left the glass behind it. */
+.task-group, .grades-card { overflow: hidden; }
+.task-group .tg-body, .grades-card > * { overflow-x: hidden; }

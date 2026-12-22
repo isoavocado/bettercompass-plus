@@ -113,7 +113,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         firstItem.click();
         await sleep(600);
         const expanded = firstItem.classList.contains('open');
-        const expandedAttr = firstItem.getAttribute('aria-expanded') === 'true';
+        const expandedAttr = firstItem.querySelector('.class-news-head')?.getAttribute('aria-expanded') === 'true';
         check('clicking a class news item expands it', expanded && expandedAttr,
           { expanded, expandedAttr });
       }

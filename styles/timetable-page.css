@@ -1,0 +1,60 @@
+/* Source section: timetable-page. Built into content/timetable.css by scripts/build-css.mjs. */
+/* ---------- timetable page ---------- */
+.tpg { display: flex; flex-direction: column; gap: var(--page-gap); }
+.tpg.fill { flex: 1; min-height: 0; }
+.tpg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+/* the mode's content (the week grid, the month grid or the term grid) */
+.tpg-body { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+.tpg-body.fill { flex: 1; min-height: 0; }
+/* week view: the timetable fills the remaining viewport height instead of stopping
+   at the height of its shortest lessons (the month grid already does the same) */
+.tpg-body.fill > .tt { flex: 1 1 auto; height: auto; min-height: 0; }
+.tpg-nav { display: flex; gap: 6px; }
+.tpg-label { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
+.tpg-label .wk { margin-right: 10px; font-size: calc(12px * var(--fs, 14) / 14); }
+.tpg-spacer { flex: 1; }
+.tpg-dow { padding: 6px 4px; text-align: center; font-size: calc(12px * var(--fs, 14) / 14); font-weight: 700; color: color-mix(in srgb, var(--text) 78%, transparent); }
+/* the month: the grid lines are the gap showing the grid's own background, so they
+   need to read against both the cell surface and a busy page background */
+.tpg-month { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 1px; overflow: hidden;
+  background: color-mix(in srgb, var(--text) 15%, transparent);
+  border-radius: var(--radius); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); }
+/* when the page fills the viewport, the month grows to fill it: rows share the
+   height instead of the cells keeping a fixed minimum, so nothing needs scrolling */
+.tpg-month.fill { flex: 1; min-height: 0; grid-template-rows: auto; grid-auto-rows: minmax(6.5rem, 1fr); }
+.tpg-month.fill .tpg-cell { min-height: 0; }
+.tpg-dowrow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 1px; background: inherit; }
+.tpg-month > .tpg-dowrow .tpg-dow { background: var(--card); }
+.tpg-cell { display: flex; flex-direction: column; gap: 3px; min-height: 7.5rem; padding: 6px 6px 8px; min-width: 0; background: var(--surf); }
+.tpg-cell.out { opacity: .5; }
+.tpg-cell.break { background: color-mix(in srgb, var(--text) 4%, var(--surf)); }
+.tpg-num { align-self: flex-start; min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 12px; background: transparent; color: color-mix(in srgb, var(--text) 72%, transparent); font: inherit; font-size: calc(12px * var(--fs, 14) / 14); font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.tpg-num:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.tpg-cell.today .tpg-num { background: var(--accent); color: var(--on-accent, #fff); font-weight: 700; }
+.tpg-item { display: flex; align-items: baseline; gap: 6px; width: 100%; min-width: 0; padding: 2px 6px; border: 0; border-left: 3px solid var(--spine, var(--accent)); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--spine, var(--accent)) 15%, transparent); color: inherit; font: inherit; font-size: calc(12px * var(--fs, 14) / 14); text-align: left; cursor: pointer; }
+.tpg-item:hover { background: color-mix(in srgb, var(--spine, var(--accent)) 28%, transparent); }
+.tpg-item.cancelled { opacity: .55; text-decoration: line-through; }
+.tpg-t { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tpg-s { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpg-more { align-self: flex-start; padding: 0 6px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: calc(12px * var(--fs, 14) / 14); cursor: pointer; }
+/* the term: one row per week, so it is always taller than the viewport and the
+   page scrolls; each day cell lists the classes on it, not just colour pips */
+.tpg-term { display: grid; grid-template-columns: 6.5em repeat(5, minmax(0, 1fr)); gap: 6px 8px; align-content: start; }
+.tpg-wk { display: flex; flex-direction: column; justify-content: center; font-size: calc(12px * var(--fs, 14) / 14); }
+.tpg-day { display: flex; flex-direction: column; gap: 4px; min-height: 3.6rem; padding: 6px 8px; border-radius: var(--radius); text-align: left; font: inherit; color: inherit; cursor: pointer;
+  border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); background: var(--surf); transition: border-color calc(.2s * var(--tk, 1)) var(--ease, ease); }
+.tpg-day:hover, .tpg-day:focus-visible { border-color: var(--accent); outline: none; }
+.tpg-day.empty { background: transparent; border-style: dashed; }
+.tpg-day.out { opacity: .35; }
+.tpg-day.today { box-shadow: 0 0 0 2px #e5484d; }
+.tpg-dn { font-size: calc(11px * var(--fs, 14) / 14); font-weight: 600; color: color-mix(in srgb, var(--text) 72%, transparent); font-variant-numeric: tabular-nums; }
+.tpg-pips { display: flex; flex-direction: column; gap: 2px; }
+.tpg-pips i { height: 5px; border-radius: 3px; }
+.tpg-pips i.cancelled { opacity: .35; }
+.tpg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(11px * var(--fs, 14) / 14); color: var(--text); }
+.tpg-name.cancelled { opacity: .5; text-decoration: line-through; }
+.tpg-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.tpg-key { display: inline-flex; align-items: center; gap: 6px; font-size: calc(12px * var(--fs, 14) / 14); }
+.tpg-key i { width: 10px; height: 10px; border-radius: 3px; }
+@container main (max-width: 640px) { .tpg-term { grid-template-columns: 4.5em repeat(5, minmax(0, 1fr)); } .tpg-cell { min-height: 5rem; } }
