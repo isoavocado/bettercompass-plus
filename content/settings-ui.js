@@ -32,7 +32,7 @@ function renderSettings(container, ctx) {
   let buildTab = 'appearance';                          // which tab the sections being built belong to
   let previewBox = null;
 
-  const apply = () => { settings.onChange?.(); saveSettings(); };
+  const apply = () => { settings.onChange?.(); settings.onViewChange?.(); saveSettings(); };
   const refractCtlHook = () => settings.onChange?.();
   const redrawPreview = () => {
     if (!previewBox) return;
@@ -45,6 +45,15 @@ function renderSettings(container, ctx) {
   const row = (parent, label, ...nodes) => {
     const r = el('div', 'set-row' + (nodes.length < 2 ? ' plain' : ''));
     r.append(el('span', '', label), ...nodes);
+    // Give every slider, picker and drop-down in this row an accessible name.
+    for (const n of nodes) {
+      const controls = [];
+      if (n?.matches?.('input, select, textarea')) controls.push(n);
+      if (n?.querySelectorAll) controls.push(...n.querySelectorAll('input:not([type="hidden"]), select, textarea'));
+      for (const c of controls) {
+        if (!c.getAttribute('aria-label') && !c.labels?.length) c.setAttribute('aria-label', label);
+      }
+    }
     parent.append(r);
     return r;
   };
@@ -80,12 +89,6 @@ function renderSettings(container, ctx) {
     s.onchange = () => { obj[key] = s.value; after(); apply(); };
     row(parent, label, s);
     return s;
-  };
-  const colour = (parent, label, obj, key) => {
-    const c = el('input');
-    c.type = 'color'; c.value = obj[key];
-    c.oninput = () => { obj[key] = c.value; apply(); };
-    row(parent, label, c);
   };
   // a select of presets plus "Custom…", with a colour picker that appears for the custom choice
   const colourChoice = (parent, label, obj, key, presets) => {
@@ -171,33 +174,10 @@ function renderSettings(container, ctx) {
   };
   ap.append(fontPrev, fontExtras, fontNote);
   syncFont();
-  colour(ap, 'Accent colour', A(), 'accent');
-  ap.append(el('p', 'set-desc', 'Used with the built-in colours. When you build a palette in the Colours tab, the accent comes from the palette.'));
   slider(ap, 'Font size', A(), 'fontSize', [11, 22], v => `${v}px`);
   slider(ap, 'Scale (whole interface)', A(), 'scale', [70, 150, 5], v => `${v}%`, () => {}, { onRelease: true });
   slider(ap, 'Corner roundness', A(), 'radius', [0, 24], v => `${v}px`);
   select(ap, 'Spacing', A(), 'density', [['compact', 'Compact'], ['normal', 'Normal'], ['relaxed', 'Relaxed']]);
-  // News feed width: preset that the news column clamps to, applied as --news-feed-max-width.
-  const NFW_PRESETS = [['compact', 'Compact (650px)'], ['comfortable', 'Comfortable (740px)'], ['wide', 'Wide (920px)'], ['full', 'Full (100%)']];
-  const nfwRow = el('div', 'set-row set-segmented-row');
-  nfwRow.append(el('span', '', 'News feed width'));
-  const pills = el('div', 'set-segmented');
-  const syncNfwPills = () => {
-    for (const pill of pills.querySelectorAll('.seg-opt')) {
-      pill.classList.toggle('seg-active', !!pill.querySelector('input')?.checked);
-    }
-  };
-  for (const [value, text] of NFW_PRESETS) {
-    const box = el('input');
-    box.type = 'radio'; box.name = 'newsFeedWidth'; box.value = value;
-    box.checked = A().newsFeedWidth === value;
-    box.onchange = () => { A().newsFeedWidth = value; apply(); syncNfwPills(); };
-    const pill = el('label', 'seg-opt' + (box.checked ? ' seg-active' : ''));
-    pill.append(box, el('span', '', text));
-    pills.append(pill);
-  }
-  nfwRow.append(pills);
-  ap.append(nfwRow);
   const highlightSubject = el('input', '', A().highlightSubject);
   highlightSubject.placeholder = 'e.g. PE, Music';
   highlightSubject.maxLength = 100;
@@ -215,7 +195,7 @@ function renderSettings(container, ctx) {
 
   // ---- colours ----
   buildTab = 'colours';
-  const colours = buildColoursTab({ section, row, apply, A, button, goTab: id => showTab(id) });
+  const colours = buildColoursTab({ section, apply, A, button, goTab: id => showTab(id) });
   settings.onPalette = () => colours.redraw();            // the image's colours finished loading
 
   // ---- pages ----
@@ -231,6 +211,11 @@ function renderSettings(container, ctx) {
   slider(pg, 'Page margins', A(), 'pageMargin', [0, 48], v => `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
   slider(pg, 'Page gap', A(), 'pageGap', [0, 48], v => `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
   slider(pg, 'Max page width (0 = unlimited)', A(), 'pageMaxWidth', [0, 2000, 20], v => v === 0 ? 'Unlimited' : `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
+
+  // ---- page specific settings ----
+  const ps = section('Page specific settings', 'Settings that change one page only.');
+  slider(ps, 'News feed / Chronicle split', A(), 'newsSplit', [20, 80], v => `${v} / ${100 - v}`);
+  ps.append(el('p', 'set-desc', 'On the News feed page, the news feed and the Chronicle share one row. The first number is the news feed share and the second is the Chronicle share: 50 / 50 gives equal width, 70 / 30 gives the news feed 70%.'));
 
   // ---- motion & effects ----
   buildTab = 'motion';
@@ -453,6 +438,102 @@ function renderSettings(container, ctx) {
   buildTab = 'layout';
   const sb = section('Sidebar', 'Hide pages you never use. Hidden pages stay reachable from More, the page search and the command palette. Settings always stays — it lives in the Customise drawer.');
   toggle(sb, 'Collapse the sidebar to icons (more room for content)', settings.nav, 'collapsed');
+
+  // Quick actions: small shortcut buttons at the top of the sidebar (hidden in Studio, Dock and mobile layouts).
+  sb.append(el('h4', 'group-label', 'Quick actions'),
+    el('p', 'set-desc', `Shortcut buttons at the top of the sidebar. Pick up to ${typeof NAV_QUICK_MAX === 'number' ? NAV_QUICK_MAX : 6}. They are hidden in the Studio, Dock and mobile layouts so those stay clean.`));
+  const quickChecks = el('div', 'set-checks');
+  const drawQuickChecks = () => {
+    if (typeof NAV_QUICK_ACTIONS === 'undefined') return;
+    const max = typeof NAV_QUICK_MAX === 'number' ? NAV_QUICK_MAX : 6;
+    quickChecks.replaceChildren(...NAV_QUICK_ACTIONS.map(act => {
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = settings.nav.quick.includes(act.id);
+      box.disabled = !box.checked && settings.nav.quick.length >= max;
+      box.onchange = () => {
+        const next = new Set(settings.nav.quick);
+        if (box.checked) next.add(act.id); else next.delete(act.id);
+        // keep the registry order so the sidebar always reads the same way
+        settings.nav.quick = NAV_QUICK_ACTIONS.map(a => a.id).filter(id => next.has(id));
+        apply(); drawQuickChecks();
+      };
+      const l = el('label', 'row check');
+      l.append(box, el('span', '', act.label));
+      return l;
+    }));
+  };
+  drawQuickChecks();
+  sb.append(quickChecks);
+
+  // Pinned pages: up to 3 pages at the top of the sidebar, with drag (or arrow) reordering.
+  sb.append(el('h4', 'group-label', 'Pinned pages'),
+    el('p', 'set-desc', `Pin up to ${typeof NAV_PINNED_MAX === 'number' ? NAV_PINNED_MAX : 3} pages at the top of the sidebar. Drag the grip handle or use the arrows to reorder them. The rest of the sidebar keeps its groups.`));
+  const pinChecks = el('div', 'set-checks');
+  const pinnedRows = el('div', 'nav-order-list pinned-order-list');
+  const pinViews = (ctx?.views ?? []).filter(v => v.id !== 'settings');
+  const pinLabels = Object.fromEntries(pinViews.map(v => [v.id, v.label]));
+  const syncPinned = (next, redrawRows = true) => {
+    settings.nav.pinned = next.slice(0, typeof NAV_PINNED_MAX === 'number' ? NAV_PINNED_MAX : 3);
+    apply(); drawPinChecks(); if (redrawRows) drawPinnedRows();
+  };
+  const drawPinChecks = () => {
+    const max = typeof NAV_PINNED_MAX === 'number' ? NAV_PINNED_MAX : 3;
+    pinChecks.replaceChildren(...pinViews.map(v => {
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = settings.nav.pinned.includes(v.id);
+      box.disabled = !box.checked && settings.nav.pinned.length >= max;
+      box.onchange = () => {
+        const next = settings.nav.pinned.filter(id => id !== v.id);
+        if (box.checked) next.push(v.id);
+        syncPinned(next);
+      };
+      const l = el('label', 'row check');
+      l.append(box, el('span', '', v.label));
+      return l;
+    }));
+  };
+  const drawPinnedRows = () => {
+    const rows = settings.nav.pinned.map((id, index) => {
+      const label = pinLabels[id] ?? id;
+      const item = el('div', 'nav-order-row pinned-order-row');
+      item.dataset.id = id;
+      const grip = el('button', 'btn small pin-drag');
+      grip.append(iconNode('grip'));
+      grip.type = 'button'; grip.title = `Drag ${label} to reorder`; grip.setAttribute('aria-label', `Drag ${label} to reorder`);
+      const up = el('button', 'btn small'); up.append(iconNode('up')); up.type = 'button'; up.title = `Move ${label} up`; up.disabled = index === 0;
+      const down = el('button', 'btn small'); down.append(iconNode('down')); down.type = 'button'; down.title = `Move ${label} down`; down.disabled = index === settings.nav.pinned.length - 1;
+      const move = delta => {
+        const to = index + delta;
+        if (to < 0 || to >= settings.nav.pinned.length) return;
+        const next = [...settings.nav.pinned];
+        [next[index], next[to]] = [next[to], next[index]];
+        syncPinned(next);
+      };
+      up.onclick = () => move(-1); down.onclick = () => move(1);
+      grip.addEventListener('pointerdown', e => {
+        if (settings.nav.pinned.length < 2) return;
+        startReorder(e, item, {
+          container: pinnedRows,
+          items: () => [...pinnedRows.querySelectorAll('.pinned-order-row[data-id]')],
+          scroller: root.querySelector('.main'),
+          onDone: () => {
+            const next = [...pinnedRows.querySelectorAll('.pinned-order-row[data-id]')].map(n => n.dataset.id);
+            settings.nav.pinned = next.slice(0, typeof NAV_PINNED_MAX === 'number' ? NAV_PINNED_MAX : 3);
+            apply(); drawPinChecks();
+            setTimeout(drawPinnedRows, 230);          // after the glide settles, refresh the arrow states
+          },
+        });
+      });
+      item.append(grip, el('span', '', label), up, down);
+      return item;
+    });
+    pinnedRows.replaceChildren(...(rows.length ? rows : [el('p', 'status', 'No pinned pages yet. Tick pages above to pin them.')]));
+  };
+  drawPinChecks(); drawPinnedRows();
+  sb.append(pinChecks, pinnedRows);
+
   const navChecks = el('div', 'set-checks');
   for (const v of ctx?.views ?? []) {
     if (v.id === 'settings') continue;                 // Settings lives in the Customise drawer
@@ -477,8 +558,8 @@ function renderSettings(container, ctx) {
     navOrderRows.replaceChildren(...settings.nav.order.map((id, index) => {
       const label = labels[id] ?? id;
       const item = el('div', 'nav-order-row');
-      const up = el('button', 'btn small', '↑'); up.type = 'button'; up.title = `Move ${label} up`; up.disabled = index === 0;
-      const down = el('button', 'btn small', '↓'); down.type = 'button'; down.title = `Move ${label} down`; down.disabled = index === settings.nav.order.length - 1;
+      const up = el('button', 'btn small'); up.append(iconNode('up')); up.type = 'button'; up.title = `Move ${label} up`; up.disabled = index === 0;
+      const down = el('button', 'btn small'); down.append(iconNode('down')); down.type = 'button'; down.title = `Move ${label} down`; down.disabled = index === settings.nav.order.length - 1;
       const move = delta => {
         const to = index + delta;
         if (to < 0 || to >= settings.nav.order.length) return;
@@ -505,7 +586,7 @@ function renderSettings(container, ctx) {
     const cur = custom.subjects[key] ?? {}, seen = subjectsSeen.get(key) ?? {};
     const r = el('div', 'subj-row' + (cur.hide ? ' hiding' : ''));
     const nick = el('input');
-    nick.type = 'text'; nick.value = cur.nick ?? ''; nick.placeholder = 'Nickname';
+    nick.type = 'text'; nick.value = cur.nick ?? ''; nick.placeholder = 'Nickname'; nick.setAttribute('aria-label', 'Teacher nickname');
     for (const t of ['keydown', 'keyup', 'keypress']) nick.addEventListener(t, e => e.stopPropagation());
     const bgc = el('input'); bgc.type = 'color'; bgc.value = toHex(cur.bg ?? seen.bg ?? '#888888'); bgc.title = 'Card colour';
     const fgc = el('input'); fgc.type = 'color'; fgc.value = toHex(cur.fg ?? seen.fg ?? '#888888'); fgc.title = 'Accent colour';
@@ -542,7 +623,9 @@ function renderSettings(container, ctx) {
   if (!statusSeen.size) dg.append(el('p', 'status', 'Nothing seen yet. Open Home first.'));
   else {
     const table = el('table', 'diag');
-    table.append(Object.assign(document.createElement('tr'), { innerHTML: '<th>Type: status</th><th>Example</th>' }));
+    const headRow = el('tr');
+    headRow.append(el('th', '', 'Type: status'), el('th', '', 'Example'));
+    table.append(headRow);
     for (const [k, example] of statusSeen) {
       const tr = document.createElement('tr');
       tr.append(Object.assign(document.createElement('td'), { textContent: k }), Object.assign(document.createElement('td'), { textContent: example }));
@@ -552,18 +635,27 @@ function renderSettings(container, ctx) {
   }
 
   // ---- demo mode ----
-  const dm = section('Demo mode', 'Replace every Compass service answer with placeholder data, so you can debug or take screenshots without any real student data. Reload the page after switching it.', { wide: true });
+  const dm = section('Demo mode', 'Replace every Compass service answer with placeholder data, so you can debug or take screenshots without any real student data. Takes effect straight away.', { wide: true });
   const demoBox = el('input'); demoBox.type = 'checkbox'; demoBox.checked = !!settings.advanced?.demo;
   const demoLbl = el('label', 'row check');
   demoLbl.append(demoBox, el('span', '', 'Demo mode (placeholder data)'));
   const demoWarn = el('p', 'status', 'Placeholder data replaces every Compass service answer — feeds, timetable, tasks, staff, reports, attendance and the documentation tree will all show sample data.');
+  // Demo mode swaps the data source, so every cached Compass answer and search index must go.
+  const clearDataCaches = () => {
+    try { if (typeof clearApiCaches === 'function') clearApiCaches(); } catch { /* ignore */ }
+    try { if (typeof searchSourceCache !== 'undefined') searchSourceCache.clear(); } catch { /* ignore */ }
+    try { if (typeof svcCache !== 'undefined') svcCache.clear(); } catch { /* ignore */ }
+    try { if (typeof chronicleCache !== 'undefined') { chronicleCache = null; chronicleCacheAt = 0; } } catch { /* ignore */ }
+  };
   const applyDemo = () => {
     if (demoBox.checked) enableDemoMode(); else disableDemoMode();
+    clearDataCaches();
   };
   demoBox.onchange = async () => {
     settings.advanced.demo = demoBox.checked;
     await saveSettings({ now: true });
     applyDemo();
+    settings.onViewChange?.();                     // redraw the page with the new data source
     demoWarn.textContent = demoBox.checked
       ? 'Demo mode is on — every Compass service answer is now placeholder data.'
       : 'Demo mode is off — real Compass service answers are used again.';
@@ -633,9 +725,12 @@ function renderSettings(container, ctx) {
     clearTimeout(armed); armed = 0;
     resetSettings();
     await clearBgImage();
+    if (typeof disableDemoMode === 'function') disableDemoMode();
+    clearDataCaches();
     settings.onChange?.();
+    settings.onViewChange?.();
     applyBackground(root);
-    ctx?.show?.('settings');                               // rebuild the page with the defaults
+    ctx?.rebuild?.();                                      // rebuild the drawer with the defaults, keeping it open
   });
   rs.append(el('p', 'set-desc', 'Nicknames, subject colours and the home layout are kept.'), resetBtn);
 

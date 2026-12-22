@@ -8,7 +8,7 @@ const PAL_TINTS = [
 ];
 
 const PAL_MODES = [
-  ['off', 'Built-in colours', 'The standard light and dark colours, with the accent colour you pick in Appearance.'],
+  ['off', 'Built-in colours', 'The standard light and dark colours.'],
   ['image', 'From my background image', 'Finds the colours in your wallpaper and builds the whole palette around one of them.'],
   ['colour', 'From one colour', 'You choose a colour, and the palette is built around it.'],
   ['custom', 'Fully custom', 'You choose every colour yourself, for light and for dark.'],
@@ -56,7 +56,7 @@ function palHexField(obj, key, apply) {
 // shows or hides a section that only applies to some options (settings-ui's tab logic honours data-off)
 const palSectionVisible = (card, on) => { card.dataset.off = on ? '' : '1'; card.hidden = !on || card.dataset.tab !== settingsUi.tab; };
 
-function buildColoursTab({ section, row, apply, A, button, goTab }) {
+function buildColoursTab({ section, apply, A, button, goTab }) {
   const P = () => A().palette;
   const src = section('Where the colours come from', 'Pick a source. Everything in the interface, including the accent, follows it.');
   const sch = section('Colour scheme', 'How the palette is built from the colour. Each preview shows the light theme on the left and the dark theme on the right.');
@@ -72,7 +72,7 @@ function buildColoursTab({ section, row, apply, A, button, goTab }) {
     if (p.mode === 'colour') return p.seedColour;
     const s = palState.seeds;
     if (p.mode === 'image' && s) return HEX.test(p.seed) ? p.seed : p.seed === 'common' ? s.common : s.vivid;
-    return A().accent;
+    return PAL_BASE.light.accent;
   };
 
   function drawSource() {

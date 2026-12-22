@@ -37,7 +37,9 @@ function palOklabToLinRgb(L, a, b) {
 }
 const palOklch = hex => {
   const [L, a, b] = palRgbToOklab(...palHexToRgb(hex));
-  return { L, C: Math.hypot(a, b), h: ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360 };
+  let C = Math.hypot(a, b), h = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+  if (C < 0.0005) { C = 0; h = 0; }                       // white, black and grey have no hue
+  return { L, C, h };
 };
 // OKLCH -> #rrggbb. Colours outside the screen's range lose chroma (not lightness) until they fit.
 function palHex({ L, C, h }) {
@@ -49,7 +51,7 @@ function palHex({ L, C, h }) {
     for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (fits(at(mid))) lo = mid; else hi = mid; }
     rgb = at(lo);
   }
-  return '#' + rgb.map(v => Math.round(Math.min(1, Math.max(0, palFromLin(Math.min(1, Math.max(0, v))))) * 255).toString(16).padStart(2, '0')).join('');
+  return '#' + rgb.map(v => Math.round(palFromLin(Math.min(1, Math.max(0, v))) * 255).toString(16).padStart(2, '0')).join('');
 }
 const palLum = hex => { const [r, g, b] = palHexToRgb(hex).map(palToLin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const palContrast = (a, b) => { const [x, y] = [palLum(a), palLum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
@@ -150,88 +152,104 @@ function palEnsureSeeds(onReady) {
 
 // ---------- schemes ----------
 // Each scheme turns the seed colour (hue h, chroma c) into three accent colours (p, s, t) and a tinted neutral (n).
-// `floor` keeps the second and third accent from fading to grey; the quiet schemes turn it off.
-const palC = (c, lo, hi) => Math.min(hi, Math.max(lo, c));
+// The seed's chroma sets how colourful the result is, so a white, black or grey seed gives a neutral palette.
+const palSat = c => Math.min(1, c / 0.12);
 const PAL_SCHEMES = [
   {
     id: 'materialYou', name: 'Material You',
     blurb: "Android's dynamic colour: a confident accent from your wallpaper, a softer partner colour and gently tinted surfaces.",
-    make: (h, c) => ({ p: { h, c: palC(c, 0.1, 0.15) }, s: { h, c: 0.05 }, t: { h: h + 60, c: 0.09 }, n: { h, c: 0.012 } }),
+    make: (h, c, sat) => ({ p: { h, c: Math.min(0.15, c) }, s: { h, c: 0.05 * sat }, t: { h: h + 60, c: 0.09 * sat }, n: { h, c: 0.012 * sat } }),
   },
   {
     id: 'tonalSpot', name: 'Tonal spot',
     blurb: 'The calm version: a mid-strength accent and quiet, slightly tinted surfaces. Easy to live with all day.',
-    make: (h) => ({ p: { h, c: 0.105 }, s: { h, c: 0.04 }, t: { h: h + 60, c: 0.07 }, n: { h, c: 0.008 } }),
+    make: (h, c, sat) => ({ p: { h, c: 0.105 * sat }, s: { h, c: 0.04 * sat }, t: { h: h + 60, c: 0.07 * sat }, n: { h, c: 0.008 * sat } }),
   },
   {
     id: 'vibrant', name: 'Vibrant',
     blurb: 'Turns the colour up: a punchy accent and lively, colourful surfaces.',
-    make: (h) => ({ p: { h, c: 0.2 }, s: { h: h + 20, c: 0.1 }, t: { h: h + 60, c: 0.14 }, n: { h, c: 0.024 } }),
+    make: (h, c, sat) => ({ p: { h, c: 0.2 * sat }, s: { h: h + 20, c: 0.1 * sat }, t: { h: h + 60, c: 0.14 * sat }, n: { h, c: 0.024 * sat } }),
   },
   {
     id: 'expressive', name: 'Expressive',
     blurb: 'Moves the hues away from the wallpaper for a playful, unexpected mix.',
-    make: (h) => ({ p: { h: h + 240, c: 0.14 }, s: { h: h + 15, c: 0.07 }, t: { h: h + 135, c: 0.12 }, n: { h: h + 15, c: 0.016 } }),
+    make: (h, c, sat) => ({ p: { h: h + 240, c: 0.14 * sat }, s: { h: h + 15, c: 0.07 * sat }, t: { h: h + 135, c: 0.12 * sat }, n: { h: h + 15, c: 0.016 * sat } }),
   },
   {
     id: 'faithful', name: 'Faithful',
     blurb: "Keeps the wallpaper's own colour and richness as the accent, so the interface looks like the picture.",
-    make: (h, c) => ({ p: { h, c: palC(c, 0.06, 0.24) }, s: { h, c: c * 0.35 }, t: { h: h + 30, c: c * 0.6 }, n: { h, c: 0.012 } }),
+    make: (h, c, sat) => ({ p: { h, c: Math.min(0.24, c) }, s: { h, c: c * 0.35 }, t: { h: h + 30, c: c * 0.6 }, n: { h, c: 0.012 * sat } }),
   },
   {
-    id: 'neutral', name: 'Neutral', floor: 0,
+    id: 'neutral', name: 'Neutral',
     blurb: 'Almost grey, with only a hint of the wallpaper. The accent stays quiet.',
-    make: (h) => ({ p: { h, c: 0.045 }, s: { h, c: 0.02 }, t: { h: h + 60, c: 0.03 }, n: { h, c: 0.004 } }),
+    make: (h, c, sat) => ({ p: { h, c: 0.045 * sat }, s: { h, c: 0.02 * sat }, t: { h: h + 60, c: 0.03 * sat }, n: { h, c: 0.004 * sat } }),
   },
   {
-    id: 'monochrome', name: 'Monochrome', floor: 0,
+    id: 'monochrome', name: 'Monochrome',
     blurb: 'Pure black, white and grey. Nothing but light and dark.',
-    make: (h) => ({ p: { h, c: 0 }, s: { h, c: 0 }, t: { h, c: 0 }, n: { h, c: 0 } }),
+    make: h => ({ p: { h, c: 0 }, s: { h, c: 0 }, t: { h, c: 0 }, n: { h, c: 0 } }),
   },
   {
     id: 'analogous', name: 'Analogous',
     blurb: 'Neighbouring colours on the wheel (about 30 degrees either side). Calm and cohesive.',
-    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h - 30, c: 0.11 }, t: { h: h + 30, c: 0.11 }, n: { h, c: 0.01 } }),
+    make: (h, c, sat) => ({ p: { h, c: Math.min(0.17, c) }, s: { h: h - 30, c: 0.11 * sat }, t: { h: h + 30, c: 0.11 * sat }, n: { h, c: 0.01 * sat } }),
   },
   {
     id: 'complementary', name: 'Complementary',
     blurb: 'Pairs the accent with the colour directly opposite it. The strongest contrast.',
-    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h + 180, c: 0.12 }, t: { h: h + 180, c: 0.07 }, n: { h, c: 0.01 } }),
+    make: (h, c, sat) => ({ p: { h, c: Math.min(0.17, c) }, s: { h: h + 180, c: 0.12 * sat }, t: { h: h + 180, c: 0.07 * sat }, n: { h, c: 0.01 * sat } }),
   },
   {
     id: 'splitComplementary', name: 'Split-complementary',
     blurb: 'Uses the two colours either side of the opposite one. Strong contrast with less tension.',
-    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h + 150, c: 0.11 }, t: { h: h + 210, c: 0.11 }, n: { h, c: 0.01 } }),
+    make: (h, c, sat) => ({ p: { h, c: Math.min(0.17, c) }, s: { h: h + 150, c: 0.11 * sat }, t: { h: h + 210, c: 0.11 * sat }, n: { h, c: 0.01 * sat } }),
   },
   {
     id: 'triadic', name: 'Triadic',
     blurb: 'Three colours spaced evenly around the wheel. Balanced and colourful.',
-    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h + 120, c: 0.11 }, t: { h: h + 240, c: 0.11 }, n: { h, c: 0.01 } }),
+    make: (h, c, sat) => ({ p: { h, c: Math.min(0.17, c) }, s: { h: h + 120, c: 0.11 * sat }, t: { h: h + 240, c: 0.11 * sat }, n: { h, c: 0.01 * sat } }),
   },
   {
     id: 'tetradic', name: 'Tetradic',
     blurb: 'Four colours in a square on the wheel (90 degrees apart). Rich, with the most variety.',
-    make: (h, c) => ({ p: { h, c: palC(c, 0.09, 0.17) }, s: { h: h + 90, c: 0.11 }, t: { h: h + 180, c: 0.11 }, n: { h: h + 270, c: 0.01 } }),
+    make: (h, c, sat) => ({ p: { h, c: Math.min(0.17, c) }, s: { h: h + 90, c: 0.11 * sat }, t: { h: h + 180, c: 0.11 * sat }, n: { h: h + 270, c: 0.01 * sat } }),
   },
 ];
 
-// One theme's colours from the scheme's roles. Lightness is fixed per role, so text always reads on its background.
-function palTheme(spec, dark, floor) {
-  const o = (r, L, mul = 1, min = 0) => palHex({ L, C: Math.max(r.c * mul, min), h: palHue(r.h) });
+// One theme's colours from the scheme's roles. Light/dark mode alone sets the surfaces; the seed's lightness
+// only moves the accent colours, so a pale seed and a deep seed stay visibly different without greying light
+// or dark mode.
+function palTheme(spec, dark, seedL) {
+  const o = (r, L, mul = 1) => palHex({ L, C: r.c * mul, h: palHue(r.h) });
   const { p, s, t, n } = spec;
-  const t1 = dark
-    ? { bg: o(n, 0.165, 1), card: o(n, 0.215, 1.5), text: o(n, 0.93, 1), muted: o(n, 0.72, 2.2), line: o(n, 0.32, 1.8), accent: o(p, 0.76, 1, floor ? 0.04 : 0), accent2: o(t, 0.74, 1, floor), accent3: o(s, 0.74, 1, floor) }
-    : { bg: o(n, 0.985, 0.6), card: o(n, 0.955, 1.2), text: o(n, 0.21, 1.2), muted: o(n, 0.5, 2.4), line: o(n, 0.89, 1.4), accent: o(p, 0.46, 1, floor ? 0.04 : 0), accent2: o(t, 0.56, 1, floor), accent3: o(s, 0.56, 1, floor) };
-  return t1;
+  const b = Math.max(-1, Math.min(1, (seedL - 0.56) / 0.28));
+  const accL = dark ? 0.76 + b * 0.1 : 0.44 + b * 0.075;
+  const acc2L = dark ? 0.74 + b * 0.1 : 0.54 + b * 0.075;
+  return {
+    bg: o(n, dark ? 0.175 : 1, dark ? 1 : 0.6),
+    card: o(n, dark ? 0.227 : 0.99, dark ? 1.5 : 1.2),
+    text: o(n, dark ? 0.93 : 0.21, dark ? 1 : 1.2),
+    muted: o(n, dark ? 0.735 : 0.51, dark ? 2.2 : 2.4),
+    line: o(n, dark ? 0.33 : 0.905, dark ? 1.8 : 1.4),
+    accent: o(p, accL), accent2: o(t, acc2L), accent3: o(s, acc2L),
+  };
 }
 
-// seedHex + scheme id -> { light, dark }
+// seedHex + scheme id -> { light, dark }. Keep recent results: the Colours tab redraws every scheme for the same seed.
+const palCache = new Map();
+const PAL_CACHE_MAX = 240;
 function palBuild(seedHex, schemeId) {
   const scheme = PAL_SCHEMES.find(s => s.id === schemeId) ?? PAL_SCHEMES[0];
-  const { h, C } = palOklch(HEX.test(seedHex) ? seedHex : PAL_BASE.light.accent);
-  const spec = scheme.make(h, C);
-  const floor = scheme.floor ?? 0.07;
-  return { light: palTheme(spec, false, floor), dark: palTheme(spec, true, floor) };
+  const seed = (HEX.test(seedHex) ? seedHex : PAL_BASE.light.accent).toLowerCase();
+  const key = `${seed}|${scheme.id}`;
+  if (palCache.has(key)) return palCache.get(key);
+  const { L, h, C } = palOklch(seed);
+  const spec = scheme.make(h, C, palSat(C));
+  const built = { light: palTheme(spec, false, L), dark: palTheme(spec, true, L) };
+  if (palCache.size >= PAL_CACHE_MAX) palCache.delete(palCache.keys().next().value);
+  palCache.set(key, built);
+  return built;
 }
 
 // ---------- what the settings say ----------

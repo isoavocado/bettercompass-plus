@@ -2,7 +2,7 @@
 // Read them anywhere as settings.<section>.<key>; every value is validated on load.
 const SETTINGS_DEFAULT = {
   appearance: {
-    theme: 'auto', accent: '#2951a5', fontSize: 14, scale: 100, radius: 12, density: 'normal',
+    theme: 'auto', fontSize: 14, scale: 100, radius: 12, density: 'normal',
     bgBlur: 0,                 // px, blur of the background image
     bgDim: 0,                  // %, darkening over the background image
     layout: 'classic',         // classic (sidebar) | studio (top bar, fluid) | dock (nav along the bottom)
@@ -17,9 +17,9 @@ const SETTINGS_DEFAULT = {
     listColumns: 'auto',       // auto | 1 | 2 | 3  (tasks, staff, locations)
     rawMarkup: false,          // show the raw HTML of news posts, task descriptions and lesson plans instead of formatting it
     highlightSubject: '',      // subject to highlight on timetable pages (name match)
-    newsFeedWidth: 'comfortable', // compact | comfortable | wide | full
-    // Colours: off = the built-in colours + the accent below; image = built from the background image; colour = built from one
-    // colour; custom = every colour chosen by hand. See palette.js.
+    newsSplit: 50,             // % of the news page row given to the news feed (rest goes to the Chronicle)
+    // Colours: off = the built-in colours; image = built from the background image; colour = built from one colour;
+    // custom = every colour chosen by hand. See palette.js.
     palette: {
       mode: 'off',             // off | image | colour | custom
       scheme: 'materialYou',   // see PAL_SCHEMES
@@ -86,27 +86,41 @@ const SETTINGS_DEFAULT = {
     cancelled: 'grey',         // grey | hide | normal
     tint: 35,                  // card colour strength, %
   },
-  nav: { hidden: [], collapsed: false, order: [], width: 232 },   // visibility, icon-only rail, pinned-page order, sidebar width in px
+  // hidden pages, icon-only rail, page order, sidebar width, quick-action ids, pinned page ids
+  // Health check is hidden by default; it stays available from More, search and the command palette.
+  nav: { hidden: ['health'], collapsed: false, order: [], width: 232, quick: ['search', 'timetable', 'tasks', 'notifications'], pinned: [] },
   sound: {
     on: false, volume: 40, pack: 'soft',          // soft | retro | none; per-effect switches below
     effects: { click: true, nav: true, window: true, toggle: true, expand: true, success: true, error: true, notify: true },
     custom: false,                                 // play the uploaded file instead of the synth for every effect
+  },
+  // Search and command palette filters. The on/off lists store only what is switched off, so new content types
+  // and pages are searched by default.
+  search: {
+    titles: true,                                  // match titles, names, subjects and authors
+    details: true,                                 // match details: task instructions, news posts, chronicle entries, event info
+    commands: true,                                // command palette actions and preferences
+    sourcesOff: [],                                // content source ids hidden from search (see SEARCH_SOURCES)
+    pagesOff: [],                                  // page ids hidden from page results
   },
   advanced: {
     demo: false,                                   // demo mode: every Compass service answers with placeholder data (see demo.js)
   },
 };
 
+// Content sources that search can look through (their ids match SEARCH_SOURCES in search.js).
+const SEARCH_SOURCE_IDS = ['tasks', 'events', 'news', 'chronicle', 'classes', 'reports', 'staff', 'rooms', 'docs', 'lessons'];
+
 const clone = o => JSON.parse(JSON.stringify(o));
 const settings = clone(SETTINGS_DEFAULT);
 settings.onChange = null;      // set by main.js
-const NAV_VIEW_ORDER = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'changelog', 'settings'];
+const NAV_VIEW_ORDER = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'health', 'changelog', 'settings'];
 const NAV_VIEW_IDS = new Set(NAV_VIEW_ORDER);
 
 const SETTING_LIMITS = {
   fontSize: [11, 22], scale: [70, 150], radius: [0, 24],
   pxPerHour: [30, 240], minPxPerHour: [20, 120], startHour: [0, 23], endHour: [1, 24],
-  minGapMin: [5, 60], tint: [0, 100], navWidth: [160, 420],
+  minGapMin: [5, 60], tint: [0, 100], navWidth: [160, 420], newsSplit: [20, 80],
   bgBlur: [0, 40], bgDim: [0, 80],
   pageMargin: [0, 48], pageGap: [0, 48], pageMaxWidth: [0, 2000],
 };
@@ -171,7 +185,6 @@ function sanitiseSettings(raw) {
 
   const a = raw.appearance ?? {}, A = out.appearance;
   A.theme = oneOf(a.theme, ['auto', 'light', 'dark'], A.theme);
-  A.accent = /^#[0-9a-f]{6}$/i.test(a.accent) ? a.accent : A.accent;
   A.fontSize = num(a.fontSize, 'fontSize', A.fontSize);
   A.scale = num(a.scale, 'scale', A.scale);
   A.radius = num(a.radius, 'radius', A.radius);
@@ -186,7 +199,7 @@ function sanitiseSettings(raw) {
   A.listColumns = oneOf(String(a.listColumns), ['auto', '1', '2', '3'], A.listColumns);
   A.rawMarkup = bool(a.rawMarkup, A.rawMarkup);
   A.highlightSubject = typeof a.highlightSubject === 'string' ? a.highlightSubject.slice(0, 100) : A.highlightSubject;
-  A.newsFeedWidth = oneOf(a.newsFeedWidth, ['compact', 'comfortable', 'wide', 'full'], A.newsFeedWidth);
+  A.newsSplit = num(a.newsSplit, 'newsSplit', A.newsSplit);
   A.pageMargin = num(a.pageMargin, 'pageMargin', A.pageMargin);
   A.pageGap = num(a.pageGap, 'pageGap', A.pageGap);
   A.pageMaxWidth = num(a.pageMaxWidth, 'pageMaxWidth', A.pageMaxWidth);
@@ -194,6 +207,13 @@ function sanitiseSettings(raw) {
   sanitiseObj(a.border, A.border, BORDER_SCHEMA);
   sanitiseObj(a.palette, A.palette, PALETTE_SCHEMA);
   sanitiseObj(raw.sound ?? {}, out.sound, SOUND_SCHEMA);
+  const sr = raw.search && typeof raw.search === 'object' ? raw.search : {}, S = out.search;
+  S.titles = bool(sr.titles, S.titles);
+  S.details = bool(sr.details, S.details);
+  S.commands = bool(sr.commands, S.commands);
+  const idList = (v, allowed) => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && allowed.includes(x)))];
+  S.sourcesOff = idList(sr.sourcesOff, SEARCH_SOURCE_IDS);
+  S.pagesOff = idList(sr.pagesOff, NAV_VIEW_ORDER.filter(id => id !== 'settings'));
   A.customCss = typeof a.customCss === 'string' ? a.customCss.slice(0, 20000) : '';
   let lq = a.liquid ?? {};
   if (!('overlayOpacity' in lq) && ('level' in lq || a.panelOpacity != null || a.panelBlur != null)) {   // from v0.20 / v0.21
@@ -235,13 +255,23 @@ function sanitiseSettings(raw) {
   // 'home' can be hidden like any other page (the logo still leads there); 'settings' cannot, because it
   // lives in the Customise drawer rather than in the navigation.
   out.nav.hidden = Array.isArray(raw.nav?.hidden)
-    ? [...new Set(raw.nav.hidden.filter(x => NAV_VIEW_IDS.has(x) && x !== 'settings'))] : [];
+    ? [...new Set(raw.nav.hidden.filter(x => NAV_VIEW_IDS.has(x) && x !== 'settings'))] : [...SETTINGS_DEFAULT.nav.hidden];
   out.nav.collapsed = !!raw.nav?.collapsed;
   // Preserve the user's saved prefix, then append pages omitted by an older or partial order.
   const savedOrder = Array.isArray(raw.nav?.order)
     ? raw.nav.order.filter(x => NAV_VIEW_IDS.has(x)) : [];
   out.nav.order = [...new Set([...savedOrder, ...NAV_VIEW_ORDER])];
   out.nav.width = num(raw.nav?.width, 'navWidth', out.nav.width);
+  // Quick actions: known ids only, in the saved order, up to NAV_QUICK_MAX.
+  const quickIds = typeof NAV_QUICK_IDS !== 'undefined' ? NAV_QUICK_IDS : new Set(SETTINGS_DEFAULT.nav.quick);
+  const quickMax = typeof NAV_QUICK_MAX === 'number' ? NAV_QUICK_MAX : 6;
+  out.nav.quick = Array.isArray(raw.nav?.quick)
+    ? [...new Set(raw.nav.quick.filter(x => typeof x === 'string' && quickIds.has(x)))].slice(0, quickMax)
+    : [...SETTINGS_DEFAULT.nav.quick];
+  // Pinned pages: known pages only, never Settings, up to NAV_PINNED_MAX.
+  const pinnedMax = typeof NAV_PINNED_MAX === 'number' ? NAV_PINNED_MAX : 3;
+  out.nav.pinned = Array.isArray(raw.nav?.pinned)
+    ? [...new Set(raw.nav.pinned.filter(x => NAV_VIEW_IDS.has(x) && x !== 'settings'))].slice(0, pinnedMax) : [];
   out.advanced.demo = bool(raw.advanced?.demo, out.advanced.demo);
   return out;
 }
@@ -252,6 +282,7 @@ function replaceSettings(next) {
   settings.timetable = s.timetable;
   settings.nav = s.nav;
   settings.sound = s.sound;
+  settings.search = s.search;
   settings.advanced = s.advanced;
 }
 
@@ -283,6 +314,18 @@ async function loadSettings() {
     await saveSettings({ now: true });
     await markMigration('newsLayoutList').catch(() => {});
   }
+  // Health check is hidden by default. Saved settings from older versions stored every
+  // visible page, so add it once unless the user has already gone through this migration.
+  // If they show it again later, the saved list stays respected.
+  const storedSettings = settingsStore.settings;
+  if (storedSettings && typeof storedSettings === 'object' && !migrationStore.migrations?.healthHiddenDefault) {
+    const hadHealthHidden = settings.nav.hidden.includes('health');
+    if (!hadHealthHidden) {
+      settings.nav.hidden = [...settings.nav.hidden, 'health'];
+      await saveSettings({ now: true });
+    }
+    await markMigration('healthHiddenDefault').catch(() => {});
+  }
   loadFontFile();
 }
 
@@ -298,7 +341,7 @@ function saveSettings({ now = false } = {}) {
     const rev = Math.random().toString(36).slice(2);
     myRevs.add(rev);
     return Promise.resolve(browser.storage.local.set({
-      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, sound: settings.sound, advanced: settings.advanced, rev },
+      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, sound: settings.sound, search: settings.search, advanced: settings.advanced, rev },
     })).catch(() => {});
   };
   if (now) return write();
@@ -345,29 +388,20 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   on('data-glass-rows', lg && L.rows);
   on('data-glass-inner', lg && L.inner);
   on('data-glass-controls', lg && L.controls);
-  // Colours: a palette (from the image, a colour, or by hand) replaces the built-in colours and the accent
+  // Colours: a palette (from the image, a colour, or by hand) replaces the built-in colours
+  const dark = palIsDark(a);
   const pal = palResolve(a.palette);
   palHost = host;
-  Object.assign(vars, palVars(pal, palIsDark(a)));
-  if (!pal) vars['--accent'] = a.accent;
+  Object.assign(vars, palVars(pal, dark));
+  if (!pal) vars['--accent'] = PAL_BASE.light.accent;
   if (a.palette.mode === 'image' && !pal) palEnsureSeeds(() => { if (palHost) applySettingsToHost(palHost); settings.onPalette?.(); });
   vars['--lg-blur'] = L.blur + 'px';
   vars['--lg-a'] = String(L.overlayOpacity / 100);
-  let tint = null;
-  if (L.overlayColor === 'accent2') {
-    const acc = a.palette.mode !== 'off' ? (palIsDark(a) ? (palResolve(a.palette)?.dark?.accent2 ?? a.accent) : (palResolve(a.palette)?.light?.accent2 ?? a.accent)) : a.accent;
-    if (HEX.test(acc)) tint = [1, 3, 5].map(i => parseInt(acc.slice(i, i + 2), 16)).join(', ');
-  } else if (L.overlayColor === 'accent3') {
-    const acc = a.palette.mode !== 'off' ? (palIsDark(a) ? (palResolve(a.palette)?.dark?.accent3 ?? a.accent) : (palResolve(a.palette)?.light?.accent3 ?? a.accent)) : a.accent;
-    if (HEX.test(acc)) tint = [1, 3, 5].map(i => parseInt(acc.slice(i, i + 2), 16)).join(', ');
-  } else {
-    const hex = HEX.test(L.overlayColor) ? L.overlayColor : null;
-    if (hex) tint = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ');
-  }
-  vars['--lg-tint'] = tint;
+  const overlayKey = L.overlayColor === 'accent2' || L.overlayColor === 'accent3' ? L.overlayColor : null;
+  const tintHex = overlayKey ? pal?.[dark ? 'dark' : 'light']?.[overlayKey] ?? PAL_BASE.light.accent : L.overlayColor;
+  vars['--lg-tint'] = HEX.test(tintHex) ? [1, 3, 5].map(i => parseInt(tintHex.slice(i, i + 2), 16)).join(', ') : null;
 
   // What the theme actually resolves to, for the code that has to work out what is on screen.
-  const dark = palIsDark(a);
   themeColours.dark = dark;
   themeColours.bg = vars['--bg'] ?? (dark ? '#14161a' : '#ffffff');
   themeColours.card = vars['--card'] ?? (dark ? '#1e2127' : '#f5f6f8');
@@ -413,9 +447,8 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   vars['--page-margin'] = a.pageMargin + 'px';
   vars['--page-gap'] = a.pageGap + 'px';
   vars['--page-max'] = (a.pageMaxWidth > 0 ? a.pageMaxWidth + 'px' : 'none');
-  // News feed width: preset clamped to a real pixel value, or 100% for full width.
-  const feedWidth = { compact: '650px', comfortable: '740px', wide: '920px', full: '100%' }[a.newsFeedWidth] ?? '740px';
-  vars['--news-feed-max-width'] = a.newsFeedWidth === 'full' ? '100%' : feedWidth;
+  // News page: share of the row given to the news feed; the Chronicle takes the rest.
+  vars['--news-split'] = a.newsSplit + '%';
   for (const [k, v] of Object.entries(vars)) { if (v == null) host.style.removeProperty(k); else host.style.setProperty(k, v); }
   applyUserCss(host);
 }
@@ -426,7 +459,7 @@ const palIsDark = a => a.theme === 'dark' || (a.theme === 'auto' && matchMedia('
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {   // "match system" + a palette: swap halves
   if (palHost && settings.appearance.theme === 'auto' && settings.appearance.palette.mode !== 'off') applySettingsToHost(palHost);
 });
-const cleanUserCss = css => String(css ?? '').replace(/@import[^;{]*;?/gi, '').replace(/expression\s*\(/gi, '(').replace(/javascript:/gi, '').slice(0, 20000);
+const cleanUserCss = css => BC.cleanUserCss(css);
 function applyUserCss(host) {
   const root = host?.shadowRoot;
   if (!root) return;
@@ -468,7 +501,7 @@ const FONT_PRESETS = {
 const FONT_FILE_FAMILY = 'CCT Custom';
 // "Inter, Fira Sans" -> '"Inter", "Fira Sans", system-ui, sans-serif'  (anything that isn't a plain font name is dropped)
 const fontStack = custom => {
-  const names = String(custom ?? '').split(',').map(n => n.replace(/[^\w\s\-]/g, '').trim()).filter(Boolean).slice(0, 6);
+  const names = String(custom ?? '').split(',').map(n => n.replace(/[^\w\s-]/g, '').trim()).filter(Boolean).slice(0, 6);
   return names.length ? `${names.map(n => `"${n}"`).join(', ')}, system-ui, sans-serif` : FONT_PRESETS.system[1];
 };
 function fontFamilyFor(F) {
