@@ -1,6 +1,63 @@
 // Shared dialog surface for the command palette (modal) and Customise settings (side panel).
 // Lives inside the existing shadow root and restores focus to the control that opened it.
 let bcDialogSeq = 0;
+
+// ---- small bottom toast: short feedback, with an optional Undo button ----
+let undoToastNode = null, undoToastTimer = 0;
+function showUndoToast(message, onUndo = null, { ms = 7000, undoLabel = 'Undo' } = {}) {
+  const root = document.getElementById('cct-tt-host')?.shadowRoot;
+  if (!root) return null;
+  clearTimeout(undoToastTimer);
+  undoToastNode?.remove();
+  const toast = el('div', 'undo-toast');
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  const text = el('span', 'undo-toast-text', message);
+  toast.append(text);
+  const hide = () => {
+    clearTimeout(undoToastTimer);
+    undoToastTimer = 0;
+    toast.remove();
+    if (undoToastNode === toast) undoToastNode = null;
+  };
+  if (onUndo) {
+    const undo = el('button', 'btn small undo-toast-btn', undoLabel);
+    undo.type = 'button';
+    undo.onclick = () => { hide(); onUndo(); };
+    toast.append(undo);
+  }
+  const close = el('button', 'undo-toast-x');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Dismiss');
+  close.title = 'Dismiss';
+  close.append(iconNode('close'));
+  close.onclick = hide;
+  toast.append(close);
+  root.append(toast);
+  undoToastNode = toast;
+  undoToastTimer = setTimeout(hide, ms);
+  return { close: hide };
+}
+
+// Copy plain text, using the clipboard API first and a hidden text area as a fallback.
+async function bcCopyText(text) {
+  const value = String(text ?? '');
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(value); return true; }
+  } catch { /* fall through to the old way */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-1000px;left:-1000px;opacity:0';
+    const root = document.getElementById('cct-tt-host')?.shadowRoot;
+    (root ?? document.body).append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
 function openBcDialog(root, { label, className = '', dialogClass = '', initialFocus = null, backdropClose = true, modal = true, panel = false, onEscape = null, onClose = null } = {}) {
   const previous = root.activeElement instanceof HTMLElement ? root.activeElement : null;
   const overlay = el('div', `bc-overlay ${className}`.trim());
@@ -152,8 +209,12 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
   const paint = () => {
     if (!searchRecentsLoaded()) loadRecentSearches().then(repaint);
     const raw = input.value.trim();
-    const tokens = searchTokens(raw);
+    const parsed = searchParseQuery(raw);
+    const tokens = parsed.tokens;
+    const chips = parsed.chips;
+    const typeChip = searchChipType(chips);
     const hl = raw.length >= 2 ? tokens : [];
+    const chipsOnly = chips.some(c => c.kind !== 'type') && !tokens.length;
     const recent = [];
     if (!raw && searchRecentsLoaded() && searchRecents().length) {
       const list0 = searchRecents();
@@ -163,11 +224,19 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
         keepOpen: true, run: () => { clearRecentSearches(); paint(); input.focus(); } });
     }
     const cmdMatches = commands.filter(c => {
+      if (chipsOnly) return false;
+      if (typeChip === 'page' && c.kind !== 'page') return false;
+      if (typeChip === 'command' && c.kind !== 'command') return false;
+      if (typeChip && typeChip !== 'page' && typeChip !== 'command') return false;
       if (c.kind === 'page' && !searchPageOn(c.pageId)) return false;
       if (c.kind === 'command' && !settings.search.commands) return false;
-      return tokens.every(t => normKey(`${c.title} ${c.group} ${c.keywords}`).includes(t));
+      return !tokens.length || tokens.every(t => normKey(`${c.title} ${c.group} ${c.keywords}`).includes(t));
     });
-    const { entries: content, pending } = contentSearchEntries(raw, tokens, { limit: 5, onUpdate: repaint });
+    let content = [], pending = false;
+    if (!typeChip || !['page', 'command'].includes(typeChip)) {
+      const found = contentSearchEntries(raw, tokens, { limit: 5, onUpdate: repaint, chips });
+      content = found.entries; pending = found.pending;
+    }
     matches = [...recent, ...cmdMatches, ...content].slice(0, 80);
     active = Math.min(active, Math.max(0, matches.length - 1));
     renderSearchList(list, matches, {
@@ -180,8 +249,11 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
       },
       onHover: (c, i) => { active = i; syncActive(false); },
       decorate: (b, c, i) => { b.id = `bc-command-${i}`; b.setAttribute('role', 'option'); },
-      onMore: tokens.length && raw.length >= 2 ? repaint : null,
+      chips,
+      onRemoveChip: chip => { input.value = searchRemoveChipText(input.value, chip); active = 0; paint(); input.focus(); },
+      onMore: (tokens.length || chips.length) && raw.length >= 2 ? repaint : null,
     });
+    chipHint.hidden = !!raw;
     syncActive(false);
   };
   input.addEventListener('input', () => { active = 0; paint(); });
@@ -201,6 +273,11 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
   head.append(filterPanel);
   const filterPopover = attachFilterPanel({ button: filterBtn, panel: filterPanel, container: head, align: 'right' });
   filterBtn.onclick = () => filterPopover.toggle();
+  // Example filters sit between the search row and the results list (not inside the listbox),
+  // so they are visible before scrolling and keep the list's option roles valid.
+  const chipHint = buildSearchChipHint(example => { input.value = example; active = 0; paint(); input.focus(); });
+  chipHint.hidden = true;
+  ctl.dialog.insertBefore(chipHint, list);
   paint();
   return ctl;
 }

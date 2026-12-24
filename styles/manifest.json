@@ -30,7 +30,8 @@
     "nav-extras.css",
     "notifications-extra.css",
     "health.css",
-    "spacing.css"
+    "spacing.css",
+    "qol.css"
   ],
   "surfaceTokens": "glass-surfaces.json"
 }

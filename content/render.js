@@ -6,6 +6,7 @@ const hour12Opt = () => {
   return f === '12h' ? { hour12: true } : f === '24h' ? { hour12: false } : {};
 };
 const hm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...hour12Opt() });
+const hms = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit', ...hour12Opt() });
 const hourLabel = h => new Date(2000, 0, 1, h % 24).toLocaleTimeString([], { hour: 'numeric', ...hour12Opt() });
 const safeColour = c => (c && CSS.supports('color', c)) ? c : null;
 
@@ -97,6 +98,7 @@ function normalise(e) {
     hidden: !!s.hide,
     cancelled: isCancelledEvent(e),
     status: e.runningStatus ?? null,
+    customId: e.customId ?? null,
   };
 }
 
@@ -104,7 +106,8 @@ function buildCard(i) {
   const cfg = settings.timetable;
   const f = cfg.fields;
   const greyed = i.cancelled && cfg.cancelled === 'grey';
-  const card = el('article', 'period' + (greyed ? ' cancelled' : '') + (i.allDay ? ' allday' : ''));
+  const isCustom = !!i.customId;
+  const card = el('article', 'period' + (greyed ? ' cancelled' : '') + (i.allDay ? ' allday' : '') + (isCustom ? ' custom-event' : ''));
   const highlight = settings.appearance.highlightSubject?.trim();
   if (highlight && normKey(i.subject).includes(normKey(highlight))) card.classList.add('subject-highlight');
   if (i.bg) card.style.setProperty('--tint', i.bg);
@@ -120,12 +123,13 @@ function buildCard(i) {
   card.dataset.id = i.id;
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
-  card.addEventListener('contextmenu', ev => openMenu(ev, i));
-  card.addEventListener('click', ev => { if (!ev.target.closest('a')) openLesson(i, card); });
+  if (!isCustom) card.addEventListener('contextmenu', ev => openMenu(ev, i));
+  const open = () => { if (isCustom) openCustomEventDialog?.(card.getRootNode(), { id: i.customId }); else openLesson(i, card); };
+  card.addEventListener('click', ev => { if (!ev.target.closest('a')) open(); });
   card.addEventListener('keydown', ev => {
     if (ev.target !== card || (ev.key !== 'Enter' && ev.key !== ' ')) return;
     ev.preventDefault();
-    openLesson(i, card);
+    open();
   });
 
   const range = i.allDay ? 'All day' : `${hm(i.start)} – ${hm(i.finish)}`;

@@ -12,7 +12,7 @@ async function waitFor(fn, timeout = 6000) {
   // open settings
   r.querySelector('.customise-btn')?.click();
   await waitFor(() => r.querySelector('.bc-customise'), 5000);
-  const tab = [...r.querySelectorAll('.set-tab')].find(b => (b.textContent || '').includes('Liquid glass'));
+  const tab = [...r.querySelectorAll('.set-tab')].find(b => (b.textContent || '').includes('Blur'));
   if (tab) tab.click();
   await sleep(800);
   done({ ok: true });

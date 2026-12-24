@@ -56,7 +56,7 @@ function renderRooms(container) {
       const events = await getEvents(start, addDays(start, 13));
       if (ac.signal.aborted) return;
       const mine = events.map(normalise)
-        .filter(i => !i.allDay && i.roomIds.includes(loc.id))
+        .filter(i => !i.allDay && !i.hidden && i.roomIds.includes(loc.id))
         .sort((a, b) => a.start - b.start);
       box.replaceChildren(...(mine.length
         ? mine.map(i => el('div', 'room-class',

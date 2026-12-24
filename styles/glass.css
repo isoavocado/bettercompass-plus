@@ -1,24 +1,27 @@
 /* Source section: glass. Built into content/timetable.css by scripts/build-css.mjs. */
 /* ================= Liquid glass (optional) =================
    Gradient and edge colours adapted from the Liquid Glass Framework (MIT, see THIRD_PARTY_NOTICES.md).
-   Blur, overlay colour and strength come from Settings as --lg-blur / --lg-tint / --lg-a. Only applies while data-liquid is set. */
+   Blur, overlay strength and the accent-based tint and backdrop come from Settings as --lg-blur / --lg-a / --lg-tint / --lg-gradient.
+   Only applies while data-liquid is set. The automatic overlay colour is a lightened accent in light mode and a darkened
+   accent in dark mode; an accent or custom colour from Settings replaces --lg-tint on the host and tints every glass
+   surface, including rows and drop-downs. The values below are the defaults for the default accent. */
 :host([data-liquid]) {
-  --lg-tint: 255, 255, 255; --lg-a: .3; --lg-blur: 20px;
-  --lg-gradient: linear-gradient(135deg, #ffffff, #e6f0ff);
+  --lg-tint: 225, 231, 242; --lg-a: .3; --lg-blur: 20px;
+  --lg-gradient: linear-gradient(135deg, #f2f5fa, #eaeef6, #dfe5f2);
   --lg-border: rgba(255, 255, 255, .55);
   --lg-shadow: 0 8px 32px rgba(31, 38, 135, .18), inset 0 1px 0 rgba(255, 255, 255, .6);
 }
 @media (prefers-color-scheme: dark) {
   :host([data-liquid]:not([data-theme="light"])) {
-    --lg-tint: 0, 0, 0;
-    --lg-gradient: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    --lg-tint: 7, 13, 26;
+    --lg-gradient: linear-gradient(135deg, #161c28, #171f30, #19243b);
     --lg-border: rgba(255, 255, 255, .1);
     --lg-shadow: 0 8px 32px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
   }
 }
 :host([data-liquid][data-theme="dark"]) {
-  --lg-tint: 0, 0, 0;
-  --lg-gradient: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+  --lg-tint: 7, 13, 26;
+  --lg-gradient: linear-gradient(135deg, #161c28, #171f30, #19243b);
   --lg-border: rgba(255, 255, 255, .1);
   --lg-shadow: 0 8px 32px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
@@ -31,7 +34,7 @@
 /* Frosted-blur mode: a readable frosted surface without WebGL refraction. Cards stay at a solid
    frosted opacity so the backdrop blur is visible instead of the cards looking clear. */
 :host([data-glass-frosted]) :is(__GLASS_SURFACES__) {
-  background: color-mix(in srgb, var(--bg) 70%, rgba(var(--lg-tint), var(--lg-a)));
+  background: color-mix(in srgb, var(--bg) 20%, rgba(var(--lg-tint), calc(var(--lg-a) * 1.5 + .1)));
   -webkit-backdrop-filter: blur(var(--lg-blur, 12px));
   backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%);
 }
@@ -56,11 +59,11 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 14px rgba(0, 0, 0, .12);
 }
 :host([data-glass-rows]) :is(__GLASS_ROWS__) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .55)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
+  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .85)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
   backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5)) saturate(130%);
   border-color: var(--bc-glass, var(--lg-border));
 }
-:host([data-glass-rows]) :is(__GLASS_ROWS__):hover { background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .9)); }
+:host([data-glass-rows]) :is(__GLASS_ROWS__):hover { background-color: rgba(var(--lg-tint), calc(var(--lg-a) * 1.2)); }
 :host([data-glass-rows]) :is(.set-tab, .pal-mode, .pal-scheme)[aria-current="page"], :host([data-glass-rows]) :is(.pal-mode, .pal-scheme)[aria-checked="true"] {
   background-color: color-mix(in srgb, var(--accent) 22%, rgba(var(--lg-tint), calc(var(--lg-a) * .6)));
 }
@@ -85,13 +88,13 @@
 /* ---------- opt-in contrast and platform fallbacks ---------- */
 .tnum { font-variant-numeric: tabular-nums; }
 select { min-height: 32px; max-width: 100%; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: var(--bc-radius-sm); padding: 5px 28px 5px 9px; font: inherit; }
-.guard, .text-guard { color: var(--bc-safe-text); backdrop-filter: none !important; }
+.guard, .text-guard { color: var(--bc-safe-text); }
 .guard { background: var(--bc-safe-surface); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); }
-.text-guard { background: var(--bc-safe-surface); border-radius: var(--bc-radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.text-guard { background: var(--bc-safe-surface); border-radius: var(--bc-radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; backdrop-filter: none !important; }
 /* Popups that float above the glass (the notification dropdown, the profile menu) are not drawn by the WebGL
-   layer, so they must keep an opaque surface even when refraction is live — otherwise they turn invisible.
-   .text-guard is text laid over a glass panel, so it stays transparent. */
-:host([data-refract-live]) .guard:not(.text-guard) { background: var(--bc-safe-surface) !important; }
+   layer, so they keep their CSS glass (tint + blur) while liquid glass is on. Without liquid glass, or when
+   backdrop-filter is not available, .guard gives them the opaque safe surface. .text-guard is text laid over
+   a glass panel, so it always stays opaque and unblurred. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :host([data-liquid]) :is(__GLASS_SURFACES__) {
     background: var(--bc-surface-solid) !important; backdrop-filter: none !important;

@@ -141,7 +141,8 @@
 .chronicle-list-compact .chron-entry { border-radius: var(--radius-sm); }
 .chronicle-list-compact .chron-entry .chron-dot { display: none; }
 :host([data-listcols="1"]) :is(.staff-list, .room-grid) { grid-template-columns: minmax(0, 1fr); }
-:host([data-listcols="2"]) :is(.staff-list, .room-grid, .tg-body) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-:host([data-listcols="3"]) :is(.staff-list, .room-grid, .tg-body) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-:host([data-listcols="2"]) .tg-body, :host([data-listcols="3"]) .tg-body { gap: 1px; background: var(--line); }
-:host([data-listcols="2"]) .tg-body > .task, :host([data-listcols="3"]) .tg-body > .task { background: var(--surf); border-top: 0; }
+:host([data-listcols="2"]) :is(.staff-list, .room-grid, .tg-body, .task-group.flat) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+:host([data-listcols="3"]) :is(.staff-list, .room-grid, .tg-body, .task-group.flat) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+:host([data-listcols="2"]) :is(.tg-body, .task-group.flat), :host([data-listcols="3"]) :is(.tg-body, .task-group.flat) { gap: 1px; background: var(--line); }
+:host([data-listcols="2"]) .task-group.flat, :host([data-listcols="3"]) .task-group.flat { display: grid !important; }
+:host([data-listcols="2"]) :is(.tg-body > .task, .task-group.flat > .task), :host([data-listcols="3"]) :is(.tg-body > .task, .task-group.flat > .task) { background: var(--surf); border-top: 0; }

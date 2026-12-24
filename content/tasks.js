@@ -1,6 +1,7 @@
 // Learning tasks, mapped to the real GetAllLearningTasksByUserId shape.
-const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, showDismissed: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), academicGroupId: null, yearFilterUserSet: false, visibleCategoryIds: new Set(), mode: 'list', planWeek: null };    // survives re-renders
+const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, showDismissed: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), academicGroupId: null, yearFilterUserSet: false, visibleCategoryIds: new Set(), mode: 'list', planWeek: null, planStart: null, planWeekMode: null };    // survives re-renders
 let dismissedLoaded = false;
+let dismissedLoading = null;
 
 // ---- task planner (local only: never sent to Compass) ----
 // taskPlan maps String(task id) -> { day: 'YYYY-MM-DD', order: number }. Kept in storage.local and local backups.
@@ -20,6 +21,36 @@ const planDayValid = s => {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 };
 const planDayDate = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+function plannerWeekStartFor(date = new Date()) {
+  const x = startOfDay(date);
+  const sunday = settings.tasks?.weekStart === 'sunday';
+  x.setDate(x.getDate() - (sunday ? x.getDay() : (x.getDay() + 6) % 7));
+  return x;
+}
+// Move unfinished tasks planned for a past day to today. Only active, visible tasks roll over;
+// submitted, dismissed and hidden tasks keep their stored day.
+function applyTaskPlanRollover(tasks, now = new Date()) {
+  if (!settings.tasks?.rollOver) return false;
+  const today = dayKey(now);
+  const active = new Set();
+  for (const t of tasks || []) {
+    if (!t || t.submitted || t.hidden || t.dismissed || isDismissed(t)) continue;
+    active.add(String(t.id));
+  }
+  const stale = [];
+  for (const [id, p] of Object.entries(taskPlan)) {
+    if (!active.has(id) || !p || p.day === PLAN_UNPLANNED || !planDayValid(p.day) || p.day >= today) continue;
+    stale.push([id, p]);
+  }
+  if (!stale.length) return false;
+  stale.sort((a, b) => a[1].day.localeCompare(b[1].day) || a[1].order - b[1].order);
+  let order = Object.values(taskPlan)
+    .filter(v => v && v.day === today)
+    .reduce((max, v) => Math.max(max, Number.isFinite(v.order) ? v.order : -1), -1);
+  for (const [, p] of stale) { p.day = today; p.order = ++order; }
+  saveTaskPlan();
+  return true;
+}
 function sanitiseTaskPlan(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out = {};
@@ -64,13 +95,16 @@ function flushTaskPlan() {
   return Promise.resolve(browser.storage.local.set({ taskPlan })).catch(() => {});
 }
 // Persist dismissed task ids so a falsely-overdue task stays dismissed across reloads.
-async function ensureDismissedLoaded() {
-  if (dismissedLoaded) return;
-  dismissedLoaded = true;
-  try {
-    const { dismissedTaskIds = [] } = await browser.storage.local.get('dismissedTaskIds');
-    for (const id of dismissedTaskIds) tasksUi.dismissed.add(String(id));
-  } catch { /* storage may not be available on this page */ }
+function ensureDismissedLoaded() {
+  if (dismissedLoading) return dismissedLoading;
+  dismissedLoading = (async () => {
+    try {
+      const { dismissedTaskIds = [] } = await browser.storage.local.get('dismissedTaskIds');
+      for (const id of dismissedTaskIds) tasksUi.dismissed.add(String(id));
+    } catch { /* storage may not be available on this page */ }
+    dismissedLoaded = true;
+  })();
+  return dismissedLoading;
 }
 function persistDismissed() {
   browser.storage.local.set({ dismissedTaskIds: [...tasksUi.dismissed] }).catch(() => {});
@@ -647,7 +681,7 @@ function renderTasks(container) {
   const ac = new AbortController();
   const PAGE = 20;
   let items = [], page = 0, done = false, busy = false, gen = 0;
-  ensureDismissedLoaded();
+  ensureDismissedLoaded().then(() => { if (tasksUi.mode === 'planner') redraw(); });
   loadTaskPlan().then(() => { if (tasksUi.mode === 'planner') redraw(); });
   ensureTaskCategoriesLoaded().then(() => redraw());
   ensureAcademicGroupsLoaded().then(() => {
@@ -773,13 +807,19 @@ function renderTasks(container) {
   };
   document.addEventListener('click', onDocumentClick);
 
-  // List | Planner mode switch
-  const modeTabs = el('div', 'tabs planner-mode-tabs');
-  const listTab = el('button', 'btn' + (tasksUi.mode !== 'planner' ? ' active' : ''), 'List');
-  const planTab = el('button', 'btn' + (tasksUi.mode === 'planner' ? ' active' : ''), 'Planner');
+  // Page view switch: List and Planner replace the whole page below the toolbar.
+  const modeTabs = el('div', 'planner-mode-tabs');
+  modeTabs.setAttribute('role', 'group');
+  modeTabs.setAttribute('aria-label', 'Tasks page view');
+  modeTabs.title = 'Switch the whole page between the task list and the Planner';
+  const viewLabel = el('span', 'planner-view-label', 'Page view');
+  const listTab = el('button', 'planner-view-tab' + (tasksUi.mode !== 'planner' ? ' active' : ''));
+  const planTab = el('button', 'planner-view-tab' + (tasksUi.mode === 'planner' ? ' active' : ''));
   listTab.type = planTab.type = 'button';
-  modeTabs.append(listTab, planTab);
-  bar.append(modeTabs, search, filtersBtn, filtersPanel);
+  listTab.append(iconNode('notes'), el('span', '', 'List'));
+  planTab.append(iconNode('calendar'), el('span', '', 'Planner'));
+  modeTabs.append(viewLabel, listTab, planTab);
+  bar.append(search, filtersBtn, filtersPanel);
   const gradesBox = el('section', 'card grades-card');
   const note = el('p', 'status');
   const list = el('div', 'tasks-list');
@@ -797,7 +837,6 @@ function renderTasks(container) {
 
   // ---- Planner view ----
   const planner = el('div', 'planner');
-  planner.hidden = tasksUi.mode !== 'planner';
   const planHead = el('div', 'planner-head');
   const planPrev = el('button', 'btn small');
   planPrev.append(iconNode('left'), el('span', '', 'Prev week'));
@@ -806,12 +845,23 @@ function renderTasks(container) {
   const planToday = el('button', 'btn small', 'Today');
   planPrev.type = planNext.type = planToday.type = 'button';
   const planTitle = el('strong', 'planner-title');
-  planHead.append(planPrev, planTitle, planNext, planToday);
+  const planHint = el('span', 'planner-hint muted', 'Scroll sideways for more days. Drag a card or its grip. Left and Right arrow keys move a focused card.');
+  const planLive = el('span', 'planner-live');
+  planLive.setAttribute('aria-live', 'polite');
+  planLive.setAttribute('aria-atomic', 'true');
+  planHead.append(planPrev, planTitle, planNext, planToday, planHint, planLive);
   const planCols = el('div', 'planner-cols');
+  const planDays = el('div', 'planner-days');
+  planDays.tabIndex = 0;
+  planDays.setAttribute('role', 'region');
+  planDays.setAttribute('aria-label', 'Planner days (scroll sideways for more)');
+  const planStrip = el('div', 'planner-strip');
+  planDays.append(planStrip);
+  planCols.append(planDays);
   planner.append(planHead, planCols);
 
   const wrap = el('div', 'feed-page');
-  wrap.append(bar, tabs, split, planner);
+  wrap.append(modeTabs, bar, tabs, split, planner);
   container.append(wrap);
   const arr = makeArrangeable(list, { page: 'tasks' });
 
@@ -819,10 +869,10 @@ function renderTasks(container) {
     const planning = tasksUi.mode === 'planner';
     listTab.classList.toggle('active', !planning);
     planTab.classList.toggle('active', planning);
+    listTab.setAttribute('aria-pressed', String(!planning));
+    planTab.setAttribute('aria-pressed', String(planning));
     split.hidden = planning;
-    split.style.display = planning ? 'none' : '';
     planner.hidden = !planning;
-    planner.style.display = planning ? '' : 'none';
   };
   listTab.onclick = () => { tasksUi.mode = 'list'; syncMode(); redraw(); };
   planTab.onclick = () => { tasksUi.mode = 'planner'; syncMode(); loadTaskPlan().then(() => redraw()); };
@@ -837,7 +887,11 @@ function renderTasks(container) {
       && (!isDismissed(t) || tasksUi.showDismissed)
       && tokens.every(tok => normKey(`${t.name} ${t.group} ${t.subject}`).includes(tok)));
   }
-  const planWeekStart = () => tasksUi.planWeek && planDayValid(tasksUi.planWeek) ? planDayDate(tasksUi.planWeek) : mondayOf(new Date());
+  const planWeekStart = () => plannerWeekStartFor(tasksUi.planWeek && planDayValid(tasksUi.planWeek) ? planDayDate(tasksUi.planWeek) : new Date());
+  const plannerAnchor = () => tasksUi.planStart && planDayValid(tasksUi.planStart) ? planDayDate(tasksUi.planStart) : planWeekStart();
+  const PLANNER_PAD = 2;
+  const plannerDaysShown = () => settings.tasks?.plannerDays ?? 4;
+  let plannerWindowStart = null, plannerWindowCount = 0, plannerStep = 0, plannerLastWidth = 0;
   function setTaskPlan(t, day) {
     const id = String(t.id);
     if (!day) {
@@ -849,17 +903,46 @@ function renderTasks(container) {
     taskPlan[id] = { day, order };
     saveTaskPlan();
   }
-  // A task due this week sits in its due column by default. Moving it to Unplanned stores an
+  // A task with a due date sits in its due column by default. Moving it to Unplanned stores an
   // explicit marker so it stays there instead of dropping straight back into the due column.
   function planToUnplanned(t) {
-    const ws = planWeekStart(), we = addDays(ws, 7);
-    const dueHere = !!(t.due && t.due >= ws && t.due < we);
     const p = taskPlan[String(t.id)];
-    if (dueHere || p?.day === PLAN_UNPLANNED) setTaskPlan(t, PLAN_UNPLANNED);
+    if (t.due || p?.day === PLAN_UNPLANNED) setTaskPlan(t, PLAN_UNPLANNED);
     else setTaskPlan(t, null);
   }
 
-  let plannerDragId = null, plannerSuppressClick = false, plannerDragCleanup = null;
+  function movePlannerTaskByDay(t, delta) {
+    const ws = planWeekStart();
+    const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(ws, i); return { d, key: dayKey(d) }; });
+    const id = String(t.id);
+    const p = taskPlan[id];
+    let idx = -1;
+    if (p && p.day !== PLAN_UNPLANNED) {
+      const plannedIdx = days.findIndex(x => x.key === p.day);
+      if (plannedIdx >= 0) idx = plannedIdx;
+    } else if (!p && !t.submitted && !isDismissed(t) && t.due) {
+      idx = days.findIndex(x => x.key === dayKey(t.due));
+    }
+    if (idx < 0 && delta < 0) {
+      planLive.textContent = `${t.name} is not planned for this week.`;
+      return;
+    }
+    const next = idx < 0 ? 0 : Math.max(0, Math.min(6, idx + delta));
+    if (next === idx) {
+      planLive.textContent = `${t.name} is already at the ${delta > 0 ? 'end' : 'start'} of the week.`;
+      return;
+    }
+    const day = days[next];
+    const rangeStart = plannerWindowStart ? dayKey(plannerWindowStart) : '';
+    const rangeEnd = plannerWindowStart ? dayKey(addDays(plannerWindowStart, plannerWindowCount - 1)) : '';
+    if (!rangeStart || day.key < rangeStart || day.key > rangeEnd) tasksUi.planStart = day.key;
+    setTaskPlan(t, day.key);
+    plannerFocusId = id;
+    planLive.textContent = `Moved ${t.name} to ${day.d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}.`;
+    redraw();
+  }
+
+  let plannerDragId = null, plannerSuppressClick = false, plannerDragCleanup = null, plannerFocusId = null;
 
   function buildPlannerCard(t, { planned = false, due = false } = {}) {
     const id = String(t.id);
@@ -867,17 +950,37 @@ function renderTasks(container) {
     card.dataset.taskId = id;
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
+    card.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight');
     const head = el('div', 'planner-card-head');
-    head.append(el('div', 'feed-title planner-card-title', t.name));
-    if (due) head.append(el('span', 'chip planner-due-chip', 'Due'));
+    const grip = el('button', 'btn small planner-grip');
+    grip.type = 'button';
+    grip.append(iconNode('grip'));
+    grip.title = `Drag ${t.name} to another day`;
+    grip.setAttribute('aria-label', `Move ${t.name}: drag, or use the Left and Right arrow keys on the card`);
+    grip.tabIndex = -1;
+    head.append(grip, el('div', 'feed-title planner-card-title', t.name));
+    if (due) {
+      card.classList.add('planner-card-due');
+      card.append(head, el('div', 'planner-due-day', 'Due this day'));
+      return card;
+    }
     if (planned) {
       const rm = el('button', 'btn small planner-remove');
       rm.append(iconNode('close'));
       rm.setAttribute('aria-label', `Remove ${t.name} from plan`);
       rm.type = 'button';
       rm.title = 'Remove from plan';
-      rm.setAttribute('aria-label', `Remove ${t.name} from plan`);
-      rm.onclick = ev => { ev.stopPropagation(); setTaskPlan(t, null); redraw(); };
+      rm.onclick = ev => {
+        ev.stopPropagation();
+        const prev = taskPlan[id] ? { ...taskPlan[id] } : null;
+        setTaskPlan(t, null);
+        redraw();
+        if (prev) showUndoToast(`Removed “${t.name}” from the plan.`, () => {
+          taskPlan[id] = prev;
+          saveTaskPlan();
+          if (wrap.isConnected) redraw();
+        });
+      };
       head.append(rm);
     }
     const metaText = [t.subject && t.subject !== t.group ? t.subject : t.group, t.due ? dueShort(t) : 'No due date'].filter(Boolean).join(' · ');
@@ -888,9 +991,10 @@ function renderTasks(container) {
     move.setAttribute('aria-label', `Plan day for ${t.name}`);
     move.title = 'Plan this task for a day';
     move.append(Object.assign(document.createElement('option'), { value: '', textContent: 'Unplanned' }));
-    const ws = planWeekStart();
-    for (let i = 0; i < 7; i++) {
-      const d = addDays(ws, i), key = dayKey(d);
+    const firstDay = plannerWindowStart ? addDays(plannerWindowStart, PLANNER_PAD) : planWeekStart();
+    const shownDays = plannerDaysShown();
+    for (let i = 0; i < shownDays; i++) {
+      const d = addDays(firstDay, i), key = dayKey(d);
       move.append(Object.assign(document.createElement('option'), { value: key, textContent: d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) }));
     }
     const cur = taskPlan[id]?.day ?? '';
@@ -916,12 +1020,23 @@ function renderTasks(container) {
       open();
     });
     card.addEventListener('keydown', e => {
-      if (e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+      if (e.target !== card) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (!plannerSuppressClick) open();
+        return;
+      }
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
-      if (!plannerSuppressClick) open();
+      movePlannerTaskByDay(t, e.key === 'ArrowRight' ? 1 : -1);
     });
     card.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || plannerDragId != null || e.target?.closest?.('button, select, option, a, input, textarea')) return;
+      const fromGrip = !!e.target?.closest?.('.planner-grip');
+      if (e.button !== 0 || plannerDragId != null) return;
+      if (e.target?.closest?.('button, select, option, a, input, textarea') && !fromGrip) return;
+      // On touch and pen, only the grip drags; touching the card body scrolls as usual.
+      if ((e.pointerType === 'touch' || e.pointerType === 'pen') && !fromGrip) return;
       const pid = e.pointerId, sx = e.clientX, sy = e.clientY;
       let active = false, ghost = null, targetCol = null, colEls = [];
       plannerDragId = pid;
@@ -985,25 +1100,62 @@ function renderTasks(container) {
     });
   }
 
-  function drawPlanner() {
-    if (tasksUi.mode !== 'planner') return;
+  function measurePlannerLayout() {
+    const n = plannerDaysShown();
+    const gap = parseFloat(getComputedStyle(planStrip).columnGap) || 10;
+    const width = planDays.clientWidth;
+    const colW = width ? Math.max(160, (width - gap * (n - 1)) / n) : 220;
+    if (width) {
+      plannerLastWidth = width;
+      planDays.style.setProperty('--planner-col-w', `${colW}px`);
+    }
+    plannerStep = colW + gap;
+    return { n, gap, colW };
+  }
+
+  function updatePlannerScrollState() {
+    if (!plannerWindowStart || !plannerWindowCount) return;
+    const offset = plannerStep > 0 ? planDays.scrollLeft / plannerStep : PLANNER_PAD;
+    const firstIdx = Math.max(0, Math.min(plannerWindowCount - 1, Math.round(offset)));
+    const lastIdx = Math.min(plannerWindowCount - 1, firstIdx + plannerDaysShown() - 1);
+    const first = addDays(plannerWindowStart, firstIdx);
+    const last = addDays(plannerWindowStart, lastIdx);
+    planTitle.textContent = `${first.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${last.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const firstKey = dayKey(first);
+    if (tasksUi.planStart !== firstKey) {
+      tasksUi.planStart = firstKey;
+      tasksUi.planWeek = dayKey(plannerWeekStartFor(first));
+    }
+  }
+
+  function plannerDayText(d, planned, due) {
+    const lines = [d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })];
+    if (!planned.length && !due.length) lines.push('Nothing planned.');
+    else {
+      for (const t of planned) lines.push(`- ${t.name}${t.due ? ` (due ${hm(t.due)})` : ''}`);
+      if (due.length) {
+        if (planned.length) lines.push('');
+        lines.push('Due this day:');
+        for (const t of due) lines.push(`- ${t.name}${t.subject && t.subject !== t.group ? ` (${t.subject})` : ''}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  function renderPlannerBoard(windowStart, count) {
+    plannerWindowStart = windowStart;
+    plannerWindowCount = count;
     const shown = filteredItems();
-    const weekStart = planWeekStart();
-    tasksUi.planWeek = dayKey(weekStart);
-    const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(weekStart, i); return { d, key: dayKey(d) }; });
-    const lastDay = days[6].d;
-    planTitle.textContent = `${weekStart.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${lastDay.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
-    planCols.replaceChildren();
+    const days = Array.from({ length: count }, (_, i) => { const d = addDays(windowStart, i); return { d, key: dayKey(d) }; });
     const byDay = new Map(days.map(x => [x.key, []]));
     const dueOn = new Map(days.map(x => [x.key, []]));
     const unplanned = [];
     for (const t of shown) {
-      const id = String(t.id);
-      const p = taskPlan[id];
+      const id = String(t.id), p = taskPlan[id];
       if (p) {
         if (p.day === PLAN_UNPLANNED) unplanned.push(t);
         else if (byDay.has(p.day)) byDay.get(p.day).push(t);
-        else unplanned.push(t);                       // planned for another week: still reachable here
+        else unplanned.push(t);                       // planned outside the days on screen: still reachable here
         continue;
       }
       if (t.submitted || isDismissed(t)) continue;   // only active tasks sit in Unplanned / due slots
@@ -1014,18 +1166,24 @@ function renderTasks(container) {
     const byOrder = (a, b) => (taskPlan[String(a.id)]?.order ?? 0) - (taskPlan[String(b.id)]?.order ?? 0)
       || (a.due?.getTime?.() ?? Infinity) - (b.due?.getTime?.() ?? Infinity);
     const byDue = (a, b) => (a.due?.getTime?.() ?? Infinity) - (b.due?.getTime?.() ?? Infinity) || a.name.localeCompare(b.name);
-
     const addCard = (bodyEl, t, opts) => {
       const card = buildPlannerCard(t, opts);
       attachPlannerDrag(card, t);
       bodyEl.append(card);
     };
-    // Unplanned column
+    planCols.querySelector('.planner-col-unplanned')?.remove();
     const unCol = el('section', 'planner-col planner-col-unplanned');
     unCol.dataset.day = 'unplanned';
+    unCol.title = 'Unplanned tasks stay pinned here while the days scroll sideways.';
     const unHead = el('header', 'planner-col-head');
-    unHead.append(el('strong', 'planner-col-day', 'Unplanned'), el('span', 'planner-col-date', 'Not placed yet'));
+    unHead.append(el('strong', 'planner-col-day', 'Unplanned'));
     if (unplanned.length) unHead.append(el('span', 'planner-col-count', String(unplanned.length)));
+    const unSub = el('div', 'planner-col-sub');
+    const pinned = el('span', 'planner-pin');
+    pinned.append(iconNode('pin'), el('span', '', 'Pinned'));
+    pinned.title = 'Stays in place while the days scroll sideways';
+    unSub.append(pinned, el('span', 'planner-col-date', 'Not placed yet'));
+    unHead.append(unSub);
     const unBody = el('div', 'planner-col-body');
     for (const t of unplanned.sort(byDue)) {
       const tp = taskPlan[String(t.id)];
@@ -1033,10 +1191,9 @@ function renderTasks(container) {
     }
     if (!unplanned.length) unBody.append(el('p', 'planner-empty', 'All planned.'));
     unCol.append(unHead, unBody);
-    planCols.append(unCol);
-
+    planCols.insertBefore(unCol, planDays);
     const todayKey = dayKey(new Date());
-    for (const { d, key } of days) {
+    planStrip.replaceChildren(...days.map(({ d, key }) => {
       const col = el('section', 'planner-col' + (key === todayKey ? ' planner-today' : ''));
       col.dataset.day = key;
       const head = el('header', 'planner-col-head');
@@ -1044,22 +1201,109 @@ function renderTasks(container) {
         el('strong', 'planner-col-day', d.toLocaleDateString(undefined, { weekday: 'short' })),
         el('span', 'planner-col-date', d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })),
       );
-      const plannedTasks = byDay.get(key).sort(byOrder);
-      const dueTasks = dueOn.get(key).sort(byDue);
-      const count = plannedTasks.length + dueTasks.length;
-      if (count) head.append(el('span', 'planner-col-count', String(count)));
+      const plannedTasks = (byDay.get(key) ?? []).sort(byOrder);
+      const dueTasks = (dueOn.get(key) ?? []).sort(byDue);
+      const total = plannedTasks.length + dueTasks.length;
+      if (total) head.append(el('span', 'planner-col-count', String(total)));
+      const copyDay = el('button', 'btn small planner-copy');
+      copyDay.type = 'button';
+      copyDay.append(iconNode('notes'));
+      copyDay.title = 'Copy this day’s plan as text';
+      copyDay.setAttribute('aria-label', `Copy the plan for ${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}`);
+      copyDay.onclick = async ev => {
+        ev.stopPropagation();
+        const ok = await bcCopyText(plannerDayText(d, plannedTasks, dueTasks));
+        if (ok) showUndoToast(`Copied ${d.toLocaleDateString(undefined, { weekday: 'long' })}’s plan to the clipboard.`, null, { ms: 2600 });
+        else showUndoToast('Could not copy to the clipboard.', null, { ms: 3200 });
+      };
+      head.append(copyDay);
       const bodyEl = el('div', 'planner-col-body');
       for (const t of plannedTasks) addCard(bodyEl, t, { planned: true, due: false });
       for (const t of dueTasks) addCard(bodyEl, t, { planned: false, due: true });
-      if (!count) bodyEl.append(el('p', 'planner-empty', 'Nothing planned.'));
+      if (!total) bodyEl.append(el('p', 'planner-empty', 'Nothing planned.'));
       col.append(head, bodyEl);
-      planCols.append(col);
+      return col;
+    }));
+  }
+
+  function showPlannerFromAnchor(anchor) {
+    const n = plannerDaysShown();
+    measurePlannerLayout();
+    renderPlannerBoard(addDays(anchor, -PLANNER_PAD), n + 2 * PLANNER_PAD);
+    planDays.scrollLeft = PLANNER_PAD * plannerStep;
+    updatePlannerScrollState();
+  }
+
+  function onPlannerScroll() {
+    if (tasksUi.mode !== 'planner' || !planDays.isConnected) return;
+    updatePlannerScrollState();
+    if (plannerDragId != null || !plannerWindowStart || plannerStep <= 0) return;
+    const max = planDays.scrollWidth - planDays.clientWidth;
+    const left = planDays.scrollLeft;
+    if (max <= 0 || (left >= plannerStep * 0.75 && left <= max - plannerStep * 0.75)) return;
+    const offset = left / plannerStep;
+    const rounded = Math.round(offset);
+    const frac = offset - rounded;
+    const visibleStart = addDays(plannerWindowStart, rounded);
+    const root = planDays.getRootNode();
+    const activeCard = root?.activeElement?.closest?.('.planner-card');
+    const focusId = activeCard?.dataset.taskId ?? null;
+    renderPlannerBoard(addDays(visibleStart, -PLANNER_PAD), plannerWindowCount);
+    planDays.scrollLeft = (PLANNER_PAD + frac) * plannerStep;
+    updatePlannerScrollState();
+    if (focusId) {
+      const target = [...planCols.querySelectorAll('.planner-card')].find(c => c.dataset.taskId === focusId);
+      target?.focus({ preventScroll: true });
     }
   }
 
-  planPrev.onclick = () => { tasksUi.planWeek = dayKey(addDays(planWeekStart(), -7)); redraw(); };
-  planNext.onclick = () => { tasksUi.planWeek = dayKey(addDays(planWeekStart(), 7)); redraw(); };
-  planToday.onclick = () => { tasksUi.planWeek = null; redraw(); };
+  function onPlannerResize() {
+    if (tasksUi.mode !== 'planner' || !planDays.isConnected) return;
+    const width = planDays.clientWidth;
+    if (!width || width === plannerLastWidth) return;
+    // Work out the first visible day from where the scroller is now, so a resize during a
+    // sideways scroll (for example while the Customise drawer is closing) does not jump back.
+    updatePlannerScrollState();
+    showPlannerFromAnchor(plannerAnchor());
+  }
+
+  function drawPlanner() {
+    if (tasksUi.mode !== 'planner') return;
+    if (dismissedLoaded) applyTaskPlanRollover(items);
+    const mode = settings.tasks?.weekStart === 'sunday' ? 'sunday' : 'monday';
+    if (tasksUi.planWeekMode && tasksUi.planWeekMode !== mode) tasksUi.planStart = null;
+    tasksUi.planWeekMode = mode;
+    const anchor = plannerAnchor();
+    tasksUi.planStart = dayKey(anchor);
+    tasksUi.planWeek = dayKey(plannerWeekStartFor(anchor));
+    showPlannerFromAnchor(anchor);
+    if (plannerFocusId) {
+      const target = [...planCols.querySelectorAll('.planner-card')].find(c => c.dataset.taskId === plannerFocusId);
+      plannerFocusId = null;
+      if (target) {
+        target.focus();
+        target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }
+    }
+  }
+
+  planDays.addEventListener('scroll', onPlannerScroll, { passive: true });
+  let plannerResizeRaf = 0;
+  const plannerResizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    cancelAnimationFrame(plannerResizeRaf);
+    plannerResizeRaf = requestAnimationFrame(onPlannerResize);
+  }) : null;
+  plannerResizeObserver?.observe(planDays);
+
+  const shiftPlanner = days => {
+    const next = addDays(plannerAnchor(), days);
+    tasksUi.planStart = dayKey(next);
+    tasksUi.planWeek = dayKey(plannerWeekStartFor(next));
+    redraw();
+  };
+  planPrev.onclick = () => shiftPlanner(-7);
+  planNext.onclick = () => shiftPlanner(7);
+  planToday.onclick = () => { tasksUi.planWeek = null; tasksUi.planStart = null; redraw(); };
 
   // subject dropdown (with counts) and the grade averages card
   function drawSubjects() {
@@ -1248,6 +1492,9 @@ function renderTasks(container) {
     document.removeEventListener('click', onDocumentClick);
     window.removeEventListener('pagehide', flushPagePlan);
     document.removeEventListener('visibilitychange', onVisChange);
+    planDays.removeEventListener('scroll', onPlannerScroll);
+    cancelAnimationFrame(plannerResizeRaf);
+    plannerResizeObserver?.disconnect();
     flushTaskPlan();
     if (plannerDragCleanup) plannerDragCleanup();
   };

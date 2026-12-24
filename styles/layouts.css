@@ -78,8 +78,7 @@
    backdrop-filter from seeing the real background (frosted glass and CSS glass
    rows under live refraction). This comes after the mask rule, so it wins. */
 :host([data-liquid]) .main { -webkit-mask-image: none; mask-image: none; }
-.set-adv { margin: 6px 0 2px; }
-.set-adv summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+.set-refract { margin-top: 10px; }
 
 /* ================= flair (Settings > Pages > Visual flair) ================= */
 @keyframes flair-slide { to { background-position: 200% 0; } }

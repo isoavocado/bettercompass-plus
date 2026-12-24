@@ -97,17 +97,17 @@ colours, chosen by a hash of the subject name so a subject always gets the same 
 
 | Token | Light | Dark |
 |---|---|---|
-| `--lg-tint` (RGB triplet) | `255, 255, 255` | `0, 0, 0` |
+| `--lg-tint` (RGB triplet, default accent) | `225, 231, 242` | `7, 13, 26` |
 | `--lg-a` (overlay strength) | `.3` (setting: 30%) | `.3` |
 | `--lg-blur` | `20px` | `20px` |
-| `--lg-gradient` (background when there is no image) | `linear-gradient(135deg, #ffffff, #e6f0ff)` | `linear-gradient(135deg, #0f2027, #203a43, #2c5364)` |
+| `--lg-gradient` (background when there is no image, default accent) | `linear-gradient(135deg, #f2f5fa, #eaeef6, #dfe5f2)` | `linear-gradient(135deg, #161c28, #171f30, #19243b)` |
 | `--lg-border` | `rgba(255,255,255,.55)` | `rgba(255,255,255,.1)` |
 | `--lg-shadow` | `0 8px 32px rgba(31,38,135,.18), inset 0 1px 0 rgba(255,255,255,.6)` | `0 8px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08)` |
 
-Glass surface: `backdrop-filter: blur(var(--lg-blur)) saturate(130%)`. Besides `.card` (not inside a widget), `.nav`, `.win` and `.menu`, any panel can opt in with `class="glass"` (task groups, event months, the month calendar, the settings rail); refraction applies to it too. Optional extra surfaces (each its own host attribute):
+Glass surface: `backdrop-filter: blur(var(--lg-blur)) saturate(130%)`. `applySettingsToHost()` sets `--lg-gradient` and `--lg-tint` from the active accent (palette accent, or the built-in accent when no palette is on). The backdrop gradient mixes 6–15% accent into the page background in light mode and 10–24% in dark mode. The automatic overlay tint is the accent mixed 86% with white in light mode and 84% with black in dark mode; the rows above show the values for the default accent. The Overlay brightness setting (−80 to +80) lightens the final overlay tint by mixing it with white (positive) or darkens it by mixing it with black (negative); 0 leaves the colour unchanged. Choosing Second accent, Third accent or a custom colour sets `--lg-tint` on the host to the palette's `accent2` / `accent3` (built-in `#af52de` / `#ff2d55` when no palette is on) or the chosen colour, so the tint reaches every glass surface: panels, list rows, drop-downs and menus. The notification dropdown and profile menu (`.guard`) keep this CSS glass while liquid glass is on, and only their `.text-guard` text spans stay opaque and unblurred. Plain CSS-only surfaces use `rgba(var(--lg-tint), .42)`; list rows use 85% of `--lg-a` (hover 120%); frosted mode uses `color-mix(in srgb, var(--bg) 20%, rgba(var(--lg-tint), calc(var(--lg-a) * 1.5 + .1)))`, about 64% opaque at the default 30% strength. Besides `.card` (not inside a widget), `.nav`, `.win` and `.menu`, any panel can opt in with `class="glass"` (task groups, event months, the month calendar, the settings rail); refraction applies to it too. Optional extra surfaces (each its own host attribute):
 `data-glass-lessons` (timetable lessons, tint at 75% of `--lg-a`, blur at 60%), `data-glass-rows` (list rows, tabs, option cards; 55%),
 `data-glass-inner` (blocks inside windows; 70%) and `data-glass-controls` (buttons and inputs; 110%, off by default). Defaults for the rest of the glass settings:
-refraction 50%, chromatic aberration 30%, edge depth 36 px, bend distance 100%, rim clarity 90%, edge shine 20%.
+refraction 50%, chromatic aberration 30%, edge depth 36 px, bend distance 100%, rim clarity 90%, edge shine 20%, overlay brightness 0% (−80 to +80).
 
 ---
 
@@ -295,7 +295,7 @@ above the control (`.row`, `gap: 4px`).
 - **Events page:** one panel per month (`.ev-month` heading with a count), a row per event: a 46 px date tile (accent at 16%: day number 18 px, weekday 11 px),
   name, time and place, and status chips (consent given in green, consent needed / payment due in amber).
 - **News feed:** a 14 px / 600 muted heading per day.
-- **Settings:** `.settings-shell` = a 220 px tab rail (`.set-tabs`, sticky; Appearance, Colours, Layout and pages, Motion, Liquid glass,
+- **Settings:** `.settings-shell` = a 220 px tab rail (`.set-tabs`, sticky; Appearance, Colours, Layout and pages, Motion, Blur,
   Timetable, Subjects, Advanced) beside the sections of the chosen tab. Active tab: accent at 16% fill and a 3 px accent bar.
   Under 760 px of content width the rail becomes a horizontal strip.
 

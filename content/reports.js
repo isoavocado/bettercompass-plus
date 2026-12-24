@@ -29,14 +29,18 @@ async function getAnalyticsGraphs() {
 }
 
 // { cycleId, schoolId, t: "2026 - Semester 1", l: "/Services/Reports/Download?...", canDownload, asyncDownload, ... }
+function reportSessionId(value) {
+  return typeof value === 'string' && /^[\w-]{8,64}$/.test(value.trim()) ? value.trim() : '';
+}
 function normaliseReports(list) {
-  return list.filter(r => r && r.cycleId != null).map(r => ({
-    id: `${r.cycleId}|${r.schoolId ?? ''}`, cycleId: r.cycleId, schoolId: String(r.schoolId ?? ''), school: String(r.schoolName ?? ''),
-    title: String(r.t ?? `Report ${r.cycleId}`), userId: r.userIdForSchool ?? '',
+  const rows = Array.isArray(list) ? list : [];
+  return rows.filter(r => r && r.cycleId != null && String(r.cycleId).trim() !== '').map(r => ({
+    id: `${r.cycleId}|${r.schoolId ?? ''}`, cycleId: r.cycleId, schoolId: String(r.schoolId ?? ''), school: String(r.schoolName ?? r.school ?? ''),
+    title: String(r.t ?? r.title ?? r.name ?? `Report ${r.cycleId}`), userId: r.userIdForSchool ?? r.userId ?? '',
     open: typeof r.l === 'string' && r.l.startsWith('/Services/Reports/') ? r.l : '',
-    canDownload: !!r.canDownload,
-    asyncDownload: !!r.asyncDownload,
-    sessionId: /^[\w-]{8,64}$/.test(r.generationSessionId ?? '') ? r.generationSessionId : '',
+    canDownload: !!(r.canDownload ?? r.canDownloadReport),
+    asyncDownload: !!(r.asyncDownload ?? r.isAsyncDownload),
+    sessionId: reportSessionId(r.generationSessionId ?? r.sessionId),
   }));
 }
 // Build the download URL for a report. If we don't have a sessionId yet, queue a task
@@ -44,12 +48,13 @@ function normaliseReports(list) {
 // Always builds a real /Services/Reports/Download address -- never returns r.open
 // (that's the ReportViewer link, used by the separate Open button).
 async function reportDownloadUrl(r) {
-  if (r.sessionId) {
-    return `/Services/Reports/Download?cycleId=${encodeURIComponent(r.cycleId)}&schoolId=${encodeURIComponent(r.schoolId)}&userId=${encodeURIComponent(r.userId)}&generationSessionId=${encodeURIComponent(r.sessionId)}`;
-  }
+  if (r?.cycleId == null || String(r.cycleId) === '' || !String(r.schoolId ?? '') || !String(r.userId ?? '')) return '';
+  const cycleId = String(r.cycleId), schoolId = String(r.schoolId), userId = String(r.userId);
+  const build = sessionId => `/Services/Reports/Download?cycleId=${encodeURIComponent(cycleId)}&schoolId=${encodeURIComponent(schoolId)}&userId=${encodeURIComponent(userId)}&generationSessionId=${encodeURIComponent(sessionId)}`;
+  const known = reportSessionId(r.sessionId);
+  if (known) return build(known);
   try {
-    const sessionId = await queueReportTask({ type: 9, parameters: { cycleId: r.cycleId, schoolId: r.schoolId, userId: r.userId } });
-    return `/Services/Reports/Download?cycleId=${encodeURIComponent(r.cycleId)}&schoolId=${encodeURIComponent(r.schoolId)}&userId=${encodeURIComponent(r.userId)}&generationSessionId=${encodeURIComponent(sessionId)}`;
+    return build(await queueReportTask({ type: 9, parameters: { cycleId, schoolId, userId } }));
   } catch (err) {
     console.error('[Compass Timetable] report queue failed', err);
     return '';
@@ -146,7 +151,7 @@ function renderReports(container) {
     // Queue download tasks for reports that don't yet have a sessionId,
     // so the Download button works immediately.
     for (const r of reports) {
-      if (r.canDownload && !r.sessionId && !r.open) {
+      if (r.canDownload && !r.sessionId && !r.open && r.schoolId && r.userId) {
         try {
           r.sessionId = await queueReportTask({ type: 9, parameters: { cycleId: r.cycleId, schoolId: r.schoolId, userId: r.userId } });
         } catch (err) { console.error('[Compass Timetable] report queue failed', err); }

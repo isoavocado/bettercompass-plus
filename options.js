@@ -1,3 +1,4 @@
+if (typeof globalThis.browser === 'undefined' && globalThis.chrome) globalThis.browser = globalThis.chrome;
 // Options page: add or remove extra Compass addresses. *.compass.education needs nothing; anything else is an optional
 // permission for that one site plus a content script registered for it by background.js.
 const input = document.getElementById('address');

@@ -5,6 +5,7 @@ const ttPageUi = { mode: 'week', anchor: null, termId: null };           // surv
 const TT_MODES = [['week', 'Week'], ['month', 'Month'], ['term', 'Term']];
 const ttVisible = events => events.map(normalise).filter(i => !i.hidden && !(i.cancelled && settings.timetable.cancelled === 'hide')).sort((a, b) => a.start - b.start);
 const ttColour = i => i.bg || i.fg || 'var(--accent)';
+const ttGrey = i => i.cancelled && settings.timetable.cancelled === 'grey';
 const ttMatchesHighlight = subject => {
   const hl = settings.appearance.highlightSubject?.trim();
   return !!(hl && typeof normKey === 'function' && normKey(subject).includes(normKey(hl)));
@@ -39,7 +40,21 @@ function renderTimetablePage(container) {
   const termSel = el('select');
   termSel.title = 'Choose a term';
   termSel.hidden = true;
-  bar.append(modes, nav, label, el('span', 'tpg-spacer'), termSel);
+  const addEventBtn = el('button', 'btn small tpg-add-event');
+  addEventBtn.type = 'button';
+  addEventBtn.append(iconNode('plus'), el('span', '', 'Add event'));
+  addEventBtn.title = 'Add a personal event to your calendar';
+  const exportBtn = el('button', 'btn small tpg-export');
+  exportBtn.type = 'button';
+  exportBtn.append(iconNode('download'), el('span', '', 'Export .ics'));
+  exportBtn.title = 'Download your timetable, events and task due dates as a calendar file';
+  const tpgActions = el('div', 'tpg-actions');
+  tpgActions.append(addEventBtn, exportBtn);
+  bar.append(modes, nav, label, el('span', 'tpg-spacer'), termSel, tpgActions);
+  addEventBtn.onclick = () => openCustomEventDialog(container.getRootNode(), {
+    date: dayKey(ui.anchor <= new Date() ? new Date() : ui.anchor),
+  });
+  exportBtn.onclick = () => openIcsExportDialog(container.getRootNode());
   const body = el('div', 'tpg-body fill');
   page.append(bar, body);
   container.append(page);
@@ -74,7 +89,7 @@ function renderTimetablePage(container) {
     const mon = mondayOf(ui.anchor), sun = addDays(mon, 6);
     const wk = weekBadgeText({ weekNumber: 'term' }, mon, sun);
     label.replaceChildren(...(wk ? [el('b', 'wk', wk)] : []), rangeLabel(mon, addDays(mon, 4)));
-    const events = await getEvents(mon, sun);
+    const events = withCustomEvents(await getEvents(mon, sun), mon, sun);
     if (dead || mine !== seq) return;
     const view = buildView(events, mon, sun, { skipWeekends: true });
     // the week grid fills the viewport height through .tpg-body.fill > .tt (see timetable.css)
@@ -97,7 +112,7 @@ function renderTimetablePage(container) {
     const first = new Date(ui.anchor.getFullYear(), ui.anchor.getMonth(), 1), last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
     const from = mondayOf(first), to = addDays(mondayOf(last), 6);
     label.textContent = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-    const events = await getEvents(from, to);
+    const events = withCustomEvents(await getEvents(from, to), from, to);
     if (dead || mine !== seq) return;
     const items = ttVisible(events);
     const byDay = new Map();
@@ -123,11 +138,11 @@ function renderTimetablePage(container) {
       num.onclick = () => goWeek(d);
       cell.append(num);
       for (const i of list.slice(0, 4)) {
-        const b = el('button', `tpg-item${i.cancelled ? ' cancelled' : ''}${ttMatchesHighlight(i.subject) ? ' subject-highlight' : ''}`);
+        const b = el('button', `tpg-item${ttGrey(i) ? ' cancelled' : ''}${i.customId ? ' custom-event' : ''}${ttMatchesHighlight(i.subject) ? ' subject-highlight' : ''}`);
         b.style.setProperty('--spine', ttColour(i));
         b.append(el('span', 'tpg-t', i.allDay ? 'All day' : hm(i.start)), el('span', 'tpg-s', i.subject));
         b.title = `${i.subject}\n${i.allDay ? 'All day' : `${hm(i.start)} – ${hm(i.finish)}`}${i.room ? `\n${i.room}` : ''}`;
-        b.onclick = () => openLesson(i, b);
+        b.onclick = () => { if (i.customId) openCustomEventDialog(container.getRootNode(), { id: i.customId }); else openLesson(i, b); };
         cell.append(b);
       }
       if (list.length > 4) {
@@ -161,7 +176,7 @@ function renderTimetablePage(container) {
       termSel.hidden = true;
       label.textContent = 'The next ten weeks';
     }
-    const events = await getEvents(from, to);
+    const events = withCustomEvents(await getEvents(from, to), from, to);
     if (dead || mine !== seq) return;
     const items = ttVisible(events);
     const byDay = new Map();
@@ -184,7 +199,7 @@ function renderTimetablePage(container) {
         cell.append(el('span', 'tpg-dn', String(day.getDate())));
         // the classes on the day, named (with their colour as a spine), not just pips
         for (const i of list.slice(0, 3)) {
-          const name = el('span', `tpg-name${i.cancelled ? ' cancelled' : ''}${ttMatchesHighlight(i.subject) ? ' subject-highlight' : ''}`, i.subject);
+          const name = el('span', `tpg-name${ttGrey(i) ? ' cancelled' : ''}${ttMatchesHighlight(i.subject) ? ' subject-highlight' : ''}`, i.subject);
           name.style.setProperty('--spine', ttColour(i));
           name.style.borderLeft = `3px solid ${ttColour(i)}`;
           name.style.paddingLeft = '5px';
@@ -194,7 +209,7 @@ function renderTimetablePage(container) {
         if (list.length > 3) cell.append(el('span', 'tpg-name', `+${list.length - 3} more`));
         const pips = el('span', 'tpg-pips');
         for (const i of list) {
-          const p = el('i', i.cancelled ? 'cancelled' : '');
+          const p = el('i', ttGrey(i) ? 'cancelled' : '');
           p.style.background = ttColour(i);
           pips.append(p);
         }
@@ -223,9 +238,10 @@ function renderTimetablePage(container) {
     run(mine).catch(err => { if (!dead && mine === seq) fail(err); });
   }
 
+  setCustomEventsRefresh(() => { if (!dead) draw(); });
   if (!termsState.list) loadTerms().then(() => { if (!dead && ui.mode === 'week') draw(); }).catch(() => {});   // so the week badge can say Term 4, Week 8
-  draw();
-  return () => { dead = true; };
+  loadCustomEvents().then(() => { if (!dead) draw(); }).catch(() => { if (!dead) draw(); });
+  return () => { dead = true; setCustomEventsRefresh(null); };
 }
 
 const shortDate = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });

@@ -42,7 +42,8 @@ const SETTINGS_DEFAULT = {
       on: false,
       mode: 'refraction',      // 'refraction' = WebGPU liquid glass (WebGL fallback) | 'frosted' = plain CSS blur
       blur: 20,                // px, how frosted the glass is
-      overlayColor: 'auto',    // colour laid over the glass: auto (white in light mode, black in dark) or #rrggbb
+      overlayColor: 'auto',    // colour laid over the glass: auto (lightened accent in light mode, darkened accent in dark), accent2, accent3 or #rrggbb
+      overlayBrightness: 0,    // -80..80: darkens (-) or lightens (+) the overlay colour
       overlayOpacity: 30,      // % strength of that colour
       refraction: 50,          // % how much the background bends at the glass edges (0 = plain frosted glass, no WebGL)
       aberration: 30,          // % colour splitting at the edges (only with refraction)
@@ -103,6 +104,17 @@ const SETTINGS_DEFAULT = {
     sourcesOff: [],                                // content source ids hidden from search (see SEARCH_SOURCES)
     pagesOff: [],                                  // page ids hidden from page results
   },
+  // Notifications: bell sources, desktop notifications and quiet hours.
+  notify: {
+    dueTasks: true, grades: true, news: true,
+    browser: false, quiet: false, quietStart: '22:00', quietEnd: '07:00',
+  },
+  // Learning tasks Planner.
+  tasks: {
+    weekStart: 'monday',                           // monday | sunday
+    rollOver: true,                                // move unfinished past plans to today
+    plannerDays: 4,                                // day columns shown at once (3-5); scroll sideways for more
+  },
   advanced: {
     demo: false,                                   // demo mode: every Compass service answers with placeholder data (see demo.js)
   },
@@ -125,10 +137,10 @@ const SETTING_LIMITS = {
   pageMargin: [0, 48], pageGap: [0, 48], pageMaxWidth: [0, 2000],
 };
 
-// Small declarative validator for the nested option groups: ['num', lo, hi] | ['enum', [...]] | ['bool'] | ['hex'] | {nested}
+// Small declarative validator for the nested option groups: ['num', lo, hi] | ['enum', [...]] | ['bool'] | ['hex'] | ['color'] | ['overlay'] | {nested}
 const HEX = /^#[0-9a-f]{6}$/i;
 const LIQUID_SCHEMA = {
-  on: ['bool'], mode: ['enum', ['refraction', 'frosted']], blur: ['num', 0, 60], overlayColor: ['color'], overlayOpacity: ['num', 0, 90],
+  on: ['bool'], mode: ['enum', ['refraction', 'frosted']], blur: ['num', 0, 60], overlayColor: ['overlay'], overlayBrightness: ['num', -80, 80], overlayOpacity: ['num', 0, 90],
   refraction: ['num', 0, 100], aberration: ['num', 0, 100],
   depth: ['num', 8, 120], distance: ['num', 20, 300], clarity: ['num', 0, 100], shine: ['num', 0, 100],
   lessons: ['bool'], rows: ['bool'], inner: ['bool'], controls: ['bool'],
@@ -167,6 +179,7 @@ function sanitiseObj(raw, target, schema) {
     else if (spec[0] === 'hex') target[k] = HEX.test(v) ? v : d;
     else if (spec[0] === 'seed') target[k] = v === 'vivid' || v === 'common' || HEX.test(v) ? v : d;
     else if (spec[0] === 'color') target[k] = (v === 'auto' || v === 'white' || v === 'accent' || HEX.test(v)) ? v : d;
+    else if (spec[0] === 'overlay') target[k] = (v === 'auto' || v === 'accent2' || v === 'accent3' || HEX.test(v)) ? v : d;
     else if (spec[0] === 'num') { const n = Math.round(Number(v)); target[k] = Number.isFinite(n) && v !== null && v !== '' ? Math.min(spec[2], Math.max(spec[1], n)) : d; }
   }
 }
@@ -214,6 +227,20 @@ function sanitiseSettings(raw) {
   const idList = (v, allowed) => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && allowed.includes(x)))];
   S.sourcesOff = idList(sr.sourcesOff, SEARCH_SOURCE_IDS);
   S.pagesOff = idList(sr.pagesOff, NAV_VIEW_ORDER.filter(id => id !== 'settings'));
+  const nr = raw.notify && typeof raw.notify === 'object' ? raw.notify : {}, N = out.notify;
+  N.dueTasks = bool(nr.dueTasks, N.dueTasks);
+  N.grades = bool(nr.grades, N.grades);
+  N.news = bool(nr.news, N.news);
+  N.browser = bool(nr.browser, N.browser);
+  N.quiet = bool(nr.quiet, N.quiet);
+  const clockValue = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null;
+  N.quietStart = clockValue(nr.quietStart) ?? N.quietStart;
+  N.quietEnd = clockValue(nr.quietEnd) ?? N.quietEnd;
+  const tk = raw.tasks && typeof raw.tasks === 'object' ? raw.tasks : {}, TK = out.tasks;
+  TK.weekStart = oneOf(tk.weekStart, ['monday', 'sunday'], TK.weekStart);
+  TK.rollOver = bool(tk.rollOver, TK.rollOver);
+  const plannerDays = Math.round(Number(tk.plannerDays));
+  TK.plannerDays = Number.isFinite(plannerDays) && tk.plannerDays !== null && tk.plannerDays !== '' ? Math.min(5, Math.max(3, plannerDays)) : TK.plannerDays;
   A.customCss = typeof a.customCss === 'string' ? a.customCss.slice(0, 20000) : '';
   let lq = a.liquid ?? {};
   if (!('overlayOpacity' in lq) && ('level' in lq || a.panelOpacity != null || a.panelBlur != null)) {   // from v0.20 / v0.21
@@ -283,6 +310,8 @@ function replaceSettings(next) {
   settings.nav = s.nav;
   settings.sound = s.sound;
   settings.search = s.search;
+  settings.notify = s.notify;
+  settings.tasks = s.tasks;
   settings.advanced = s.advanced;
 }
 
@@ -341,7 +370,7 @@ function saveSettings({ now = false } = {}) {
     const rev = Math.random().toString(36).slice(2);
     myRevs.add(rev);
     return Promise.resolve(browser.storage.local.set({
-      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, sound: settings.sound, search: settings.search, advanced: settings.advanced, rev },
+      settings: { appearance: settings.appearance, timetable: settings.timetable, nav: settings.nav, sound: settings.sound, search: settings.search, notify: settings.notify, tasks: settings.tasks, advanced: settings.advanced, rev },
     })).catch(() => {});
   };
   if (now) return write();
@@ -357,6 +386,14 @@ const DENSITY = { compact: 0.7, normal: 1, relaxed: 1.3 };
 // The colours the theme resolves to, kept in one place so code that has to work out
 // what is on screen (the lesson cards) does not have to read the stylesheet.
 const themeColours = { bg: '#ffffff', card: '#f5f6f8', text: '#1b1f24', dark: false };
+
+// Mixes `amount` (0..1) of hex colour `to` into `from`. Used for the accent-based liquid glass tones.
+function lgMix(from, to, amount) {
+  const a = palHexToRgb(from), b = palHexToRgb(to);
+  if (!a || !b || a.some(Number.isNaN) || b.some(Number.isNaN)) return from;
+  const t = Math.max(0, Math.min(1, amount));
+  return '#' + a.map((v, i) => Math.round((v + (b[i] - v) * t) * 255).toString(16).padStart(2, '0')).join('');
+}
 
 // Theme, font size, UI scale, accent, corner radius and density are CSS variables / attributes on the host element.
 function applySettingsToHost(host) {
@@ -394,12 +431,31 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   palHost = host;
   Object.assign(vars, palVars(pal, dark));
   if (!pal) vars['--accent'] = PAL_BASE.light.accent;
-  if (a.palette.mode === 'image' && !pal) palEnsureSeeds(() => { if (palHost) applySettingsToHost(palHost); settings.onPalette?.(); });
+  if (a.palette.mode === 'image' && !pal) palEnsureSeeds(() => {
+    if (palHost) applySettingsToHost(palHost);
+    settings.onPalette?.();
+    settings.onViewChange?.();                      // resolved palette colours reached cards and subject tints
+  });
+  // Liquid glass colours follow the active accent (from the palette, or the built-in defaults):
+  // the backdrop gradient mixes a little accent into the page background, and the Automatic
+  // overlay is a lightened accent in light mode and a darkened accent in dark mode. Second
+  // accent and Third accent use the palette accents (built-in purple / pink when no palette is
+  // on), and a custom #rrggbb colour is used as chosen.
+  const tPal = pal ? (dark ? pal.dark : pal.light) : (dark ? PAL_BASE.dark : PAL_BASE.light);
+  const accentHex = HEX.test(tPal.accent) ? tPal.accent : PAL_BASE.light.accent;
+  const baseHex = HEX.test(tPal.bg) ? tPal.bg : (dark ? '#14161a' : '#ffffff');
+  const gradAmt = dark ? [0.9, 0.84, 0.76] : [0.94, 0.9, 0.85];
+  vars['--lg-gradient'] = `linear-gradient(135deg, ${gradAmt.map(t => lgMix(accentHex, baseHex, t)).join(', ')})`;
   vars['--lg-blur'] = L.blur + 'px';
   vars['--lg-a'] = String(L.overlayOpacity / 100);
   const overlayKey = L.overlayColor === 'accent2' || L.overlayColor === 'accent3' ? L.overlayColor : null;
-  const tintHex = overlayKey ? pal?.[dark ? 'dark' : 'light']?.[overlayKey] ?? PAL_BASE.light.accent : L.overlayColor;
-  vars['--lg-tint'] = HEX.test(tintHex) ? [1, 3, 5].map(i => parseInt(tintHex.slice(i, i + 2), 16)).join(', ') : null;
+  const tintHex = overlayKey
+    ? (HEX.test(tPal[overlayKey]) ? tPal[overlayKey] : accentHex)
+    : HEX.test(L.overlayColor) ? L.overlayColor
+      : lgMix(accentHex, dark ? '#000000' : '#ffffff', dark ? 0.84 : 0.86);
+  const bright = Math.max(-80, Math.min(80, Number(L.overlayBrightness) || 0));
+  const finalTint = bright > 0 ? lgMix(tintHex, '#ffffff', bright / 100) : bright < 0 ? lgMix(tintHex, '#000000', -bright / 100) : tintHex;
+  vars['--lg-tint'] = HEX.test(finalTint) ? [1, 3, 5].map(i => parseInt(finalTint.slice(i, i + 2), 16)).join(', ') : null;
 
   // What the theme actually resolves to, for the code that has to work out what is on screen.
   themeColours.dark = dark;
@@ -456,8 +512,10 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
 // ---- palette helpers ----
 let palHost = null;                                          // the host the palette was last applied to
 const palIsDark = a => a.theme === 'dark' || (a.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {   // "match system" + a palette: swap halves
-  if (palHost && settings.appearance.theme === 'auto' && settings.appearance.palette.mode !== 'off') applySettingsToHost(palHost);
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {   // "match system": refresh resolved colours
+  if (!palHost || settings.appearance.theme !== 'auto') return;
+  applySettingsToHost(palHost);
+  settings.onViewChange?.();
 });
 const cleanUserCss = css => BC.cleanUserCss(css);
 function applyUserCss(host) {

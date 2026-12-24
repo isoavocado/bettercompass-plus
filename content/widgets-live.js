@@ -243,7 +243,18 @@ Object.assign(WIDGETS, {
           const del = el('button', 'todo-x');
           del.append(iconNode('close'));
           del.type = 'button'; del.title = 'Delete';
-          del.onclick = e => { e.preventDefault(); cfg.items.splice(cfg.items.indexOf(item), 1); ctx.save(); draw(); };
+          del.onclick = e => {
+            e.preventDefault();
+            const at = cfg.items.indexOf(item);
+            if (at < 0) return;
+            cfg.items.splice(at, 1);
+            ctx.save(); draw();
+            showUndoToast?.(`Deleted “${item.t}”.`, () => {
+              const list = Array.isArray(cfg.items) ? cfg.items : (cfg.items = []);
+              list.splice(Math.min(at, list.length), 0, item);
+              ctx.save(); draw();
+            });
+          };
           row.append(box, el('span', 'todo-t', item.t), del);
           box.setAttribute('aria-label', `Mark “${item.t}” as ${item.done ? 'not done' : 'done'}`);
           return row;
@@ -252,7 +263,16 @@ Object.assign(WIDGETS, {
         foot.replaceChildren(el('span', 'status', `${open.length} to do`));
         if (done.length) {
           const clear = el('button', 'btn small', 'Clear completed');
-          clear.onclick = () => { cfg.items = cfg.items.filter(i => i && typeof i === 'object' && !i.done); ctx.save(); draw(); };
+          clear.onclick = () => {
+            const removed = cfg.items.filter(i => i && typeof i === 'object' && i.done);
+            cfg.items = cfg.items.filter(i => i && typeof i === 'object' && !i.done);
+            ctx.save(); draw();
+            showUndoToast?.(`Cleared ${removed.length} completed item${removed.length === 1 ? '' : 's'}.`, () => {
+              if (!Array.isArray(cfg.items)) cfg.items = [];
+              for (const it of removed) if (!cfg.items.includes(it)) cfg.items.push(it);
+              ctx.save(); draw();
+            });
+          };
           foot.append(clear);
         }
       };
@@ -315,7 +335,17 @@ Object.assign(WIDGETS, {
           const del = el('button', 'todo-x');
           del.append(iconNode('close'));
           del.type = 'button'; del.title = 'Remove link';
-          del.onclick = () => { cfg.links.splice(cfg.links.indexOf(l), 1); ctx.save(); draw(); };
+          del.onclick = () => {
+            const at = cfg.links.indexOf(l);
+            if (at < 0) return;
+            cfg.links.splice(at, 1);
+            ctx.save(); draw();
+            showUndoToast?.(`Removed “${l.label}”.`, () => {
+              const list = Array.isArray(cfg.links) ? cfg.links : (cfg.links = []);
+              list.splice(Math.min(at, list.length), 0, l);
+              ctx.save(); draw();
+            });
+          };
           row.append(a, del);
           return row;
         });

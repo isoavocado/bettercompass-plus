@@ -216,6 +216,11 @@ function renderSettings(container, ctx) {
   const ps = section('Page specific settings', 'Settings that change one page only.');
   slider(ps, 'News feed / Chronicle split', A(), 'newsSplit', [20, 80], v => `${v} / ${100 - v}`);
   ps.append(el('p', 'set-desc', 'On the News feed page, the news feed and the Chronicle share one row. The first number is the news feed share and the second is the Chronicle share: 50 / 50 gives equal width, 70 / 30 gives the news feed 70%.'));
+  ps.append(el('h4', 'group-label', 'Learning tasks Planner'));
+  select(ps, 'Planner week starts on', settings.tasks, 'weekStart', [['monday', 'Monday'], ['sunday', 'Sunday']]);
+  slider(ps, 'Planner days shown', settings.tasks, 'plannerDays', [3, 5], v => `${v} days`);
+  ps.append(el('p', 'set-desc', 'The Planner shows this many days at once. Scroll it sideways to move through more days without stopping at the week ends.'));
+  toggle(ps, 'Roll unfinished planned tasks over to today', settings.tasks, 'rollOver');
 
   // ---- motion & effects ----
   buildTab = 'motion';
@@ -252,15 +257,14 @@ function renderSettings(container, ctx) {
   // ---- liquid glass (optional) ----
   buildTab = 'glass';
   const L = A().liquid;
-  const lg = section('Liquid glass (optional)', 'See-through, frosted cards. Four settings: how blurry, what colour is laid over the glass, how much the background bends at the edges, and how much the colours split there.');
+  const lg = section('Blur', 'See-through, frosted cards. Choose how blurry the glass is, what colour is laid over it, how much the background bends at the edges, and how much the colours split there.');
   const lgControls = [];
-  let aberrationSlider = null, refractAdv = [], refractRows = [];
+  let refractAdv = [], refractRows = [];
   const syncAll = () => {
     const frosted = L.mode === 'frosted';
     const gpu = L.on && !frosted && !refractState.failed;
     // Glass style toggle is always at the top; refraction settings only show in GPU mode
     for (const c of lgControls) c.disabled = !L.on;
-    if (aberrationSlider) aberrationSlider.disabled = !gpu;
     for (const c of refractAdv) c.disabled = !gpu;
     for (const r of refractRows) r.hidden = !gpu;
     for (const c of moCtl.tilt) c.disabled = F.cardHover !== 'tilt';
@@ -277,13 +281,23 @@ function renderSettings(container, ctx) {
   // Glass/blur toggle at the top of the liquid glass settings
   const modeSel = select(lg, 'Glass style', L, 'mode', [['refraction', 'Liquid glass (WebGPU, WebGL fallback)'], ['frosted', 'Frosted blur (CSS only)']], () => syncAll());
   lgControls.push(slider(lg, 'Blur radius', L, 'blur', [0, 60], v => `${v}px`));
-  lgControls.push(...colourChoice(lg, 'Colour overlay', L, 'overlayColor', [['auto', 'Automatic (white / black)'], ['accent2', 'Second accent'], ['accent3', 'Third accent']]));
+  lgControls.push(...colourChoice(lg, 'Colour overlay', L, 'overlayColor', [['auto', 'Automatic (light / dark accent)'], ['accent2', 'Second accent'], ['accent3', 'Third accent']]));
+  lgControls.push(slider(lg, 'Overlay brightness', L, 'overlayBrightness', [-80, 80], v => `${v > 0 ? '+' : ''}${v}%`));
   lgControls.push(slider(lg, 'Overlay strength', L, 'overlayOpacity', [0, 90], v => `${v}%`));
-  // Refraction settings — only visible when GPU bending is active
-  const refrSlider = slider(lg, 'Refraction strength', L, 'refraction', [0, 100], v => `${v}%`, () => syncAll());
-  refractRows.push(refrSlider.parentElement);
-  aberrationSlider = slider(lg, 'Chromatic aberration', L, 'aberration', [0, 100], v => `${v}%`);
-  refractRows.push(aberrationSlider.parentElement);
+  // Refraction settings — one group, shown only when GPU bending is active
+  const refrWrap = el('div', 'set-refract');
+  refrWrap.append(el('h4', 'group-label', 'Refraction'));
+  const refrSlider = slider(refrWrap, 'Refraction strength', L, 'refraction', [0, 100], v => `${v}%`, () => syncAll());
+  const abSlider = slider(refrWrap, 'Chromatic aberration', L, 'aberration', [0, 100], v => `${v}%`);
+  refractAdv = [
+    refrSlider, abSlider,
+    slider(refrWrap, 'Edge depth (how far in the bending reaches)', L, 'depth', [8, 120], v => `${v}px`),
+    slider(refrWrap, 'Bend distance (how far the background shifts)', L, 'distance', [20, 300, 5], v => `${v}%`),
+    slider(refrWrap, 'Rim clarity (sharp view through the edge)', L, 'clarity', [0, 100], v => `${v}%`),
+    slider(refrWrap, 'Edge shine (lit rim)', L, 'shine', [0, 100], v => `${v}%`),
+  ];
+  refractRows.push(refrWrap);
+  lg.append(refrWrap);
   lg.append(el('p', 'set-desc', 'Also give the glass look to:'));
   lgControls.push(
     toggle(lg, 'Timetable lessons', L, 'lessons').querySelector('input'),
@@ -292,20 +306,6 @@ function renderSettings(container, ctx) {
     toggle(lg, 'Buttons, text boxes and drop-downs', L, 'controls').querySelector('input'),
   );
   lg.append(el('p', 'set-desc', 'These get the blur and see-through tint. The bending at the edges stays on the big panels. With refraction on, the blur on these small surfaces shows the bent background; with plain frosted glass the blur inside a frosted card is subtle.'));
-  const advWrap = document.createElement('div');
-  advWrap.className = 'set-adv';
-  const adv = document.createElement('details');
-  adv.className = 'set-adv-inner';
-  adv.append(el('summary', '', 'More refraction controls'));
-  refractAdv = [
-    slider(adv, 'Edge depth (how far in the bending reaches)', L, 'depth', [8, 120], v => `${v}px`),
-    slider(adv, 'Bend distance (how far the background shifts)', L, 'distance', [20, 300, 5], v => `${v}%`),
-    slider(adv, 'Rim clarity (sharp view through the edge)', L, 'clarity', [0, 100], v => `${v}%`),
-    slider(adv, 'Edge shine (lit rim)', L, 'shine', [0, 100], v => `${v}%`),
-  ];
-  advWrap.append(adv);
-  refractRows.push(advWrap);
-  lg.append(advWrap);
   const refractNote = el('p', 'set-desc');
   const credit = el('p', 'set-desc', 'Style adapted from the ');
   const link = el('a', '', 'Liquid Glass Framework');
@@ -406,6 +406,32 @@ function renderSettings(container, ctx) {
   sndRow.append(button('Choose a sound file…', () => sndPicker.click()), sndName);
   so.append(sndRow, sndMsg, sndPicker);
   browser.storage.local.get('soundFile').then(r => { if (r.soundFile) sndName.textContent = 'a custom file is set'; });
+
+  // ---- notifications ----
+  buildTab = 'notifications';
+  const nt = section('Notifications', 'Choose what appears in the bell. Desktop notifications and quiet hours apply while a Compass tab is open.');
+  nt.append(el('h4', 'group-label', 'Sources'));
+  const ntSources = el('div', 'set-checks');
+  toggle(ntSources, 'Due and overdue tasks', settings.notify, 'dueTasks');
+  toggle(ntSources, 'New grades', settings.notify, 'grades');
+  toggle(ntSources, 'School news', settings.notify, 'news');
+  nt.append(ntSources);
+  toggle(nt, 'Show desktop notifications', settings.notify, 'browser');
+  nt.append(el('p', 'set-desc', 'Desktop notifications use your browser and system notification settings. They are sent only while a Compass tab is open.'));
+  toggle(nt, 'Quiet hours (keep items in the bell, but no sound, toasts or desktop alerts)', settings.notify, 'quiet');
+  const timeField = (label, key) => {
+    const inp = el('input');
+    inp.type = 'time'; inp.value = settings.notify[key]; inp.setAttribute('aria-label', label);
+    inp.onchange = () => {
+      if (/^([01]\d|2[0-3]):[0-5]\d$/.test(inp.value)) { settings.notify[key] = inp.value; apply(); }
+      else inp.value = settings.notify[key];
+    };
+    row(nt, label, inp);
+    return inp;
+  };
+  timeField('Quiet hours start', 'quietStart');
+  timeField('Quiet hours end', 'quietEnd');
+  nt.append(el('p', 'set-desc', 'Quiet hours can cross midnight (for example 22:00 to 07:00).'));
 
   // ---- timetable + lessons ----
   buildTab = 'timetable';
@@ -734,26 +760,80 @@ function renderSettings(container, ctx) {
   });
   rs.append(el('p', 'set-desc', 'Nicknames, subject colours and the home layout are kept.'), resetBtn);
 
+  // ---- search inside settings ----
+  const searchBox = el('input', 'set-search');
+  searchBox.type = 'search';
+  searchBox.placeholder = 'Search settings…';
+  searchBox.autocomplete = 'off';
+  searchBox.setAttribute('aria-label', 'Search settings');
+  for (const t of ['keydown', 'keyup', 'keypress']) searchBox.addEventListener(t, e => e.stopPropagation());
+  const searchWrap = el('div', 'set-search-wrap');
+  searchWrap.append(iconNode('search'), searchBox);
+  const searchEmpty = el('p', 'status set-search-empty', 'No settings match your search.');
+  searchEmpty.hidden = true;
+  shell.append(searchEmpty);
+  const SEARCH_UNIT_SELECTOR = '.set-row, .subj-row, .pal-mode, .pal-scheme, .set-actions, .nav-order-row, .pinned-order-row, .set-preview-box, .pal-note, .diag, .row.check';
+  const SEARCH_BASE_SELECTOR = '.set-row, .subj-row, .pal-mode, .pal-scheme, .set-actions, .nav-order-row, .pinned-order-row, .set-preview-box, .pal-note, .diag';
+  const clearSearchHides = () => { for (const n of page.querySelectorAll('.set-search-hide')) n.classList.remove('set-search-hide'); };
+  const applySettingsSearch = () => {
+    const tokens = normKey(searchBox.value).split(/\s+/).filter(Boolean);
+    clearSearchHides();
+    if (!tokens.length) {
+      shell.classList.remove('settings-searching');
+      searchEmpty.hidden = true;
+      showTab(settingsUi.tab);
+      return;
+    }
+    shell.classList.add('settings-searching');
+    let any = false;
+    for (const card of page.children) {
+      if (!card.classList?.contains('card')) continue;
+      const titleText = card.querySelector(':scope > .card-title')?.textContent || '';
+      if (tokens.every(t => normKey(titleText).includes(t))) { card.hidden = false; any = true; continue; }
+      for (const d of card.querySelectorAll('.set-desc')) d.classList.add('set-search-hide');
+      const units = [...card.querySelectorAll(SEARCH_UNIT_SELECTOR)]
+        .filter(u => !(u.matches('.row.check') && u.parentElement?.closest(SEARCH_BASE_SELECTOR)));
+      let visible = false;
+      for (const unit of units) {
+        const extra = [...unit.querySelectorAll('[aria-label], [title], [placeholder]')]
+          .map(n => [n.getAttribute('aria-label'), n.getAttribute('title'), n.getAttribute('placeholder')].filter(Boolean).join(' ')).join(' ');
+        const hay = normKey(`${unit.textContent} ${extra}`);
+        const ok = tokens.every(t => hay.includes(t));
+        unit.classList.toggle('set-search-hide', !ok);
+        if (ok) visible = true;
+      }
+      card.hidden = !visible;
+      if (visible) any = true;
+    }
+    searchEmpty.hidden = any;
+    page.scrollTop = 0;
+  };
+  searchBox.addEventListener('input', applySettingsSearch);
+
   // ---- tab rail ----
   const TABS = [
-    ['appearance', 'palette', 'Appearance'], ['colours', 'rainbow', 'Colours'], ['layout', 'compass', 'Layout and pages'], ['motion', 'sparkle', 'Motion'], ['glass', 'window', 'Liquid glass'],
-    ['timetable', 'calendar', 'Timetable'], ['sound', 'sound', 'Sounds'], ['subjects', 'tag', 'Subjects'], ['advanced', 'tools', 'Advanced'],
+    ['appearance', 'palette', 'Appearance'], ['colours', 'rainbow', 'Colours'], ['layout', 'compass', 'Layout and pages'], ['motion', 'sparkle', 'Motion'], ['glass', 'window', 'Blur'],
+    ['timetable', 'calendar', 'Timetable'], ['sound', 'sound', 'Sounds'], ['notifications', 'bell', 'Notifications'], ['subjects', 'tag', 'Subjects'], ['advanced', 'tools', 'Advanced'],
   ];
   const tabBtns = new Map();
   const showTab = id => {
+    if (searchBox.value.trim()) { searchBox.value = ''; clearSearchHides(); shell.classList.remove('settings-searching'); searchEmpty.hidden = true; }
     settingsUi.tab = TABS.some(t => t[0] === id) ? id : 'appearance';
     for (const card of page.children) card.hidden = card.dataset.tab !== settingsUi.tab || card.dataset.off === '1';   // data-off: a section that only applies to the chosen option
     for (const [tid, b] of tabBtns) { if (tid === settingsUi.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
     if (settingsUi.tab === 'timetable') redrawPreview();
     page.scrollTop = 0;
   };
+  rail.append(searchWrap);
+  const tabRow = el('div', 'set-tab-row');
+  rail.append(tabRow);
   for (const [id, icon, label] of TABS) {
     const b = el('button', 'set-tab');
     b.type = 'button';
     b.append(iconNode(icon), el('span', '', label));
     b.onclick = () => showTab(id);
     tabBtns.set(id, b);
-    rail.append(b);
+    tabRow.append(b);
   }
   showTab(settingsUi.tab);
   return () => { clearTimeout(armed); previewBox = null; settings.onPalette = undefined; };

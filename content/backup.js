@@ -1,6 +1,6 @@
 // Backup and restore of your settings and layout (Settings > Advanced). Everything is already saved in this browser as you
 // go; a backup is for moving to another computer or keeping a copy. Caches (timetable, photos, weather, terms) are not included.
-const BACKUP_KEYS = ['settings', 'layout', 'custom', 'arrange', 'windowGeo', 'prefs', 'migrations', 'taskPlan'];
+const BACKUP_KEYS = ['settings', 'layout', 'custom', 'arrange', 'windowGeo', 'prefs', 'migrations', 'taskPlan', 'customEvents'];
 
 async function buildBackup({ withImage = false } = {}) {
   if (typeof flushTaskPlan === 'function') await flushTaskPlan();
@@ -24,6 +24,9 @@ function checkBackup(obj) {
   if (Array.isArray(d.layout)) out.layout = sanitiseLayout(d.layout) ?? [];
   for (const k of ['custom', 'arrange', 'windowGeo', 'prefs', 'migrations', 'taskPlan']) {
     if (isPlainObject(d[k]) && JSON.stringify(d[k]).length < 600000) out[k] = JSON.parse(JSON.stringify(d[k]));
+  }
+  if (Array.isArray(d.customEvents) && typeof sanitiseCustomEvents === 'function') {
+    out.customEvents = sanitiseCustomEvents(d.customEvents);
   }
   if (typeof d.bgImage === 'string' && BG_OK.test(d.bgImage)) out.bgImage = d.bgImage;
   if (!Object.keys(out).length) throw new Error('the backup is empty');

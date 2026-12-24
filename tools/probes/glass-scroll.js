@@ -20,7 +20,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     r0?.querySelector('.customise-btn')?.click();
     await sleep(600);
     const tabs = [...(r0?.querySelectorAll('.set-tab') || [])];
-    tabs.find(t => (t.textContent || '').includes('Liquid glass'))?.click();
+    tabs.find(t => (t.textContent || '').includes('Blur'))?.click();
     await sleep(300);
     const toggle = [...(r0?.querySelectorAll('label.row.check') || [])]
       .find(l => (l.textContent || '').includes('Turn on Liquid glass'));

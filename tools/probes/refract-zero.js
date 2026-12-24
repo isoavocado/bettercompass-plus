@@ -17,7 +17,7 @@ async function waitFor(fn, timeout = 6000) {
     if (!r) { report.error = 'no shadow root'; done(report); return; }
     r.querySelector('.customise-btn')?.click();
     await waitFor(() => r.querySelector('.bc-customise'), 5000);
-    const tab = [...r.querySelectorAll('.set-tab')].find(b => (b.textContent || '').includes('Liquid glass'));
+    const tab = [...r.querySelectorAll('.set-tab')].find(b => (b.textContent || '').includes('Blur'));
     if (tab) tab.click();
     await sleep(200);
     const wrap = [...r.querySelectorAll('label.row.check')].find(l => (l.textContent || '').includes('Turn on Liquid glass'));

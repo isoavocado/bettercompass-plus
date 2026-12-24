@@ -108,7 +108,7 @@ const demoResources = () => ({
 });
 
 const demoDocs = () => DOC_DEMO;
-const demoBanner = () => ({ d: 'assetPath/Pix/ActivityHeader/Art.svg' });
+const demoBanner = () => 'assetPath/Pix/ActivityHeader/Art.svg';
 const demoClassNews = () => [
   { feedItemId: 9001, title: 'Demo class news', itemContent: '<p>This is demo class news.</p>', createdTimestamp: today.toISOString(), start: today.toISOString(), viewCount: 3, userIdCreator: 901, overrideCreatorName: 'Demo Teacher', tags: [], isRead: false, isSaved: false, canComment: false, canReact: false, commentCount: 0, comments: [], reactionCount: [], attachments: [], poll: null, chronicleEntryId: null, feedItemIdParent: null, feedItems: null, sourceSchoolId: null },
 ];

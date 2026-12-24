@@ -1,9 +1,12 @@
 // Health check: an in-memory log of every Compass request, labelled with the part of the interface it feeds.
 // Each entry keeps the request, its reply, a shape check against what the page needs, and the DOM selectors that
-// show it. Nothing is stored on disk; exporting is opt-in and redacts secrets first.
+// show it. Nothing is stored on disk; entries clear automatically after one hour, and exporting is opt-in and
+// redacts secrets first.
 const HEALTH_MAX = 300;
+const HEALTH_TTL_MS = 60 * 60 * 1000;
+let healthPruneTimer = 0;
 const healthLog = { entries: [], seq: 0, listeners: new Set() };
-const healthUi = { prettyJson: false, hideBase64: true, originalOpen: new Set() };     // survives re-renders of the health page
+const healthUi = { prettyJson: false, hideBase64: true, originalOpen: new Set(), tester: null };     // survives re-renders of the health page
 
 // ---- base64 replacement ----
 const HEALTH_BASE64_MIN = 512;
@@ -80,7 +83,7 @@ const HEALTH_LABELS = {
   'Task submission': { page: 'tasks', consumers: 'Task window submit box', selectors: ['.task-upload'], kind: 'write' },
   'Events': { page: 'events', consumers: 'Events page upcoming tab', selectors: ['.ev-row', '.ev-panel'], kind: 'events' },
   'Past events': { page: 'events', consumers: 'Events page past tab', selectors: ['.ev-row', '.ev-panel'], kind: 'events' },
-  'Clubs': { page: 'events', consumers: 'Events page clubs tab', selectors: ['.ev-row', '.ev-panel'], kind: 'events' },
+  'Clubs': { page: 'events', consumers: 'Events page clubs tab', selectors: ['.ev-row', '.ev-panel'], kind: 'clubs' },
   'Action centre': { page: 'events', consumers: 'Events page', selectors: ['.ev-row'], kind: 'events' },
   'Locations': { page: 'rooms', consumers: 'Locations page, room details', selectors: ['.room', '.tasks-list'], kind: 'locations' },
   'Lesson details': { page: 'timetable', consumers: 'Lesson window', selectors: ['.win .lw-body'], kind: 'lesson' },
@@ -93,6 +96,7 @@ const HEALTH_LABELS = {
   'File download': { page: 'docs', consumers: 'School docs and lesson resource downloads', selectors: ['.doc-tree', '.doc-list'], kind: 'file', file: true, noBody: true },
   'Photo': { page: 'staff', consumers: 'Photo viewer download', selectors: ['.avatar', '.win'], kind: 'file', file: true, noBody: true },
   'Report generation': { page: 'reports', consumers: 'Reports page download button', selectors: ['.rep-row'], kind: 'generic' },
+  'Report queue': { page: 'reports', consumers: 'Reports page download button', selectors: ['.rep-row'], kind: 'reportQueue' },
   'Reports list': { page: 'reports', consumers: 'Reports page', selectors: ['.rep-list .rep-row'], kind: 'reports' },
   'NAPLAN graphs': { page: 'reports', consumers: 'Reports page progress graphs', selectors: ['.graph-card'], kind: 'graphs' },
   'Form groups': { page: 'staff', consumers: 'Profile popover', selectors: ['.profile-popover'], kind: 'list-generic' },
@@ -108,6 +112,7 @@ const HEALTH_LABELS = {
   'Attendance: approvals': { page: 'attendance', consumers: 'Attendance page approvals table', selectors: ['.att-page'], kind: 'list-generic' },
   'Weather forecast': { page: 'home', consumers: 'Home Weather widget', selectors: ['.wx'], kind: 'weather' },
   'Weather place lookup': { page: 'home', consumers: 'Home Weather widget location', selectors: ['.wx'], kind: 'geo' },
+  'Endpoint tester': { page: '', consumers: 'Health check endpoint tester', selectors: [], kind: 'endpoint' },
 };
 
 const HEALTH_PATH_LABELS = {
@@ -135,7 +140,7 @@ const HEALTH_PATH_LABELS = {
   '/Services/Activity.svc/GetHeaderImageUrlByActivityId': 'Class banner',
   '/Services/FileAssets.svc/DownloadFile': 'File preview',
   '/Services/FileDownload/FileRequestHandler': 'File download',
-  '/Services/LongRunningFileRequest.svc/QueueTask': 'Report generation',
+  '/Services/LongRunningFileRequest.svc/QueueTask': 'Report queue',
   '/Services/Reports/Download': 'Report generation',
   '/Services/Reports/ReportViewer': 'Report generation',
   '/Services/Reports.svc/GetMyReportsList': 'Reports list',
@@ -265,7 +270,7 @@ const HEALTH_KIND_DOMS = {
   ],
   tasks: [
     { path: ['name', 'taskTitleOnReport'], dom: '.task .feed-title, .planner-card-title', use: 'Task title' },
-    { path: 'dueDateTimestamp', dom: '.task .feed-meta, .planner-due-chip', use: 'Due date and overdue state' },
+    { path: 'dueDateTimestamp', dom: '.task .feed-meta, .planner-card', use: 'Due date and overdue state' },
     { path: ['subjectName', 'groupName'], dom: '.task .feed-meta, .task-group-title', use: 'Subject and class grouping' },
     { path: 'categoryId', dom: '.task .task-type', use: 'Task type pill' },
     { path: ['students[].submissionStatus', 'students[].submissions[].fileName', 'students[].submissions[].timestamp'], dom: '.task .chips, .task-subs', use: 'Submitted state and your work files' },
@@ -497,6 +502,12 @@ function healthList(data) {
 }
 const healthUnwrap = data => (data && typeof data === 'object' && !Array.isArray(data) && 'd' in data) ? data.d : data;
 const healthMissing = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
+// True when a non-empty date value cannot be read as a date (ISO or old WCF /Date(ms)/).
+function healthBadDate(value) {
+  if (healthMissing(value)) return false;
+  const m = /^\/Date\((-?\d+)(?:[+-]\d+)?\)\/$/.exec(String(value).trim());
+  return isNaN(m ? new Date(Number(m[1])) : new Date(value));
+}
 const healthCount = (list, fn) => list.reduce((n, x) => n + (fn(x) ? 1 : 0), 0);
 
 function healthShape(label, data, status, ok) {
@@ -522,12 +533,23 @@ function healthShape(label, data, status, ok) {
   if (kind === 'events') {
     if (!list) return { state: 'fail', notes: ['Expected a list of events'] };
     notes.push(`${list.length} events`);
-    const noId = healthCount(list, e => healthMissing(e?.instanceId ?? e?.id));
-    const noTime = healthCount(list, e => healthMissing(e?.start) || healthMissing(e?.finish));
+    const noId = healthCount(list, e => healthMissing(e?.instanceId ?? e?.id ?? e?.eventId));
+    const noTime = healthCount(list, e => healthMissing(e?.start ?? e?.startDate ?? e?.eventStart) || healthMissing(e?.finish ?? e?.end ?? e?.finishDate ?? e?.endDate));
     const noTitle = healthCount(list, e => healthMissing(e?.subjectLongName ?? e?.title ?? e?.name));
+    const badDate = healthCount(list, e => healthBadDate(e?.start ?? e?.startDate ?? e?.eventStart));
     if (noId) warn(`${noId} events have no id/instanceId`);
     if (noTime) warn(`${noTime} events have no start or finish`);
     if (noTitle) warn(`${noTitle} events have no title or subject`);
+    if (badDate) warn(`${badDate} events have a start date that cannot be read`);
+  } else if (kind === 'clubs') {
+    if (!list) return { state: 'fail', notes: ['Expected a list of clubs'] };
+    notes.push(`${list.length} clubs`);
+    const noId = healthCount(list, c => healthMissing(c?.id ?? c?.clubId ?? c?.instanceId));
+    const noName = healthCount(list, c => healthMissing(c?.name ?? c?.title ?? c?.clubName));
+    const badDate = healthCount(list, c => healthBadDate(c?.start ?? c?.startDate ?? c?.nextSession ?? c?.date));
+    if (noId) warn(`${noId} clubs have no id/clubId`);
+    if (noName) warn(`${noName} clubs have no name`);
+    if (badDate) warn(`${badDate} clubs have a start date that cannot be read`);
   } else if (kind === 'tasks') {
     if (!list) return { state: 'fail', notes: ['Expected a list of tasks'] };
     notes.push(`${list.length} tasks`);
@@ -579,7 +601,21 @@ function healthShape(label, data, status, ok) {
     if (!list) return { state: 'fail', notes: ['Expected a list of reports'] };
     notes.push(`${list.length} report rows`);
     const bad = healthCount(list, r => healthMissing(r?.cycleId));
+    const noTitle = healthCount(list, r => healthMissing(r?.t ?? r?.title ?? r?.name));
+    const noSchool = healthCount(list, r => healthMissing(r?.schoolId));
+    const noUser = healthCount(list, r => healthMissing(r?.userIdForSchool ?? r?.userId));
+    const badSession = healthCount(list, r => !healthMissing(r?.generationSessionId) && !/^[\w-]{8,64}$/.test(String(r.generationSessionId).trim()));
     if (bad) warn(`${bad} reports have no cycleId`);
+    if (noTitle) warn(`${noTitle} reports have no title`);
+    if (noSchool) warn(`${noSchool} reports have no schoolId`);
+    if (noUser) warn(`${noUser} reports have no userId`);
+    if (badSession) warn(`${badSession} reports have an unusable generationSessionId`);
+  } else if (kind === 'reportQueue') {
+    const session = typeof root === 'string' ? root.trim()
+      : root && typeof root === 'object' ? String(root.generationSessionId ?? root.sessionId ?? root.id ?? '').trim() : '';
+    const valid = /^[\w-]{8,64}$/.test(session);
+    notes.push(valid ? 'Queue returned a session id' : 'Queue reply has no usable session id');
+    if (!valid) warn('Expected a session id string or object with generationSessionId');
   } else if (kind === 'docs') {
     if (!root || typeof root !== 'object') return { state: 'fail', notes: ['Expected a documentation tree object'] };
     const bad = !Array.isArray(root.children);
@@ -635,9 +671,36 @@ function healthShape(label, data, status, ok) {
   return { state: hasWarn ? 'warn' : 'ok', notes };
 }
 
+function healthSchedulePrune() {
+  if (healthPruneTimer) return;
+  if (!healthLog.entries.length && !healthOriginal.entries.length) return;
+  healthPruneTimer = setTimeout(() => { healthPruneTimer = 0; healthPrune(); }, 30 * 1000);
+}
+function healthPrune(now = Date.now(), silent = false) {
+  let removed = 0;
+  if (healthLog.entries.length) {
+    const before = healthLog.entries.length;
+    healthLog.entries = healthLog.entries.filter(e => now - e.time <= HEALTH_TTL_MS);
+    removed += before - healthLog.entries.length;
+  }
+  if (healthOriginal.entries.length) {
+    const before = healthOriginal.entries.length;
+    healthOriginal.entries = healthOriginal.entries.filter(e => now - (e.lastAt || 0) <= HEALTH_TTL_MS);
+    removed += before - healthOriginal.entries.length;
+    if (removed) {
+      const paths = new Set(healthOriginal.entries.map(e => e.path));
+      for (const p of [...healthUi.originalOpen]) if (!paths.has(p)) healthUi.originalOpen.delete(p);
+    }
+  }
+  healthSchedulePrune();
+  if (removed && !silent) healthNotify();
+  return removed;
+}
 function healthPush(entry) {
+  healthPrune(Date.now(), true);
   healthLog.entries.unshift(entry);
   if (healthLog.entries.length > HEALTH_MAX) healthLog.entries.length = HEALTH_MAX;
+  healthSchedulePrune();
   healthNotify();
 }
 function healthNotify() {
@@ -661,7 +724,7 @@ function healthOriginalReport(kind, info, status, ok, ms, text, error) {
   const path = u.pathname, raw = u.href;
   let item = healthOriginal.entries.find(e => e.path === path);
   if (!item) {
-    item = { path, endpoint: healthEndpoint(raw), label: healthLabelFor(path), initiator: kind === 'xhr' ? 'xmlhttprequest' : 'fetch', count: 0, duration: 0 };
+    item = { path, endpoint: healthEndpoint(raw), label: healthLabelFor(path), initiator: kind === 'xhr' ? 'xmlhttprequest' : 'fetch', count: 0, duration: 0, lastAt: Date.now() };
     healthOriginal.entries.unshift(item);
     if (healthOriginal.entries.length > HEALTH_ORIGINAL_MAX) healthOriginal.entries.length = HEALTH_ORIGINAL_MAX;
   }
@@ -669,6 +732,7 @@ function healthOriginalReport(kind, info, status, ok, ms, text, error) {
   item.count++;
   item.endpoint = healthEndpoint(raw);
   item.label = healthLabelFor(path);
+  item.lastAt = Date.now();
   item.method = String(info?.method || item.method || 'GET').toUpperCase();
   const sent = typeof info?.body === 'string' ? info.body : '';
   if (sent) item.request = healthRequestSummary({ body: sent });
@@ -883,19 +947,21 @@ function healthOriginalAdd(list) {
     }
     let item = healthOriginal.entries.find(e => e.path === path);
     if (!item) {
-      item = { path, endpoint: healthEndpoint(raw), label: healthLabelFor(path), initiator: initiator || 'request', count: 0, duration: 0, captured: false };
+      item = { path, endpoint: healthEndpoint(raw), label: healthLabelFor(path), initiator: initiator || 'request', count: 0, duration: 0, captured: false, lastAt: Date.now() };
       healthOriginal.entries.unshift(item);
       if (healthOriginal.entries.length > HEALTH_ORIGINAL_MAX) healthOriginal.entries.length = HEALTH_ORIGINAL_MAX;
     }
     item.count++;
     item.endpoint = healthEndpoint(raw);
     item.duration = Math.round(Number(r.duration) || 0);
+    item.lastAt = Date.now();
     changed = true;
   }
-  if (changed) healthNotify();
+  if (changed) { healthSchedulePrune(); healthNotify(); }
 }
 function healthStartOriginalCapture() {
   if (healthOriginal.active) return;
+  healthPrune(Date.now(), true);
   healthOriginal.active = true;
   healthOriginal.startedAt = performance.now();
   healthOriginalInstallHooks();
@@ -1020,7 +1086,16 @@ function healthRedactValue(value, depth = 0) {
   }
   return value;
 }
+// Short, redacted summary of a request body for the log row and the Sent detail.
+function healthRequestText(value) {
+  const raw = String(value ?? '');
+  if (!raw.trim()) return '';
+  let text = raw;
+  try { text = JSON.stringify(healthRedactValue(JSON.parse(raw))); } catch { text = healthRedactText(raw); }
+  return text.length > 200 ? text.slice(0, 200) + '…' : text;
+}
 function healthExport() {
+  healthPrune(Date.now(), true);
   return {
     app: 'compass-timetable', kind: 'health-log', backup: 1,
     version: browser.runtime.getManifest().version, exported: new Date().toISOString(),
@@ -1201,7 +1276,50 @@ function renderHealth(container, ctx = {}) {
   const exportBtn = el('button', 'btn small', 'Export log');
   const runNote = el('span', 'status');
   toolbar.append(labelSel, statusSel, search, prettyLabel, base64Label, filesLabel, runBtn, clearBtn, exportBtn, runNote);
-  const privacy = el('p', 'health-privacy muted', 'This log lives only in this browser tab until you export it. Exported files can contain student names and other personal data, so check before sharing. Edit values in Pretty JSON before you copy or export.');
+  const privacy = el('p', 'health-privacy muted', 'Entries clear automatically after 1 hour. This log lives only in this browser tab until you export it. Exported files can contain student names and other personal data, so check before sharing. Edit values in Pretty JSON before you copy or export.');
+  const testerSection = el('section', 'health-tester glass');
+  const testerHead = el('div', 'health-tester-head');
+  testerHead.append(el('h3', 'health-tester-title', 'Endpoint tester'), el('span', 'health-tester-hint muted', 'Type an address and test it. Paths that start with / use this Compass site. Google examples fill the box for you.'));
+  const testerForm = el('form', 'health-tester-form');
+  const testerInput = el('input', 'health-tester-url');
+  testerInput.type = 'text'; testerInput.inputMode = 'url'; testerInput.spellcheck = false; testerInput.autocomplete = 'off';
+  testerInput.placeholder = 'https://www.google.com/generate_204 or /Services/…';
+  testerInput.setAttribute('aria-label', 'Endpoint address');
+  const testerPreset = el('select', 'health-filter health-tester-preset');
+  testerPreset.setAttribute('aria-label', 'Google examples');
+  for (const [value, label] of [
+    ['', 'Google examples…'],
+    ['https://www.google.com/generate_204', 'Google connectivity check'],
+    ['https://dns.google/resolve?name=example.com&type=A', 'Google DNS (JSON)'],
+    ['https://www.google.com/', 'Google home page (HTML)'],
+  ]) testerPreset.append(Object.assign(document.createElement('option'), { value, textContent: label }));
+  const testerMethod = el('select', 'health-filter health-tester-method');
+  testerMethod.setAttribute('aria-label', 'Request method');
+  for (const m of ['GET', 'POST']) testerMethod.append(Object.assign(document.createElement('option'), { value: m, textContent: m }));
+  const testerRun = el('button', 'btn small primary health-tester-run', 'Test endpoint');
+  testerRun.type = 'submit';
+  const testerBodyWrap = el('label', 'health-tester-body-wrap');
+  testerBodyWrap.append(el('span', 'health-tester-body-label', 'Request body (optional)'));
+  const testerBody = el('textarea', 'health-tester-body-input');
+  testerBody.rows = 2; testerBody.spellcheck = false; testerBody.maxLength = 100000;
+  testerBody.placeholder = 'Optional JSON body, for example {"userId": 123}';
+  testerBody.setAttribute('aria-label', 'Request body (optional)');
+  testerBodyWrap.append(testerBody);
+  testerBodyWrap.hidden = true;
+  for (const node of [testerInput, testerBody]) for (const k of ['keydown', 'keyup', 'keypress']) node.addEventListener(k, e => e.stopPropagation());
+  testerMethod.addEventListener('change', () => {
+    testerBodyWrap.hidden = testerMethod.value !== 'POST';
+    if (testerMethod.value === 'POST') testerBody.focus();
+  });
+  testerPreset.addEventListener('change', () => {
+    if (!testerPreset.value) return;
+    testerInput.value = testerPreset.value;
+    testerInput.focus();
+  });
+  testerForm.append(testerInput, testerMethod, testerPreset, testerRun);
+  const testerResult = el('div', 'health-tester-result');
+  testerResult.hidden = true;
+  testerSection.append(testerHead, testerForm, testerBodyWrap, testerResult);
   const originalSection = el('section', 'health-original glass');
   const originalHead = el('div', 'health-original-head');
   const originalTitle = el('h3', 'health-original-title', 'Original Compass view');
@@ -1218,7 +1336,7 @@ function renderHealth(container, ctx = {}) {
   originalSection.append(originalHead, originalNote, originalList);
   const list = el('div', 'health-list');
   const empty = el('p', 'status health-empty', 'No requests logged yet. Open a few pages, or run the checks.');
-  page.append(summary, toolbar, privacy, originalSection, list, empty);
+  page.append(summary, toolbar, privacy, testerSection, originalSection, list, empty);
   container.append(page);
 
   const filterLabels = () => {
@@ -1274,7 +1392,7 @@ function renderHealth(container, ctx = {}) {
     };
     const meta = healthMeta(e.label);
     kv('Request', `${e.method} ${e.endpoint}`);
-    kv('Status', e.status ? `HTTP ${e.status} · ${e.duration} ms` : `Failed · ${e.duration} ms`, e.ok ? '' : 'health-v-fail');
+    kv('Status', e.status ? `HTTP ${e.status} · ${e.duration} ms` : e.ok ? `Answered · ${e.duration} ms` : `Failed · ${e.duration} ms`, e.ok ? '' : 'health-v-fail');
     if (e.request) kv('Sent', e.request);
     if (e.bytes != null) kv('Size', `${e.bytes} bytes`);
     if (e.error) kv('Error', e.error, 'health-v-fail');
@@ -1353,7 +1471,7 @@ function renderHealth(container, ctx = {}) {
       const st = stateText(e);
       const pillClass = st === 'ok' ? 'health-pill health-pill-ok' : st === 'warn' ? 'health-pill health-pill-warn' : 'health-pill health-pill-fail';
       sum.append(
-        el('span', 'health-time', new Date(e.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })),
+        el('span', 'health-time', hms(new Date(e.time))),
         (() => {
           const w = el('span', 'health-label');
           w.append(el('strong', '', e.label), el('span', 'health-dom', `${e.consumers || 'Compass data'}${e.selectors?.length ? ` · ${e.selectors.join(' ')}` : ''}`));
@@ -1391,7 +1509,7 @@ function renderHealth(container, ctx = {}) {
     stat('Version', browser.runtime.getManifest().version);
     stat('User ID', uid ? 'Found' : 'Not found', uid ? `#${uid}` : 'Signed out?');
     stat('Requests logged', String(all.length), `${okN} ok · ${warnN} warning${warnN === 1 ? '' : 's'} · ${failN} failed`);
-    stat('Last failure', lastFail ? new Date(lastFail.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'None',
+    stat('Last failure', lastFail ? hm(new Date(lastFail.time)) : 'None',
       lastFail ? `${lastFail.label} (${lastFail.status ? `HTTP ${lastFail.status}` : 'network error'})` : 'All requests worked');
   }
   function originalInitiatorName(v) {
@@ -1433,6 +1551,80 @@ function renderHealth(container, ctx = {}) {
       detail.append(pre);
     }
     return detail;
+  }
+  function drawTester() {
+    const t = healthUi.tester;
+    testerResult.replaceChildren();
+    testerResult.hidden = !t;
+    testerRun.disabled = !!(t && t.pending);
+    testerRun.textContent = t && t.pending ? 'Testing…' : 'Test endpoint';
+    if (!t) return;
+    const head = el('div', 'health-tester-result-head');
+    if (t.pending) {
+      head.append(el('span', 'health-pill health-pill-warn', 'Testing…'), el('span', 'health-tester-url-shown', `${t.method || 'GET'} ${t.url}`));
+      testerResult.append(head);
+      return;
+    }
+    const r = t.result || { ok: false, error: 'No response.' };
+    let pill = 'No response', pillCls = 'health-pill-fail';
+    if (r.ok && r.opaque) { pill = 'Answered, hidden'; pillCls = 'health-pill-warn'; }
+    else if (r.ok) { pill = `HTTP ${r.status}${r.statusText ? ' ' + r.statusText : ''}`; pillCls = r.status >= 400 ? 'health-pill-warn' : 'health-pill-ok'; }
+    head.append(el('span', pillCls, pill), el('span', 'health-tester-url-shown', `${r.method || 'GET'} ${r.url || t.url}`), el('span', 'health-dur', `${Math.round(r.duration || 0)} ms`));
+    if (r.contentType) head.append(el('span', 'health-tester-type muted', String(r.contentType).split(';')[0]));
+    testerResult.append(head);
+    let note = '';
+    if (!r.ok) note = r.error || 'No response.';
+    else if (r.opaque) note = 'The site answered, but scripts cannot read its reply (CORS). The status and body are hidden.';
+    else if (r.skipped) note = r.skipped;
+    if (note) testerResult.append(el('p', 'health-tester-note' + (!r.ok ? ' health-v-fail' : ' muted'), note));
+    if (r.ok && !r.opaque && r.body) {
+      let body = r.body;
+      try { if (/json/i.test(r.contentType || '') || /^\s*[[{]/.test(body)) body = JSON.stringify(JSON.parse(body), null, 2); } catch { /* plain text */ }
+      const pre = el('pre', 'health-json health-tester-body');
+      pre.textContent = body.length > 20000 ? body.slice(0, 20000) + '\n… (truncated)' : body;
+      testerResult.append(pre);
+    } else if (r.ok && !r.opaque && !r.skipped) {
+      testerResult.append(el('p', 'health-tester-note muted', 'The response had no body.'));
+    }
+  }
+  async function runEndpointTest() {
+    const raw = testerInput.value.trim();
+    const method = testerMethod.value === 'POST' ? 'POST' : 'GET';
+    const sentBody = method === 'POST' ? testerBody.value : '';
+    if (!raw) {
+      healthUi.tester = { url: '', method, result: { ok: false, error: 'Type an endpoint address first.' } };
+      drawTester();
+      testerInput.focus();
+      return;
+    }
+    healthUi.tester = { url: raw, method, pending: true };
+    drawTester();
+    let res;
+    try { res = await browser.runtime.sendMessage({ type: 'testEndpoint', url: raw, method, body: sentBody }); }
+    catch { res = { ok: false, error: 'The background helper did not answer. Reload the page and try again.' }; }
+    if (!res || typeof res !== 'object') res = { ok: false, error: 'The background helper did not answer.' };
+    const result = { ...res, url: res.url || raw, method: res.method || method };
+    const duration = Math.round(Number(result.duration) || 0);
+    const status = Number(result.status) || 0;
+    const httpOk = !!result.ok && (!!result.opaque || (status >= 200 && status < 400));
+    const replyBody = result.ok && !result.opaque && typeof result.body === 'string' ? result.body : '';
+    let json = null;
+    if (replyBody) { try { json = healthLimitJson(JSON.parse(replyBody)); } catch { /* not JSON */ } }
+    let shape;
+    if (!result.ok) shape = { state: 'fail', notes: [result.error || 'No response'] };
+    else if (result.opaque) shape = { state: 'warn', notes: ['The site answered, but scripts cannot read its reply (CORS).'] };
+    else if (status >= 400) shape = { state: 'fail', notes: [`HTTP ${status}${result.statusText ? ' ' + result.statusText : ''}`] };
+    else shape = { state: 'ok', notes: [`HTTP ${status}${result.statusText ? ' ' + result.statusText : ''}${result.contentType ? ` · ${String(result.contentType).split(';')[0]}` : ''}`] };
+    const meta = healthMeta('Endpoint tester');
+    const sentNote = healthRequestText(sentBody);
+    healthUi.tester = { url: raw, method, result };
+    healthPush({
+      id: ++healthLog.seq, time: Date.now(), label: 'Endpoint tester', endpoint: healthEndpoint(result.url), method: result.method,
+      status, ok: httpOk, duration, request: sentNote, json, text: replyBody, bytes: Number(result.bytes) || (replyBody ? replyBody.length : null),
+      error: result.ok ? '' : (result.error || ''), file: false, shape,
+      consumers: meta.consumers, selectors: [], page: '',
+    });
+    drawTester();
   }
   function drawOriginal() {
     const entries = healthOriginal.entries;
@@ -1483,7 +1675,7 @@ function renderHealth(container, ctx = {}) {
       if (item && holder) holder.replaceChildren(originalEntryDetail(item));
     }
   };
-  const paint = () => { filterLabels(); drawSummary(); drawOriginal(); drawList(); };
+  const paint = () => { healthPrune(Date.now(), true); filterLabels(); drawSummary(); drawOriginal(); drawList(); };
   labelSel.addEventListener('change', drawList);
   statusSel.addEventListener('change', drawList);
   search.addEventListener('input', drawList);
@@ -1511,6 +1703,8 @@ function renderHealth(container, ctx = {}) {
     push(() => fetchFeed({ count: 1 }));
     push(() => fetchChronicle({ pageSize: 1 }));
     push(() => { invalidateTasks(); return fetchTasks({ page: 1, limit: 1 }); });
+    push(() => getActionCentre('GetEvents'));
+    push(() => getActionCentre('GetPastEvents'));
     push(() => getActionCentre('GetUpcomingClubs'));
     push(() => fetchStaff());
     push(() => fetchLocations());
@@ -1530,8 +1724,10 @@ function renderHealth(container, ctx = {}) {
     runNote.textContent = `Ran ${checks.length} checks.`;
     paint();
   };
+  testerForm.addEventListener('submit', e => { e.preventDefault(); runEndpointTest(); });
   const onLog = () => {
     // Keep expanded rows open and refresh them. Skip the row being edited so typing keeps focus.
+    drawTester();
     drawOriginal();
     const openRows = [...list.querySelectorAll('details.health-row[open]')]
       .filter(d => healthLog.entries.some(e => String(e.id) === d.dataset.id));
@@ -1540,6 +1736,7 @@ function renderHealth(container, ctx = {}) {
     refreshOpenDetails(openRows, true);
   };
   healthLog.listeners.add(onLog);
+  drawTester();
   paint();
   return () => { healthLog.listeners.delete(onLog); };
 }

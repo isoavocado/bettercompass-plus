@@ -330,7 +330,7 @@ function renderAttendance(container) {
   ap.body.append(el('p', 'status', 'Loading…'));
 
   const parseWcf = v => { if (v == null) return null; const s = String(v); const a = s.indexOf('Date('); return a < 0 ? new Date(s) : new Date(Number(s.slice(a + 5, s.indexOf(')', a)))); };
-  const fmt = d => d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—';
+  const fmt = d => d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + hm(d) : '—';
 
   const drawApprovals = async () => {
     const userId = await resolveUserId();

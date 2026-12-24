@@ -22,7 +22,8 @@ let cachedUserId = null;
 
 function getUserId() {
   try {
-    const id = Number(window.wrappedJSObject.Compass?.organisationUserId);
+    const w = window.wrappedJSObject ?? window;
+    const id = Number(w.Compass?.organisationUserId ?? w.Compass?.userId);
     return Number.isInteger(id) && id > 0 ? id : null;
   } catch { return null; }
 }
@@ -35,6 +36,18 @@ async function resolveUserId() {
       cachedUserId = id;
       browser.storage.local.set({ userId: id });
       return id;
+    }
+    // Chrome content scripts cannot read the page's window.Compass: ask the background to read it in the page world.
+    if (!window.wrappedJSObject) {
+      try {
+        const answer = await browser.runtime.sendMessage({ type: 'getPageUserId' });
+        const remote = Number(answer?.id);
+        if (answer?.ok && Number.isInteger(remote) && remote > 0) {
+          cachedUserId = remote;
+          browser.storage.local.set({ userId: remote });
+          return remote;
+        }
+      } catch { /* background may not be ready yet */ }
     }
     await new Promise(r => setTimeout(r, 250));
   }
@@ -718,7 +731,11 @@ async function queueReportTask({ type = 9, parameters }) {
   ));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
-  return json.d ?? json;
+  const raw = json?.d ?? json;
+  const sessionId = typeof raw === 'string' ? raw.trim()
+    : raw && typeof raw === 'object' ? String(raw.generationSessionId ?? raw.sessionId ?? raw.id ?? '').trim() : '';
+  if (!/^[\w-]{8,64}$/.test(sessionId)) throw new Error('The report service did not return a session id');
+  return sessionId;
 }
 
 // Get the school's class (form) groups: [{id, n, y}]

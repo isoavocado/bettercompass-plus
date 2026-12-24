@@ -1,12 +1,19 @@
 {
   "manifest_version": 3,
   "name": "BetterCompass+",
-  "version": "0.56.0",
+  "version": "0.57.0",
   "description": "Replaces the Compass UI with a custom, modern layout built from Compass's own API.",
   "permissions": [
     "storage",
-    "scripting"
+    "scripting",
+    "notifications"
   ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "compass-timetable@local"
@@ -23,6 +30,7 @@
         "https://*.compass.education/*"
       ],
       "js": [
+        "content/compat.js",
         "content/bc-core.js",
         "content/session.js",
         "content/api.js",
@@ -52,6 +60,8 @@
         "content/brief.js",
         "content/widgets-custom.js",
         "content/changelog.js",
+        "content/custom-events.js",
+        "content/ics.js",
         "content/timetable-page.js",
         "content/events.js",
         "content/reports.js",
@@ -87,13 +97,21 @@
     }
   ],
   "background": {
+    "service_worker": "background.js",
     "scripts": [
+      "endpoint.js",
       "background.js"
     ]
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "BetterCompass+ Timetable"
+    "default_title": "BetterCompass+ Timetable",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
   },
   "optional_host_permissions": [
     "https://*/*"

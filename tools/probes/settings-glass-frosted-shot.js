@@ -11,7 +11,7 @@ async function waitFor(fn, timeout = 6000) {
   const r = root();
   r.querySelector('.customise-btn')?.click();
   await waitFor(() => r.querySelector('.bc-customise'), 5000);
-  const tab = [...r.querySelectorAll('.set-tab')].find(b => (b.textContent || '').includes('Liquid glass'));
+  const tab = [...r.querySelectorAll('.set-tab')].find(b => (b.textContent || '').includes('Blur'));
   if (tab) tab.click();
   await sleep(300);
   // switch to frosted mode

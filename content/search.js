@@ -67,6 +67,104 @@ function clearRecentSearches() {
 const searchTokens = q => normKey(q).split(/\s+/).filter(Boolean);
 const searchAnchor = root => root.querySelector('.page') || root.querySelector('.shell') || root;
 
+// ---- search chips: due:today, class:maths, type:task ----
+const SEARCH_DUE_VALUES = ['today', 'tomorrow', 'week', 'overdue'];
+const SEARCH_TYPE_VALUES = {
+  task: 'tasks', tasks: 'tasks', event: 'events', events: 'events', news: 'news', chronicle: 'chronicle',
+  class: 'classes', classes: 'classes', report: 'reports', reports: 'reports', staff: 'staff', person: 'staff', people: 'staff',
+  room: 'rooms', rooms: 'rooms', location: 'rooms', locations: 'rooms', doc: 'docs', docs: 'docs', document: 'docs', documents: 'docs',
+  lesson: 'lessons', lessons: 'lessons', calendar: 'lessons', timetable: 'lessons',
+  page: 'page', pages: 'page', command: 'command', commands: 'command', action: 'command', actions: 'command',
+};
+const SEARCH_TYPE_LABELS = {
+  tasks: 'Learning tasks', events: 'Events', news: 'News', chronicle: 'Chronicle', classes: 'Classes', reports: 'Reports',
+  staff: 'Staff', rooms: 'Locations', docs: 'School docs', lessons: 'Calendar', page: 'Pages', command: 'Commands',
+};
+const SEARCH_CHIP_EXAMPLES = ['due:today', 'type:task', 'class:maths'];
+
+// Split a query into free words and filter chips. Unknown or empty key:value pairs stay as plain words.
+function searchParseQuery(raw) {
+  const chips = [], free = [];
+  const setChip = chip => {
+    const at = chips.findIndex(c => c.kind === chip.kind);
+    if (at >= 0) chips[at] = chip; else chips.push(chip);
+  };
+  for (const part of String(raw ?? '').trim().split(/\s+/).filter(Boolean)) {
+    const m = /^(due|type|source|class|subject):(.*)$/i.exec(part);
+    if (!m) { free.push(part); continue; }
+    const key = m[1].toLowerCase(), val = m[2].trim();
+    if (!val) { free.push(part); continue; }
+    const nv = normKey(val);
+    if (key === 'due') {
+      if (SEARCH_DUE_VALUES.includes(nv)) setChip({ kind: 'due', value: nv, raw: part });
+      else free.push(part);
+    } else if (key === 'type' || key === 'source') {
+      const type = SEARCH_TYPE_VALUES[nv];
+      if (type) setChip({ kind: 'type', value: type, raw: part });
+      else free.push(part);
+    } else if (nv) {
+      setChip({ kind: 'class', value: nv, display: val.slice(0, 40), raw: part });
+    }
+  }
+  const freeText = free.join(' ');
+  return { free: freeText, tokens: searchTokens(freeText), chips, raw: String(raw ?? '') };
+}
+function searchChipText(chip) {
+  if (chip.kind === 'due') return `Due: ${chip.value[0].toUpperCase()}${chip.value.slice(1)}`;
+  if (chip.kind === 'type') return `Type: ${SEARCH_TYPE_LABELS[chip.value] ?? chip.value}`;
+  return `Class: ${chip.display ?? chip.value}`;
+}
+function searchRemoveChipText(raw, chip) {
+  const parts = String(raw ?? '').trim().split(/\s+/).filter(Boolean);
+  const at = parts.findIndex(p => p.toLowerCase() === String(chip.raw).toLowerCase());
+  if (at >= 0) parts.splice(at, 1);
+  return parts.join(' ');
+}
+// A small row of example filters for the empty search dropdown and command palette. Clicking one fills it in.
+function buildSearchChipHint(onPick) {
+  const hint = el('div', 'search-chip-hint');
+  hint.append(el('span', 'search-chip-hint-label', 'Filter with'));
+  for (const example of SEARCH_CHIP_EXAMPLES) {
+    const b = el('button', 'search-chip-hint-btn', example);
+    b.type = 'button';
+    b.title = `Search with ${example}`;
+    b.setAttribute('aria-label', `Use the filter ${example}`);
+    b.onclick = e => { e.stopPropagation(); onPick?.(example); };
+    hint.append(b);
+  }
+  return hint;
+}
+const searchChipType = (chips = []) => chips.find(c => c.kind === 'type')?.value ?? '';
+function searchDueMatches(ts, value, now = new Date()) {
+  if (!Number.isFinite(ts)) return false;
+  const due = new Date(ts);
+  const day = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((day - today) / 864e5);
+  if (value === 'overdue') return ts < now.getTime();
+  if (value === 'today') return diff === 0;
+  if (value === 'tomorrow') return diff === 1;
+  if (value === 'week') return diff >= 0 && diff < 7;
+  return false;
+}
+function searchEntryPassesChips(e, chips = []) {
+  if (!chips.length) return true;
+  const type = searchChipType(chips);
+  if (type) {
+    if (type === 'page' || type === 'command' || e._source !== type) return false;
+  }
+  const due = chips.find(c => c.kind === 'due');
+  if (due && (e._source !== 'tasks' || e._submitted || !searchDueMatches(e._due, due.value))) return false;
+  const cls = chips.find(c => c.kind === 'class');
+  if (cls) {
+    const k = e._keys;
+    if (!k) return false;
+    const hay = `${k.title} ${k.meta} ${k.keywords}`;
+    if (!cls.value.split(/\s+/).filter(Boolean).every(w => hay.includes(w))) return false;
+  }
+  return true;
+}
+
 // ---- filters (Settings > search / the Filters button in the search box and command palette) ----
 const searchSourceOn = id => !settings.search.sourcesOff.includes(id);
 const searchPageOn = id => !settings.search.pagesOff.includes(id);
@@ -119,6 +217,7 @@ async function searchLoadTasks() {
     .filter(t => !t.hidden && !isDismissed(t))
     .map(t => ({
       id: `task-${t.id}`, icon: 'tasks', title: t.name,
+      _due: t.due ? t.due.getTime() : null, _submitted: !!t.submitted,
       meta: [t.subject || t.group, t.due ? (t.submitted ? 'Submitted' : dueWhen(t.due)) : ''].filter(Boolean).join(' · '),
       detail: htmlToText(t.description), detailLabel: 'Task details',
       keywords: `task ${t.subject} ${t.group}`,
@@ -410,7 +509,8 @@ const SEARCH_SOURCES = [
 ];
 
 // Pre-compute the lowercase search keys once per item (diacritics folded by normKey).
-function prepSearchEntry(e) {
+function prepSearchEntry(e, sourceId = '') {
+  e._source = e._source || sourceId;
   e._keys = {
     title: normKey(e.title ?? ''),
     meta: normKey(e.meta ?? ''),
@@ -427,7 +527,7 @@ function searchCachedSource(src) {
   const rec = { at: Date.now(), entries: null, done: false, failed: false, listeners: new Set() };
   rec.promise = src.load()
     .then(list => {
-      rec.entries = (list || []).filter(Boolean).map(prepSearchEntry);
+      rec.entries = (list || []).filter(Boolean).map(e => prepSearchEntry(e, src.id));
     })
     .catch(err => { rec.failed = true; console.warn(`[Compass Timetable] search: could not load ${src.label}`, err); })
     .finally(() => {
@@ -457,10 +557,13 @@ function contentSearchPending() {
   return false;
 }
 
-// Does this item match every token, using only the fields the filters allow?
-function searchEntryMatches(e, tokens) {
+// Does this item match the chips and every free token, using only the fields the filters allow?
+function searchEntryMatches(e, tokens, chips = []) {
   const f = settings.search, k = e._keys;
-  if (!k || (!f.titles && !f.details)) return false;
+  if (!k) return false;
+  if (!searchEntryPassesChips(e, chips)) return false;
+  if (!tokens.length) return true;
+  if (!f.titles && !f.details) return false;
   return tokens.every(t =>
     (f.titles && (k.title.includes(t) || k.meta.includes(t) || k.keywords.includes(t)))
     || (f.details && k.detail.includes(t)));
@@ -488,17 +591,20 @@ function searchEntryScore(e, tokens) {
 }
 
 // Matching results grouped by source, at most `limit` per source, best matches first.
-function contentSearchMatches(tokens, limit = 5) {
+function contentSearchMatches(tokens, limit = 5, chips = []) {
   const groups = [];
-  if (!tokens.length || (!settings.search.titles && !settings.search.details)) return groups;
+  const type = searchChipType(chips);
+  if (type === 'page' || type === 'command') return groups;
+  if ((!tokens.length && !chips.length) || (tokens.length && !settings.search.titles && !settings.search.details)) return groups;
   for (const src of SEARCH_SOURCES) {
     if (!searchSourceOn(src.id)) continue;
+    if (type && src.id !== type) continue;
     const rec = searchSourceCache.get(src.id);
     if (!rec?.entries?.length) continue;
     const scored = [];
     for (const e of rec.entries) {
-      if (!searchEntryMatches(e, tokens)) continue;
-      scored.push({ e, score: searchEntryScore(e, tokens) });
+      if (!searchEntryMatches(e, tokens, chips)) continue;
+      scored.push({ e, score: tokens.length ? searchEntryScore(e, tokens) : 0 });
     }
     if (!scored.length) continue;
     scored.sort((a, b) => b.score - a.score);
@@ -628,12 +734,12 @@ function buildSearchResult(entry, tokens, { buttonClass = 'search-result', prefi
 }
 
 // Content hits flattened into result entries with their source's group label.
-function contentSearchEntries(raw, tokens, { limit = 4, onUpdate } = {}) {
-  if (!tokens.length || raw.length < 2) return { entries: [], pending: false };
+function contentSearchEntries(raw, tokens, { limit = 4, onUpdate, chips = [] } = {}) {
+  if ((!tokens.length && !chips.length) || raw.length < 2) return { entries: [], pending: false };
   ensureContentSearch(onUpdate);
   const pending = contentSearchPending();
   const entries = [];
-  for (const { src, hits } of contentSearchMatches(tokens, limit)) {
+  for (const { src, hits } of contentSearchMatches(tokens, limit, chips)) {
     for (const e of hits) entries.push({ ...e, group: src.label });
   }
   return { entries, pending };
@@ -670,11 +776,24 @@ const SEARCH_LIST = {
 // Entries are flat, each with a `group` label; a heading is drawn whenever the group changes.
 // decorate(button, entry, index) adds palette roles and ids; onMore adds the older-item buttons.
 function renderSearchList(container, entries, {
-  variant = 'bar', tokens = [], pending = false, emptyText = '',
-  onChoose, onHover, decorate, onMore = null,
+  variant = 'bar', tokens = [], pending = false, emptyText = '', chips = [],
+  onChoose, onHover, decorate, onMore = null, onRemoveChip = null,
 } = {}) {
   const ui = SEARCH_LIST[variant] || SEARCH_LIST.bar;
   container.replaceChildren();
+  if (chips.length) {
+    const bar = el('div', 'search-chips');
+    for (const chip of chips) {
+      const b = el('button', 'search-chip');
+      b.type = 'button';
+      b.title = 'Remove this filter';
+      b.setAttribute('aria-label', `Remove filter ${searchChipText(chip)}`);
+      b.append(el('span', 'search-chip-label', searchChipText(chip)), el('span', 'search-chip-x', '×'));
+      b.onclick = e => { e.stopPropagation(); onRemoveChip?.(chip); };
+      bar.append(b);
+    }
+    container.append(bar);
+  }
   let lastGroup = '';
   if (!entries.length) container.append(el('div', ui.emptyClass, emptyText));
   entries.forEach((entry, i) => {
@@ -754,6 +873,13 @@ function buildSearchFilters(onChange, { commands = false, views = [] } = {}) {
   };
   actions.append(reset);
   panel.append(actions);
+  const hint = el('p', 'search-filter-hint');
+  hint.append(
+    el('span', '', 'Tip: type '), el('code', '', 'due:today'), el('span', '', ', '),
+    el('code', '', 'type:task'), el('span', '', ' or '), el('code', '', 'class:maths'),
+    el('span', '', ' in the search box to filter results.'),
+  );
+  panel.append(hint);
   return panel;
 }
 

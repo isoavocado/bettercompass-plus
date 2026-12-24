@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 8766;
+const PORT = Number(process.env.BC_E2E_PORT || 8766);
 const MOCK_TODAY = '2026-12-21';
 
 export default defineConfig({

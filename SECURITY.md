@@ -19,6 +19,7 @@ BetterCompass+ runs inside the Compass page and shows data that comes back from 
   - Table `colspan`/`rowspan` are kept only between 2 and 20. Recursion stops at depth 64. Input over 2,000,000 characters returns an empty fragment.
 - The optional "Show raw HTML" mode uses `textContent` inside a `<pre>` element, so markup is displayed as text and never parsed as HTML.
 - `htmlToText` uses an inert `DOMParser` and only returns normalised text. `room`, news preview and search text never inject markup.
+- School docs previews first fetch the file as a blob, then choose PDF, image or plain-text display from the reply MIME type (falling back to the filename extension only when the reply type is generic). Plain text is written with `textContent` inside a `<pre>` element, PDF and image previews use a blob URL created from the fetched file, and a reply that is not previewable shows a download hint instead of being rendered.
 
 ## URL and navigation policy
 
@@ -26,13 +27,17 @@ BetterCompass+ runs inside the Compass page and shows data that comes back from 
 - All extension-opened new tabs use `rel="noopener"` or the `noopener` window feature. `window.open(..., '_blank', 'noopener')` is used in reports, docs and tree links.
 - News links and documents open in a new tab with `noopener noreferrer`; same-origin attachments and photos are checked against `location.origin` (or the safe `/download/secure/cdn/` prefix for signed staff photos).
 - School-favourite links pass through `safeResourceUrl`; custom link-widget URLs use `normaliseUrl`; task submission links require `http(s)://`.
-- Report "Open" links are limited to `/Services/Reports/...` and report downloads are built from encoded cycle, school, user and session fields; the session id must match `^[\w-]{8,64}$`.
+- Report "Open" links are limited to `/Services/Reports/...` and report downloads are built from encoded cycle, school, user and session fields; the session id must match `^[\w-]{8,64}$` both when read from the report row and when returned by `QueueTask` (as a string or a `generationSessionId`/`sessionId`/`id` object field). A download URL is not built when cycle, school or user is missing or the queued session id is invalid.
 - Task submission links are treated as links only when they start with `http://` or `https://`.
 - Report generation/open actions are never passed directly from a service field to `window.open`.
 
 ## Extension background and network access
 
-- `background.js` answers the content script only when the sender is a tab on a built-in `*.compass.education` page or an extra origin the user added and granted.
+- `background.js` runs as a service worker in Chrome and as an event page in Firefox from one manifest (`background.service_worker` plus `background.scripts`). `content/compat.js` and the background, popup and options pages alias `browser` to `chrome` where needed.
+- `background.js` answers the content script only when the sender is a tab on a built-in `*.compass.education` page or an extra origin the user added and granted. Extension pages (popup, options) are accepted only for the origin-registration messages.
+- `getPageUserId` is available only to an allowed sender. It runs a fixed function in the sender tab's `MAIN` world through `scripting.executeScript`, reads only `window.Compass.organisationUserId` or `window.Compass.userId`, accepts a positive integer, and returns it; no page data is copied and no arbitrary code is evaluated. This is the Chrome fallback because Chrome content scripts run in an isolated world and cannot read `window.Compass` directly.
+- `showNotification` is available only to an allowed sender. It accepts a title and body as text, trims and caps them (120 and 300 characters), limits the id to safe characters and 180 characters, uses the packaged `icons/icon-128.png` icon, and calls the browser notifications API. Notification click handling only focuses the originating tab and window; it never evaluates content. The notification id to tab/window map is in memory only, and `notificationTabs` is cleared when the notification closes or is clicked.
+- The `notifications` permission is required for desktop alerts. It does not grant access to Compass data or to pages on other sites.
 - `fetchJson` is limited to HTTPS on `api.open-meteo.com` and `geocoding-api.open-meteo.com`, with credentials omitted and no-store caching.
 - `fetchImage` is limited to HTTPS images (`png`, `jpeg`, `webp`, `gif`, `avif`), blocks localhost/private/link-local hostnames before the request and after redirects, sends no credentials/referrer, and caps size at 20 MB.
 - Extra Compass origins are accepted only as HTTPS origins with a dotted hostname that is not an IP address, requested by the options page, and checked again before registering the content script. Removing an origin unregisters the script and removes the host permission.
@@ -49,7 +54,7 @@ BetterCompass+ runs inside the Compass page and shows data that comes back from 
 | Key | Contents | Notes |
 | --- | --- | --- |
 | `prefs` | enabled flag and last view | disabling tears down the in-page shell |
-| `settings` | appearance, timetable, nav, sound, advanced | validated by `sanitiseSettings` on load/save |
+| `settings` | appearance, timetable, nav, sound, notifications, Planner, advanced | validated by `sanitiseSettings` on load/save; includes source toggles, desktop notifications, quiet hours and Planner week start/roll-over |
 | `layout`, `arrange`, `windowGeo`, `splitGeo` | Home widget layout, arrangements, window and split positions | layout passes `sanitiseLayout` |
 | `custom`, `teacherIds` | subject/teacher nicknames and colours | no contact details |
 | `userId` | last known Compass user id | no password or token |
@@ -58,7 +63,7 @@ BetterCompass+ runs inside the Compass page and shows data that comes back from 
 | `notifications`, `taskPlan`, `dismissedTaskIds`, `photoUrls`, `recentSearches`, `wxGeo` | notification titles/state, task planner, dismissed ids, signed photo URLs until expiry, recent search terms, weather lookup name/coordinates | local convenience data |
 | `migrations`, `customOrigins`, `bgImage`, `fontFile`, `soundFile` | migration flags, added origins, optional background image, optional uploaded font/sound | `bgImage` must be an image data URL |
 
-No Compass credentials, cookies, authentication tokens or passwords are written to storage by the extension. Requests use the page's same-origin session. Backup export includes `settings`, `layout`, `custom`, `arrange`, `windowGeo`, `prefs`, `migrations` and `taskPlan`, plus `bgImage` only when the user ticks that option; caches and signed photo URLs are not exported.
+No Compass credentials, cookies, authentication tokens or passwords are written to storage by the extension. Requests use the page's same-origin session. Backup export includes `settings`, `layout`, `custom`, `arrange`, `windowGeo`, `prefs`, `migrations` and `taskPlan`, plus `bgImage` only when the user ticks that option; caches and signed photo URLs are not exported. Health check entries are never written to storage: they live in memory only, clear automatically after one hour, and exported logs are opt-in and redacted first (though they can still contain personal data such as names).
 
 ## Sign-out, disabling and backup restore
 
@@ -72,6 +77,9 @@ No Compass credentials, cookies, authentication tokens or passwords are written 
 - `tests/unit/rich-text.test.ts` covers hostile HTML, event handlers, `javascript:` links, external/data images, same-origin images, bounded table spans, deep nesting, oversized input, URL protocols and custom CSS cleaning.
 - `tests/unit/settings.test.ts` covers clamping, enums, migration, storage load/save/reset and custom CSS application.
 - `tests/e2e/security.spec.ts` injects hostile feed HTML into the real preview app and checks the rendered result, script execution and link/image attributes.
+- `tests/e2e/realdata.spec.ts` stubs variant Compass payloads (alternate event/club/report fields, WCF dates, object or invalid report queue replies and MIME-mismatched docs files) and checks the rendered results without errors.
+- `tests/e2e/health.spec.ts` checks one-hour pruning, redaction in exports and copy text, and the new shape checks for clubs, reports and report queues.
+- `tests/e2e/notifications.spec.ts` checks due-soon/overdue tasks, grade and news sources, source toggles, quiet hours and desktop notification messaging; `tests/e2e/planner.spec.ts` checks saving, reload/backup, week start, roll-over, keyboard and touch/mouse drag.
 - `tests/e2e/accessibility.spec.ts` runs axe WCAG A/AA scans across all main pages, the Customise drawer and the command palette with no serious or critical violations.
 - `npm run check` runs static checks, generated-file freshness checks, TypeScript, ESLint, Stylelint, unit tests and Playwright tests.
 
@@ -79,4 +87,5 @@ No Compass credentials, cookies, authentication tokens or passwords are written 
 
 - The shadow root is a DOM isolation boundary, not a security sandbox. A malicious script already running in the Compass page shares the same JS environment and could interact with page-visible elements.
 - The extension relies on the browser's extension APIs and the school's Compass service for authentication and authorisation. Data the user is allowed to see in Compass is still visible to that user in the extension.
+- Chrome content scripts run in an isolated world, so the Health check Original Compass capture can be empty there. Chrome's `storage.local` quota is about 10 MB, smaller than Firefox's, so large uploaded font, sound or background data can hit the limit. Chrome can stop the background service worker between events, losing the in-memory desktop notification click target map.
 - Mock data and the preview shim are development fixtures, not a production security boundary.

@@ -140,6 +140,29 @@ describe('settings validation', () => {
     expect(s.search.pagesOff).toEqual(['tasks']);
   });
 
+  it('validates Planner and notification settings', () => {
+    const defaults = api.sanitiseSettings(null);
+    expect(defaults.tasks).toEqual({ weekStart: 'monday', rollOver: true, plannerDays: 4 });
+    expect(defaults.notify).toEqual({
+      dueTasks: true, grades: true, news: true,
+      browser: false, quiet: false, quietStart: '22:00', quietEnd: '07:00',
+    });
+    const s = api.sanitiseSettings({
+      tasks: { weekStart: 'friday', rollOver: 'yes', plannerDays: 9 },
+      notify: {
+        dueTasks: false, grades: 'no', news: false, browser: true, quiet: true,
+        quietStart: '25:00', quietEnd: '07:30',
+      },
+    });
+    expect(s.tasks).toEqual({ weekStart: 'monday', rollOver: true, plannerDays: 5 });
+    expect(s.notify).toEqual({
+      dueTasks: false, grades: true, news: false, browser: true, quiet: true,
+      quietStart: '22:00', quietEnd: '07:30',
+    });
+    expect(api.sanitiseSettings({ tasks: { weekStart: 'sunday', rollOver: false, plannerDays: 2 } }).tasks)
+      .toEqual({ weekStart: 'sunday', rollOver: false, plannerDays: 3 });
+  });
+
   it('validates nested border, liquid, motion, font and palette objects', () => {
     const s = api.sanitiseSettings({
       appearance: {
@@ -203,6 +226,49 @@ describe('settings validation', () => {
     expect(s.nav.order).toHaveLength(api.settings.nav.order.length || 15);
     expect(s.nav.quick).toEqual(['search', 'timetable', 'tasks', 'notifications']);
     expect(s.nav.pinned).toEqual(['staff', 'rooms', 'home']);
+  });
+
+  it('keeps accent and custom glass overlay colours', () => {
+    for (const colour of ['auto', 'accent2', 'accent3', '#7a5cff']) {
+      expect(api.sanitiseSettings({ appearance: { liquid: { overlayColor: colour } } }).appearance.liquid.overlayColor).toBe(colour);
+    }
+    expect(api.sanitiseSettings({ appearance: { liquid: { overlayColor: 'javascript:1' } } }).appearance.liquid.overlayColor).toBe('auto');
+  });
+
+  it('builds the liquid glass tint and backdrop from the accent or the chosen overlay colour', () => {
+    const props: Record<string, string> = {};
+    const host: AnyRecord = {
+      dataset: {},
+      style: {
+        setProperty: (k: string, v: string) => { props[k] = v; },
+        removeProperty: (k: string) => { delete props[k]; },
+      },
+      toggleAttribute() {}, removeAttribute() {}, hasAttribute() { return false; },
+    };
+    const read = (appearance: AnyRecord) => {
+      api.replaceSettings({ appearance });
+      api.applySettingsToHost(host);
+      return { tint: props['--lg-tint'], gradient: props['--lg-gradient'], accent2: props['--accent2'] };
+    };
+    // Automatic is a lightened accent in light mode and a darkened accent in dark mode.
+    expect(read({ theme: 'light', liquid: { on: true, overlayColor: 'auto' } }).tint).toBe('225, 231, 242');
+    expect(read({ theme: 'dark', liquid: { on: true, overlayColor: 'auto' } }).tint).toBe('7, 13, 26');
+    expect(read({ theme: 'light', liquid: { on: true, overlayColor: 'auto' } }).gradient).toContain('#f2f5fa');
+    expect(read({ theme: 'dark', liquid: { on: true, overlayColor: 'auto' } }).gradient).toContain('#161c28');
+    // The dropdown choices use their own accent colours, not the main accent.
+    expect(read({ theme: 'light', liquid: { on: true, overlayColor: 'accent2' } }).tint).toBe('175, 82, 222');
+    expect(read({ theme: 'dark', liquid: { on: true, overlayColor: 'accent3' } }).tint).toBe('255, 45, 85');
+    expect(read({ theme: 'light', liquid: { on: true, overlayColor: '#7a5cff' } }).tint).toBe('122, 92, 255');
+    // A custom palette feeds both the automatic colour and the accent choices.
+    expect(read({ theme: 'light', liquid: { on: true, overlayColor: 'auto' }, palette: { mode: 'custom', light: { accent: '#2e7d32' } } }).tint).toBe('226, 237, 226');
+    expect(read({ theme: 'light', liquid: { on: true, overlayColor: 'accent2' }, palette: { mode: 'custom', light: { accent2: '#123456' } } }).tint).toBe('18, 52, 86');
+    // Overlay brightness darkens with negative values and lightens with positive ones; values clamp to ±80.
+    expect(read({ theme: 'light', liquid: { on: true, overlayColor: 'auto', overlayBrightness: -50 } }).tint).toBe('113, 116, 121');
+    expect(read({ theme: 'light', liquid: { on: true, overlayColor: '#7a5cff', overlayBrightness: 50 } }).tint).toBe('189, 174, 255');
+    expect(read({ theme: 'light', liquid: { on: true, overlayColor: '#7a5cff', overlayBrightness: -80 } }).tint).toBe('24, 18, 51');
+    expect(api.sanitiseSettings({ appearance: { liquid: { overlayBrightness: 200 } } }).appearance.liquid.overlayBrightness).toBe(80);
+    expect(api.sanitiseSettings({ appearance: { liquid: { overlayBrightness: -200 } } }).appearance.liquid.overlayBrightness).toBe(-80);
+    expect(api.sanitiseSettings({ appearance: { liquid: { overlayBrightness: 'nope' } } }).appearance.liquid.overlayBrightness).toBe(0);
   });
 
   it('migrates old liquid glass settings and legacy motion flags', () => {

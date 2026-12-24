@@ -3,8 +3,8 @@
 Everything you need to work on BetterCompass+: what it is, how it is put
 together, how to debug it, and what is still open.
 
-**Current version: 0.56.0** (49 content scripts plus the shared core and
-~3,050 lines of generated CSS).
+**Current version: 0.57.0** (50 content scripts including `compat.js`, plus
+the shared core and generated CSS).
 
 ---
 
@@ -20,8 +20,11 @@ together, how to debug it, and what is still open.
 │   ├── README.md           <- for people who install it
 │   ├── DESIGN.md           <- the design tokens (OUT OF DATE, see section 11)
 │   ├── manifest.json       <- the extension manifest (the version lives here)
-│   ├── background.js       <- the event page (weather)
+│   ├── background.js       <- background helper (service worker in Chrome, event page in Firefox)
+│   ├── popup.html/.js       <- the toolbar popup
 │   ├── options.html/.js/.css  <- the options page (extra Compass address)
+│   ├── icons/               <- toolbar and notification icons
+│   ├── scripts/             <- build/check helpers, never shipped
 │   ├── dupcheck.py         <- the duplicate-name check
 │   ├── THIRD_PARTY_NOTICES.md
 │   ├── LICENSE
@@ -47,49 +50,49 @@ Everything is committed and pushed, so a lost working directory is only a
 
 ### `content/` — every script, and what it is for
 
-| File | Lines | What it does |
-|---|---|---|
-| `api.js` | 615 | Every Compass request, with the caches. `resolveUserId()`, `getEvents()`, `getFeed()`, `getTasks()`, `fetchChronicle()`, `getUserDetails()` and the rest. |
-| `arrange.js` | 160 | Drag to reorder: the Home widgets, the task groups, any list. |
-| `attendance.js` | 339 | The attendance page: the day timeline, the half-day calendar, the term summary. |
-| `backup.js` | 44 | Export and import the settings. |
-| `changelog.js` | 571 | The "What's new" data (`CHANGELOG`) and the page that shows it. |
-| `chronicle.js` | 178 | The Chronicle panel: the request's answer, and the entries as news items coloured by rating. |
-| `classes.js` | 76 | The Classes page: the classes you teach, with their sizes. |
-| `customise.js` | 29 | The Customise drawer (the settings live in it). |
-| `custom.js` | 195 | Subject and teacher nicknames, and the colours you set for them. |
-| `events.js` | 269 | The Events page and the event window. |
-| `fx.js` | 301 | Motion: 3D tilt, the press physics, the cursor glow, the page entrance, the nav pill. |
-| `home.js` | 508 | The Home grid: the widgets, the layout, the editing mode. |
-| `icons-data.js` | 5 | The Phosphor icon paths (generated). |
-| `icons.js` | 72 | `iconNode()`, the icon styles, the emoji fallbacks. |
-| `lesson.js` | 333 | The lesson window: the class's lessons, the lesson plan, the class resources. |
-| `main.js` | 712 | The app shell: the app bar, the navigation, the routing, the profile menu, the studio dropdowns. |
-| `news.js` | 494 | The news feed: the reading pane, the search, the save and read actions. |
-| `notify.js` | 172 | The notifications page, the bell, the toasts. |
-| `overlay.js` | 159 | The shared dialog and drawer machinery. |
-| `palette.js` | 294 | The colour engine: OKLCH, the schemes, `palOn()` for readable text. |
-| `palette-ui.js` | 201 | The colour picker's interface. |
-| `photo.js` | 141 | The full-screen photo viewer, the downloads, the zip of all the photos. |
-| `refract-gl.js` | 312 | The WebGL shader: the refraction, the blur, the panel drawing. |
-| `refract.js` | 421 | The liquid glass layer: the canvas, the panels, the scroll handling. |
-| `render.js` | 425 | `el()`, the event normalisation, the timetable renderer, `animateHeight()`. |
-| `reports.js` | 155 | The Reports page and the NAPLAN radar charts. |
-| `rooms.js` | 135 | The Locations page. |
-| `session.js` | 108 | The signed-in state: `checkAuth()` and the signed-out notice. |
-| `settings.js` | 505 | The settings themselves, the defaults, the validation, `applySettingsToHost()`. |
-| `settings-ui.js` | 599 | The settings interface, with the tabs. |
-| `sound.js` | 97 | The synthesised sounds. |
-| `staff.js` | 425 | The Staff page, the photo downloads, the user lookup. |
-| `tasks.js` | 603 | The Learning tasks page and the task window. |
-| `terms.js` | 112 | The school terms and the week numbers. |
-| `timetable-page.js` | 195 | The Calendar page: the week, month and term views. |
-| `widgets.js` | 484 | The Home widget registry. |
-| `widgets-live.js` | 323 | The live widgets: clock, weather, to-do, notes, links. |
-| `widgets-school.js` | 141 | The school widgets: holidays, term progress. |
-| `widgets-custom.js` | 89 | The custom HTML and CSS widget. |
-| `window.js` | 179 | The floating windows: the geometry, the dragging, the grow animation, the divider. |
-| `timetable.css` | 1890 | The only stylesheet. |
+| File | What it does |
+|---|---|
+| `api.js` | Every Compass request, with the caches. `resolveUserId()`, `getEvents()`, `getFeed()`, `getTasks()`, `fetchChronicle()`, `getUserDetails()` and the rest. |
+| `arrange.js` | Drag to reorder: the Home widgets, the task groups, any list. |
+| `attendance.js` | The attendance page: the day timeline, the half-day calendar, the term summary. |
+| `backup.js` | Export and import the settings. |
+| `changelog.js` | The "What's new" data (`CHANGELOG`) and the page that shows it. |
+| `chronicle.js` | The Chronicle panel: the request's answer, and the entries as news items coloured by rating. |
+| `classes.js` | The Classes page: the classes you teach, with their sizes. |
+| `customise.js` | The Customise drawer (the settings live in it). |
+| `custom.js` | Subject and teacher nicknames, and the colours you set for them. |
+| `events.js` | The Events page and the event window. |
+| `fx.js` | Motion: 3D tilt, the press physics, the cursor glow, the page entrance, the nav pill. |
+| `home.js` | The Home grid: the widgets, the layout, the editing mode. |
+| `icons-data.js` | The Phosphor icon paths (generated). |
+| `icons.js` | `iconNode()`, the icon styles, the emoji fallbacks. |
+| `lesson.js` | The lesson window: the class's lessons, the lesson plan, the class resources. |
+| `main.js` | The app shell: the app bar, the navigation, the routing, the profile menu, the studio dropdowns. |
+| `news.js` | The news feed: the reading pane, the search, the save and read actions. |
+| `notify.js` | The notifications page, the bell, the toasts. |
+| `overlay.js` | The shared dialog and drawer machinery. |
+| `palette.js` | The colour engine: OKLCH, the schemes, `palOn()` for readable text. |
+| `palette-ui.js` | The colour picker's interface. |
+| `photo.js` | The full-screen photo viewer, the downloads, the zip of all the photos. |
+| `refract-gl.js` | The WebGL shader: the refraction, the blur, the panel drawing. |
+| `refract.js` | The liquid glass layer: the canvas, the panels, the scroll handling. |
+| `render.js` | `el()`, the event normalisation, the timetable renderer, `animateHeight()`. |
+| `reports.js` | The Reports page and the NAPLAN radar charts. |
+| `rooms.js` | The Locations page. |
+| `session.js` | The signed-in state: `checkAuth()` and the signed-out notice. |
+| `settings.js` | The settings themselves, the defaults, the validation, `applySettingsToHost()`. |
+| `settings-ui.js` | The settings interface, with the tabs. |
+| `sound.js` | The synthesised sounds. |
+| `staff.js` | The Staff page, the photo downloads, the user lookup. |
+| `tasks.js` | The Learning tasks page and the task window. |
+| `terms.js` | The school terms and the week numbers. |
+| `timetable-page.js` | The Calendar page: the week, month and term views. |
+| `widgets.js` | The Home widget registry. |
+| `widgets-live.js` | The live widgets: clock, weather, to-do, notes, links. |
+| `widgets-school.js` | The school widgets: holidays, term progress. |
+| `widgets-custom.js` | The custom HTML and CSS widget. |
+| `window.js` | The floating windows: the geometry, the dragging, the grow animation, the divider. |
+| `timetable.css` | The only stylesheet. |
 
 ### `tools/` — the probe harness
 
@@ -133,11 +136,18 @@ numbers.
 
 ## 1. What this is
 
-**BetterCompass+** is a Firefox Manifest V3 extension that replaces a school's
+**BetterCompass+** is a Firefox and Chrome Manifest V3 extension that replaces a school's
 Compass Education portal with a faster, customisable interface built from
 Compass's own internal services. It runs entirely in the browser, using the
 session you already have; nothing leaves the browser except Compass itself and
 Open-Meteo (the weather widget).
+
+One manifest drives both browsers: Chrome uses `background.service_worker`,
+Firefox uses `background.scripts`, and `content/compat.js` (loaded first) points
+`browser` at `chrome` when needed. Popup, options and background use the same
+alias. Chrome content scripts cannot read `window.wrappedJSObject`, so
+`resolveUserId()` asks the background to read `window.Compass` in the page's
+MAIN world with `scripting.executeScript`.
 
 It is a **content-script extension**, not a page-styled overlay:
 
@@ -166,15 +176,19 @@ It is a **content-script extension**, not a page-styled overlay:
 
 ### Permissions
 
-`storage`, `scripting`, and host permissions for
-`https://*.compass.education/*` plus the two Open-Meteo hosts. Nothing else.
+`storage`, `scripting`, `notifications`, and host permissions for
+`https://*.compass.education/*` plus the two Open-Meteo hosts. Extra `https://`
+origins are optional and requested only when the user adds one.
 
 ### The files
 
 | Path | What it is |
 |---|---|
-| `content/` | 40 content scripts + `timetable.css`. They share **one global scope**, in the order `manifest.json` lists them, so a name used twice is a real error. |
-| `background.js` | The event page. Only the weather lookups. |
+| `content/` | 50 content scripts (including `content/compat.js`) + `timetable.css`. They share **one global scope**, in the order `manifest.json` lists them, so a name used twice is a real error. |
+| `background.js` | Service worker in Chrome, event page in Firefox: weather/image fetches, extra-origin registration, stylesheet loading, page user ID in MAIN world, and desktop notifications. |
+| `popup.html/.js`, `options.html/.js/.css` | Toolbar popup and options page. |
+| `icons/` | Toolbar and notification icons generated by `npm run build:icons`. |
+| `scripts/build_release.py` | Runtime-only release zip builder with version checks. |
 | `tools/` | The probe harness (section 5). Development only; never shipped. |
 | `BUGLIST.md` | Every bug the user has reported, with what was actually wrong. |
 | `DESIGN.md` | The design tokens. **Out of date** (it describes v0.34). |
@@ -199,6 +213,7 @@ python3 tools/firefox_probe.py --probe glass
 python3 tools/firefox_probe.py --probe session --signed-out
 
 # build the release zip (see section 10)
+python3 scripts/build_release.py --worktree --out /tmp/bettercompass-plus-test.zip
 ```
 
 There is **no build step**. Editing `content/*.js` and reloading the extension
@@ -279,7 +294,7 @@ right. Each group is one panel with a row per task.
 right. Since 0.40.0 the **Chronicle** sits in a second column beside it, with
 the same design, coloured by rating.
 
-**Liquid glass** is optional (Settings → Liquid glass): a frosted look, and
+**Liquid glass** is optional (Settings → Blur): a frosted look, and
 optionally real WebGL refraction at the edges of the panels.
 
 **Sounds** are synthesised with the Web Audio API (click, nav, window, toggle,
@@ -594,56 +609,98 @@ All are same-origin POSTs with `credentials: 'same-origin'`.
 cd /home/benb/Documents/Codes/compass-timetable-v0_35_0/bettercompass-plus
 
 # 1. checks
-for f in content/*.js; do node --check "$f"; done
-python3 dupcheck.py                    # must print "none"
-python3 -m json.tool manifest.json >/dev/null
-git diff --check
-
-# 2. the real-browser probes
+npm run check                          # static, build freshness, typecheck, lint, unit, Playwright
 python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
 python3 tools/firefox_probe.py --probe glass
 python3 tools/firefox_probe.py --probe session --signed-out
 
-# 3. the version: manifest.json AND the top of CHANGELOG
-#    (manifest.json "version" and CHANGELOG[0].v)
+# 2. the version: manifest.json, package.json AND the top of CHANGELOG
+#    (scripts/build_release.py checks all three)
 
-# 4. commit, tag, push
+# 3. commit, tag, push
 git add -A
 git commit -m "vX.Y.Z: what changed"
 git tag -a vX.Y.Z -m "vX.Y.Z: what changed"
 git push origin main && git push origin vX.Y.Z
 
-# 5. the zip, built from the tag (the tools/ folder is not shipped)
-python3 - <<'PY'
-import subprocess, pathlib, zipfile
-repo = pathlib.Path('.')
-stage = pathlib.Path('/tmp/rel/stage'); stage.mkdir(parents=True, exist_ok=True)
-out = pathlib.Path('../releases/bettercompass-plus-vX.Y.Z.zip')
-files = subprocess.run(['git','ls-tree','-r','--name-only','vX.Y.Z'],
-                       capture_output=True, text=True).stdout.split()
-files = [f for f in files if not f.startswith('tools/')]
-for name in files:
-    dst = stage / name; dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_bytes((repo / name).read_bytes())
-with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
-    for name in files:
-        z.write(stage / name, name)
-print(len(files), 'files')
-PY
+# 4. the lean zip, built from the tag (runtime files only)
+python3 scripts/build_release.py vX.Y.Z
 unzip -t ../releases/bettercompass-plus-vX.Y.Z.zip | tail -1
+unzip -l ../releases/bettercompass-plus-vX.Y.Z.zip | head -30
 
-# 6. the release
+# 5. the GitHub release
 gh release create vX.Y.Z ../releases/bettercompass-plus-vX.Y.Z.zip \
   --title "vX.Y.Z" --notes-file /tmp/notes.md --latest
 
-# 7. check it
+# 6. check it
 gh release download vX.Y.Z --pattern '*.zip' --clobber --dir /tmp/check
 sha256sum /tmp/check/*.zip
 unzip -p /tmp/check/*.zip manifest.json | python3 -m json.tool | head -5
 ```
 
+The release zip allow-list is root runtime files (`manifest.json`,
+`endpoint.js`, `background.js`, popup/options files, `LICENSE`, `README.md`,
+`THIRD_PARTY_NOTICES.md`) plus `content/**` and `icons/**`. Tests, scripts,
+configs, tools, other docs and `styles/` source files are excluded. `--worktree`
+builds uncommitted files for testing; pass `--out` so a test never overwrites a
+published asset (the script refuses to replace an existing zip unless `--force`
+is given).
+
 The release notes follow the style of the existing ones: a short lead, then
 "Also in this release:" with the highlights, then the install line.
+
+### Signing (Firefox)
+
+Firefox release builds must be signed for permanent installs on release
+versions. The signature covers the exact zip, so every update needs a new
+build and a new signature:
+
+```bash
+npx web-ext sign --channel=unlisted --source-dir=<unpacked-release-folder> \
+  --artifacts-dir=../releases --api-key="$AMO_JWT_ISSUER" --api-secret="$AMO_JWT_SECRET"
+```
+
+The API keys come from <https://addons.mozilla.org/developers/addon/api/key/>.
+Use a permanent add-on ID before the first upload (`compass-timetable@local`
+is only a placeholder; changing the ID later makes Firefox treat the add-on as
+a different one). For self-hosted automatic updates, add
+`browser_specific_settings.gecko.update_url` pointing to an HTTPS update
+manifest; AMO-listed and AMO-unlisted builds get update files from AMO.
+Developer Edition/Nightly/ESR can set `xpinstall.signatures.required=false`
+for development only.
+
+Chrome uses a different path: unpack the zip and use `chrome://extensions` →
+Developer mode → Load unpacked, or upload the same zip to the Chrome Web Store
+(Google signs and hosts the store package). Chrome cannot install a zip
+directly, and Google Chrome 151+ ignores `--load-extension`; use the extensions
+page or a Chromium build for manual loading.
+
+### Chrome limits
+
+- Original Compass capture can stay empty in Chrome because content scripts run
+  in an isolated world. The request log, shape checks and Run checks work.
+- Chrome `storage.local` is about 10 MB, so large uploaded fonts, sounds or
+  background images can hit the quota.
+- Chrome can stop the background service worker, losing the in-memory desktop
+  notification click target map.
+
+### GPU measurement
+
+The automated probe runs headless with `layers.acceleration.disabled: true`, so
+`--probe glass` is a software baseline, not a GPU measurement. On a real laptop:
+
+1. Check `about:support` → **Graphics**: `Compositing` should be `WebRender`,
+   the WebGL renderer should name the GPU (not `llvmpipe` or `Software`), and
+   `GPU #1` should be present.
+2. Open `about:processes`; the GPU process should show CPU use while scrolling
+   a page with liquid glass on, and much less when idle or with glass off.
+3. In **Customise → Blur**, turn Liquid glass on with refraction, then
+   scroll Home or Calendar for several seconds.
+4. Record about 5 seconds in Developer Tools → **Performance** (or
+   `about:profiling`), and note frame time (60 Hz target: about 16.7 ms) and long
+   frames on vs off.
+5. Record the GPU model, driver version, screen resolution and browser version
+   with the numbers.
 
 ---
 
@@ -653,13 +710,32 @@ The release notes follow the style of the existing ones: a short lead, then
   wrapper that no longer exists. Rewrite it for `.page` / `.page-head` /
   `.page-body`, and keep it in step when the tokens change.
 - **The glass has only been measured in software rendering.** A real GPU pass
-  on a laptop is still worth doing.
-- **The Events and Clubs tabs have never been checked against real data.**
-- **Reports download** parses `generationSessionId`, but the download flow has
-  not been followed through with a real session.
-- **Notifications from more sources** (news, due tasks, new grades) are on the
-  list but not built.
+  on a laptop is still worth doing (see section 10).
+- **Live Compass verification is still needed.** Events, clubs, reports
+  download, grades, class news and document previews were hardened against
+  field variants and fixtures, but no signed-in school session was available.
+  Follow the checklist below with a real session or a redacted Health export.
 - **The BetterSEQTA+ "Dock" interface** is a visual idea in the feature list
   that has not been built.
 - **Per-widget customisation** exists, but the Home grid could still use the
   bento arrangement that was talked about.
+
+### Live Compass verification checklist
+
+1. Open Health check (Settings > Layout and pages > Sidebar), click **Run
+   checks**, then look at Events, Past events, Clubs, Reports list, Report
+   queue, Class news and School docs. Export the redacted log if something
+   warns.
+2. Open Events > Upcoming, Past and Clubs; open a row in each and check dates,
+   place, about text and consent/payment chips. Note fields that are still
+   blank.
+3. On Reports, click Download for a report that needs generating; check the
+   new tab has `cycleId`, `schoolId`, `userId` and `generationSessionId`.
+4. On School docs, preview one PDF, one image and one text file; confirm each
+   shows or gives the download hint instead of a broken frame.
+5. With Desktop notifications enabled and quiet hours off, let a due-soon task
+   or new grade arrive; check the toast, bell item and desktop notification,
+   and click the desktop notification.
+6. In Chrome, confirm the main pages load, Planner and settings save, popup and
+   options open, and the service worker shows no errors in `chrome://extensions`.
+7. Clear the Health log after exporting if you shared the browser.

@@ -14,6 +14,7 @@
   let openCustomise = null;          // set in mount(): opens the Customise drawer (which holds the settings)
   let runNavQuick = () => {};        // set in mount(): runs a sidebar quick action
   let closeStudioMenus = () => {};    // set in mount(): closes the Studio app-bar dropdowns
+  let refreshNextClass = null;       // set in mount(): redraws the app-bar next-class pill
   let dispose = null, mounting = false, applied = false, prevOverflow = '';
   let shellCleanup = () => {};
   let fxCleanup = null;          // the disposer initFx() hands back (see shellCleanup)
@@ -364,9 +365,12 @@
   const viewSettingsKey = () => JSON.stringify({
     layout: settings.appearance.layout, newsLayout: settings.appearance.newsLayout,
     rawMarkup: settings.appearance.rawMarkup, highlightSubject: settings.appearance.highlightSubject,
-    timetable: settings.timetable, demo: settings.advanced.demo,
+    timetable: settings.timetable, demo: settings.advanced.demo, tasks: settings.tasks,
+    theme: settings.appearance.theme, palette: settings.appearance.palette,
+    resolvedPalette: palResolve(settings.appearance.palette), card: themeColours.card, dark: themeColours.dark,
   });
   settings.onViewChange = () => {
+    refreshNextClass?.();
     clearTimeout(viewRefreshTimer);
     viewRefreshTimer = setTimeout(() => {
       if (!host?.isConnected || !ui || !state.enabled) return;
@@ -387,7 +391,6 @@
       shellCleanup();
       shellCleanup = () => {};
       await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos()]);
-      lastViewKey = viewSettingsKey();
       // demo mode (Settings > Advanced): every Compass service answers with placeholders
       if (settings.advanced?.demo) {
         try { enableDemoMode(); } catch (err) { console.warn('[Compass Timetable] demo mode failed to enable', err); }
@@ -609,7 +612,9 @@
         if (!host?.isConnected) return;
         if (reset) searchActive = 0;
         const raw = search.value.trim();
-        const tokens = searchTokens(raw);
+        const parsed = searchParseQuery(raw);
+        const tokens = parsed.tokens;
+        const chips = parsed.chips;
         searchMatches = [];
         if (!raw) {
           // Empty box: show recent searches once they have loaded.
@@ -626,37 +631,47 @@
             const clr = el('button', 'search-more search-recent-clear', 'Clear recent searches');
             clr.type = 'button';
             clr.onclick = () => { clearRecentSearches(); updateSearch(false); };
-            searchBody.append(clr);
+            searchBody.append(clr, buildSearchChipHint(applySearchTerm));
             searchResults.hidden = false;
             searchActive = Math.min(searchActive, Math.max(0, searchMatches.length - 1));
             syncSearchActive();
           } else {
-            searchBody.replaceChildren();
-            if (filterPanel.isOpen()) searchResults.hidden = true;
-            else closeSearch();
+            // No recent searches yet: show the filter examples so the chips are easy to find.
+            searchBody.replaceChildren(buildSearchChipHint(applySearchTerm));
+            searchResults.hidden = false;
           }
           return;
         }
-        const q = normKey(raw);
+        const q = normKey(parsed.free);
+        const typeChip = searchChipType(chips);
         const entries = [];
         // Pages always rank above content; exact/prefix page names come first.
-        const pages = orderedViews().filter(v => searchPageOn(v.id) && normKey(`${v.label} ${v.id}`).includes(q))
-          .sort((a, b) => (normKey(a.label).startsWith(q) ? 0 : 1) - (normKey(b.label).startsWith(q) ? 0 : 1)).slice(0, 5);
-        for (const v of pages) entries.push({
-          group: 'Pages', title: v.label, meta: settings.nav.hidden.includes(v.id) ? 'Hidden page' : 'Page', icon: v.icon,
-          run: () => show(v.id, true),
-        });
-        const { entries: content, pending } = contentSearchEntries(raw, tokens, { limit: 4, onUpdate: updateSearch });
-        entries.push(...content);
+        // With only a filter chip (due:, class:), leave the pages out of the way.
+        const pagesAllowed = typeChip === 'page' || (!typeChip && (!!q || !chips.length));
+        if (pagesAllowed) {
+          const pages = orderedViews().filter(v => searchPageOn(v.id) && (!q || normKey(`${v.label} ${v.id}`).includes(q)))
+            .sort((a, b) => (normKey(a.label).startsWith(q) ? 0 : 1) - (normKey(b.label).startsWith(q) ? 0 : 1)).slice(0, typeChip === 'page' ? 12 : 5);
+          for (const v of pages) entries.push({
+            group: 'Pages', title: v.label, meta: settings.nav.hidden.includes(v.id) ? 'Hidden page' : 'Page', icon: v.icon,
+            run: () => show(v.id, true),
+          });
+        }
+        let pending = false;
+        if (!typeChip || !['page', 'command'].includes(typeChip)) {
+          const found = contentSearchEntries(raw, tokens, { limit: 4, onUpdate: updateSearch, chips });
+          entries.push(...found.entries);
+          pending = found.pending;
+        }
         searchMatches = entries;
         searchActive = Math.min(searchActive, Math.max(0, searchMatches.length - 1));
-        const onMore = raw.length >= 2 ? () => { if (host?.isConnected && search.value.trim()) updateSearch(false); } : null;
+        const onMore = (tokens.length || chips.length) && raw.length >= 2 ? () => { if (host?.isConnected && search.value.trim()) updateSearch(false); } : null;
         renderSearchList(searchBody, entries, {
-          variant: 'bar', tokens, pending,
-          emptyText: pending ? 'Searching Compass…' : 'No matching pages or content.',
+          variant: 'bar', tokens, pending, chips,
+          emptyText: pending ? 'Searching Compass…' : (typeChip === 'command' ? 'Commands are in the command palette (Ctrl K).' : 'No matching pages or content.'),
           onChoose: chooseSearch,
           onHover: (entry, i) => { if (searchActive !== i) { searchActive = i; syncSearchActive(); } },
           onMore,
+          onRemoveChip: chip => { search.value = searchRemoveChipText(search.value, chip); updateSearch(true); search.focus(); },
         });
         searchResults.hidden = false;
         syncSearchActive();
@@ -684,6 +699,58 @@
           chooseSearch(searchMatches[searchActive] ?? searchMatches[0]);
         }
       });
+
+      // Current or next lesson today, shown in the app bar. Click it to open the lesson window.
+      const nextClassBtn = el('button', 'next-class');
+      nextClassBtn.type = 'button';
+      nextClassBtn.hidden = true;
+      const nextClassIcon = el('span', 'next-class-ico');
+      nextClassIcon.append(iconNode('clock'));
+      const nextClassText = el('span', 'next-class-text');
+      const nextClassMain = el('strong', 'next-class-main');
+      const nextClassMeta = el('span', 'next-class-meta');
+      nextClassText.append(nextClassMain, nextClassMeta);
+      nextClassBtn.append(nextClassIcon, nextClassText);
+      let nextClassItem = null, nextClassTimer = 0, nextClassSeq = 0;
+      const nextClassUpdate = async () => {
+        const seq = ++nextClassSeq;
+        try {
+          const today = startOfDay(new Date());
+          const raw = await getEvents(today, today);
+          if (seq !== nextClassSeq || !host?.isConnected) return;
+          const now = new Date();
+          const items = asList(raw).map(normalise)
+            .filter(i => !i.hidden && !i.cancelled && !i.allDay && !i.customId && !isNaN(i.start) && i.finish > now)
+            .sort((a, b) => a.start - b.start);
+          const current = items.find(i => i.start <= now && i.finish > now);
+          const upcoming = items.find(i => i.start > now);
+          const item = current || upcoming || null;
+          nextClassItem = item;
+          if (!item) { nextClassBtn.hidden = true; return; }
+          const name = item.subject || item.code || 'Lesson';
+          const room = item.room ? ` · ${item.room}` : '';
+          if (current) {
+            nextClassMain.textContent = `Now: ${name}`;
+            nextClassMeta.textContent = `Until ${hm(item.finish)}${room}`;
+          } else {
+            const mins = Math.max(0, Math.round((item.start - now) / 60000));
+            const when = mins < 1 ? 'Starting now' : mins < 60 ? `In ${mins} min` : `In ${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}`;
+            nextClassMain.textContent = `Next: ${name}`;
+            nextClassMeta.textContent = `${when}${room}`;
+          }
+          const full = `${name}, ${hm(item.start)} – ${hm(item.finish)}${item.room ? `, ${item.room}` : ''}`;
+          nextClassBtn.title = `${full}. Click to open the lesson.`;
+          nextClassBtn.hidden = false;
+        } catch {
+          if (seq === nextClassSeq) nextClassBtn.hidden = true;
+        }
+      };
+      nextClassBtn.onclick = () => { if (nextClassItem && nextClassBtn.isConnected) openLesson(nextClassItem, nextClassBtn); };
+      const onNextClassVisible = () => { if (!document.hidden) nextClassUpdate(); };
+      document.addEventListener('visibilitychange', onNextClassVisible);
+      nextClassTimer = setInterval(nextClassUpdate, 30000);
+      refreshNextClass = nextClassUpdate;
+      nextClassUpdate();
 
       const appActions = el('div', 'app-actions');
       const notifyWrap = el('div', 'notify-wrap');
@@ -1016,13 +1083,16 @@
         if (key === '/' && !editing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openPalette(); }
       };
       document.addEventListener('keydown', onGlobalKey);
-      const notifyTimer = setInterval(() => { if (state.enabled && !document.hidden) checkNotifications().catch(() => {}); }, 20 * 60 * 1000);
       setNotifyViewHooks?.(show, root);
+      const notifyCleanup = initNotifyWatcher({ isEnabled: () => state.enabled });
       shellCleanup = () => {
         setNotifyViewHooks?.(null, null);
+        notifyCleanup?.();
         notifyBus.delete(updateNotifications);
+        clearInterval(nextClassTimer);
+        if (refreshNextClass === nextClassUpdate) refreshNextClass = null;
+        document.removeEventListener('visibilitychange', onNextClassVisible);
         document.removeEventListener('keydown', onGlobalKey);
-        clearInterval(notifyTimer);
         closePalette?.(); closeProfile?.(); closeNotifications();
         closeSearch(); moreMenuClose();
         document.removeEventListener('click', onMoreOutside);
@@ -1036,7 +1106,7 @@
         refractCtl = null;
       };
 
-      appbar.append(brand, studioGroups, appbarTitle, searchWrap, appActions);
+      appbar.append(brand, studioGroups, appbarTitle, searchWrap, nextClassBtn, appActions);
 
       const title = el('h1');
       const sub = el('span', 'sub');
@@ -1162,6 +1232,7 @@
       root.append(style, bgEl, shellEl, fab, moreMenu);   // the dropdown lives outside the scaled .shell, so nothing clips it
       document.documentElement.append(host);   // outside <body>, so body can be made inert
       applyAll();
+      lastViewKey = viewSettingsKey();
       fxCleanup = initFx(root, main);
       // Compass redirects a page with no session to its sign-in page: say so straight away.
       if (/\/login(?:\.aspx)?(?:[/?#]|$)/i.test(location.pathname + location.search)) {
@@ -1207,14 +1278,24 @@
       rerender();
     }
     if (changes.settings && !isOwnSettingsWrite(changes.settings.newValue)) {   // changed in another tab
+      const wasDemo = !!settings.advanced?.demo;
       replaceSettings(changes.settings.newValue);
+      const isDemo = !!settings.advanced?.demo;
+      if (wasDemo !== isDemo) {
+        try { if (isDemo) enableDemoMode(); else disableDemoMode(); } catch (err) { console.warn('[Compass Timetable] demo mode failed to change', err); }
+        try { if (typeof clearApiCaches === 'function') clearApiCaches(); } catch { /* ignore */ }
+        try { if (typeof searchSourceCache !== 'undefined') searchSourceCache.clear(); } catch { /* ignore */ }
+        try { if (typeof svcCache !== 'undefined') svcCache.clear(); } catch { /* ignore */ }
+        try { if (typeof chronicleCache !== 'undefined') { chronicleCache = null; chronicleCacheAt = 0; } } catch { /* ignore */ }
+      }
       applyAll();
+      refreshNextClass?.();
       rerender();
     }
     if (changes.bgImage) {
       const v = changes.bgImage.newValue;
       bgState.image = typeof v === 'string' && BG_OK.test(v) ? v : '';
-      if (host) applyBackground(host.shadowRoot);
+      if (host) { applyBackground(host.shadowRoot); refractCtl?.update(); }
     }
   });
 

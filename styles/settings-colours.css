@@ -3,6 +3,8 @@
 .settings-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .set-tabs { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: var(--radius);
   background: var(--surf); border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); }
+.set-tab-row { display: flex; flex-direction: column; gap: 2px; }
+.set-tab-row .set-tab { flex: none; }
 .set-tab { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: var(--radius-sm); background: transparent;
   color: var(--text); font: inherit; text-align: left; cursor: pointer; white-space: nowrap;
   transition: background calc(.2s * var(--tk, 1)) var(--ease, ease), color calc(.2s * var(--tk, 1)) var(--ease, ease); }
@@ -15,7 +17,9 @@
 .set-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @container main (max-width: 760px) {
   .settings-shell { grid-template-columns: minmax(0, 1fr); }
-  .set-tabs { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .set-tabs { position: static; }
+  .set-tab-row { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .set-tab-row::-webkit-scrollbar { display: none; }
   .set-tab[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--accent); }
 }
 
@@ -64,6 +68,7 @@
 
 /* learning tasks: grades on one side, the task list on the other; a task opens in a window */
 .tasks-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; margin-top: 0; }
+.tasks-split[hidden] { display: none; }
 .tasks-split.no-grades { grid-template-columns: minmax(0, 1fr); }
 .tasks-split.no-grades .tasks-side { display: none; }
 /* Both halves scroll with the page: the grades used to stick while the tasks

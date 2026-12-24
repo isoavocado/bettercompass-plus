@@ -1,6 +1,6 @@
 {
   "name": "bettercompass-plus",
-  "version": "0.56.0",
+  "version": "0.57.0",
   "private": true,
   "description": "BetterCompass+ browser extension development checks and build tools.",
   "scripts": {
@@ -8,6 +8,7 @@
     "build:core": "node scripts/build-core.mjs",
     "build:css": "node scripts/build-css.mjs",
     "build:icons": "node scripts/build-icons.mjs",
+    "release:zip": "python3 scripts/build_release.py",
     "check:icons": "node scripts/build-icons.mjs --check",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --quiet && stylelint \"styles/**/*.css\"",

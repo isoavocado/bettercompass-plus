@@ -54,7 +54,7 @@ async function waitFor(fn, timeout = 6000) {
     // mode toggle check
     r.querySelector('.customise-btn')?.click();
     await waitFor(() => r.querySelector('.bc-customise'), 5000);
-    const tab = [...r.querySelectorAll('.set-tab')].find(b => (b.textContent || '').includes('Liquid glass'));
+    const tab = [...r.querySelectorAll('.set-tab')].find(b => (b.textContent || '').includes('Blur'));
     if (tab) tab.click();
     await sleep(200);
     const modeRow = [...r.querySelectorAll('.set-row')].find(x => (x.firstElementChild?.textContent || '').trim() === 'Glass style');

@@ -1,6 +1,6 @@
 // Set by main.js once the glass layer exists: refractPoke(ms) redraws it for a while (used after widgets are moved).
 let refractPoke = () => {};
-// Real glass refraction (optional): Settings > Liquid glass > "Refraction strength".
+// Real glass refraction (optional): Settings > Blur > "Refraction strength".
 // One viewport-sized canvas behind the interface draws the background (gradient / your image / glow shapes, blurred)
 // through every glass panel: bent at the rim, colours split, lit edge. WebGPU is used when the browser offers it;
 // WebGL is the automatic fallback. The panels themselves are see-through, so the glass shows through them.

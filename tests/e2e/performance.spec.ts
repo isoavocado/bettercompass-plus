@@ -82,7 +82,7 @@ test.describe('scroll performance', () => {
     };
 
     await run(false);
-    await openCustomise(page, 'Liquid glass');
+    await openCustomise(page, 'Blur');
     await page.locator('.bc-customise label.row.check').filter({ hasText: 'Turn on Liquid glass' }).locator('input').check();
     await (await settingsRow(page, 'Glass style')).locator('select').selectOption('frosted');
     await closeCustomise(page);

@@ -78,7 +78,7 @@ const minsText = ms => {
 function upNextNodes(events) {
   const now = new Date();
   const today = events.map(normalise)
-    .filter(i => !i.allDay && dayKey(i.start) === dayKey(now))
+    .filter(i => !i.allDay && !i.hidden && !(i.cancelled && settings.timetable.cancelled === 'hide') && dayKey(i.start) === dayKey(now))
     .sort((a, b) => a.start - b.start);
 
   const current = today.filter(i => i.start <= now && now < i.finish);
@@ -145,7 +145,8 @@ function countdownInfo(cfg, now) {
 function offlineNotice(savedAt, retry) {
   const box = el('div', 'offline-note');
   box.setAttribute('role', 'status');
-  const when = new Date(savedAt).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  const saved = new Date(savedAt);
+  const when = saved.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + hm(saved);
   const text = el('span', '', `${navigator.onLine === false ? "You're offline" : "Compass can't be reached"}, so this is the timetable saved on ${when}. Lessons may have changed since.`);
   const btn = el('button', 'btn small', 'Try again');
   btn.onclick = retry;
@@ -377,7 +378,7 @@ const WIDGETS = {
         const part = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
         title.textContent = name ? `${part}, ${name}` : part;
         sub.textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-        const live = lessons.filter(l => !l.cancelled);
+        const live = lessons.filter(l => !l.hidden && !l.cancelled);
         const cur = live.find(l => l.start <= now && now < l.finish), next = live.find(l => l.start > now);
         const mins = Math.max(1, Math.round((next?.start - now) / 60000));
         const where = l => [l.subject, l.room].filter(Boolean).join(' · ');

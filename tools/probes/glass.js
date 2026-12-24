@@ -173,7 +173,7 @@ const settle = ms => sleep(ms);
     note('baseline', { glassCanvas: base.state.glassCanvas });
 
     /* 2. liquid glass on, refraction at its default */
-    const opened = await openSettingsTab('Liquid glass');
+    const opened = await openSettingsTab('Blur');
     note('drawer', { opened });
     const turnedOn = setToggle('Turn on Liquid glass', true);
     await sleep(400);
@@ -200,7 +200,7 @@ const settle = ms => sleep(ms);
                         p50: onPerf.frameP50, p50Again: onPerf2.frameP50 });
 
     /* 3. refraction at 0%: this should fall back to plain frosted CSS glass */
-    await openSettingsTab('Liquid glass');
+    await openSettingsTab('Blur');
     const moved = setSlider('Refraction strength', 0);
     await sleep(400);
     await closeSettings();
@@ -213,7 +213,7 @@ const settle = ms => sleep(ms);
                            glassCanvas: zeroState.glassCanvas });
 
     /* 4. back to a real refraction, so the two can be compared */
-    await openSettingsTab('Liquid glass');
+    await openSettingsTab('Blur');
     setSlider('Refraction strength', 50);
     await sleep(400);
     await closeSettings();

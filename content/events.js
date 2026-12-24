@@ -16,22 +16,28 @@ const evRange = e => {
     : `${evDate(e.start)}, ${hm(e.start)} to ${evDate(e.finish)}, ${hm(e.finish)}`;
 };
 
+// Compass dates can arrive as ISO strings or as old WCF /Date(ms)/ strings.
+const evParseDate = value => value instanceof Date ? value : (parseDate(value) ?? new Date(NaN));
 function normaliseEvents(list) {
   const out = [];
-  for (const e of list) {
-    const start = new Date(e?.start), finish = new Date(e?.finish);
+  for (const e of Array.isArray(list) ? list : []) {
+    const start = evParseDate(e?.start ?? e?.startDate ?? e?.eventStart);
+    const finish = evParseDate(e?.finish ?? e?.end ?? e?.finishDate ?? e?.endDate);
     if (isNaN(start)) continue;
-    const sessions = (e.sessions ?? []).map(s => ({
-      start: new Date(s.start), finish: new Date(s.finish),
-      place: s.locationComments || s.location?.locationName || s.location?.name || s.campusName || '',
+    const sessions = (Array.isArray(e.sessions) ? e.sessions : []).map(s => ({
+      start: evParseDate(s?.start ?? s?.startDate), finish: evParseDate(s?.finish ?? s?.end ?? s?.finishDate),
+      place: s?.locationComments || s?.location?.locationName || s?.location?.name || s?.place || s?.locationName || s?.campusName || '',
     })).filter(s => !isNaN(s.start));
+    const payDue = evParseDate(e.consentPaymentDue);
+    const consentAt = evParseDate(e.consentDt ?? e.consentDate);
+    const going = e.confirmedAttendeesCount ?? e.goingCount ?? e.going;
     out.push({
-      id: e.id ?? `${e.name}|${start.getTime()}`, name: String(e.name ?? e.title ?? 'Event'), start, finish, sessions,
-      place: sessions.find(s => s.place)?.place || e.locationComments || (typeof e.location === 'string' ? e.location : e.location?.locationName ?? ''),
-      about: e.additionalDetails || e.description || '', dress: e.dressCode || '', bring: e.whatToBring || '',
-      cost: evNum(e.cost), paid: evNum(e.amountPaid), payDue: e.consentPaymentDue ? new Date(e.consentPaymentDue) : null,
-      requiresConsent: !!e.requiresConsent, canConsent: e.canProvideEventConsent !== false, consentAt: e.consentDt ? new Date(e.consentDt) : null,
-      requiresPayment: !!e.requiresPayment, going: e.confirmedAttendeesCount ?? null, optIn: !!e.isOptIn,
+      id: e.id ?? e.instanceId ?? `${e.name ?? e.title}|${start.getTime()}`, name: String(e.name ?? e.title ?? e.subjectLongName ?? 'Event'), start, finish, sessions,
+      place: sessions.find(s => s.place)?.place || e.locationComments || e.place || e.locationName || (typeof e.location === 'string' ? e.location : e.location?.locationName ?? e.location?.name ?? ''),
+      about: e.additionalDetails || e.description || e.about || '', dress: e.dressCode || e.dress || '', bring: e.whatToBring || e.bring || '',
+      cost: evNum(e.cost), paid: evNum(e.amountPaid ?? e.paid), payDue: isNaN(payDue) ? null : payDue,
+      requiresConsent: !!e.requiresConsent, canConsent: e.canProvideEventConsent !== undefined ? e.canProvideEventConsent !== false : e.canConsent !== false, consentAt: isNaN(consentAt) ? null : consentAt,
+      requiresPayment: !!e.requiresPayment, going: going != null && Number.isFinite(Number(going)) ? Number(going) : null, optIn: !!(e.isOptIn ?? e.optIn),
       // Medical notes held for the event. Kept off screen until the two-click gate in the event window is passed. Emergency contacts are never read.
       medical: (Array.isArray(e.studentMedicalInfo) ? e.studentMedicalInfo : []).map(m => ({ title: String(m?.title ?? ''), description: String(m?.description ?? '') })).filter(m => m.title || m.description),
       medDetails: Object.entries(e.medicalDetails && typeof e.medicalDetails === 'object' ? e.medicalDetails : {})
@@ -43,11 +49,11 @@ function normaliseEvents(list) {
 
 // Clubs came back empty when this was written, so the fields are guessed from the usual names and the window lists the rest.
 function normaliseClubs(list) {
-  return list.map(c => {
-    const start = new Date(c?.start ?? c?.startDate ?? c?.nextSession ?? NaN);
+  return (Array.isArray(list) ? list : []).map(c => {
+    const start = evParseDate(c?.start ?? c?.startDate ?? c?.nextSession ?? c?.date);
     return {
-      id: c?.id ?? c?.clubId ?? c?.name, name: String(c?.name ?? c?.title ?? c?.clubName ?? 'Club'), start, finish: new Date(c?.finish ?? c?.endDate ?? NaN),
-      place: c?.locationName ?? c?.location?.locationName ?? c?.locationComments ?? '', about: c?.description ?? c?.additionalDetails ?? '', raw: c, club: true,
+      id: c?.id ?? c?.clubId ?? c?.instanceId ?? c?.name, name: String(c?.name ?? c?.title ?? c?.clubName ?? 'Club'), start, finish: evParseDate(c?.finish ?? c?.endDate ?? c?.end),
+      place: c?.locationName ?? c?.location?.locationName ?? c?.location?.name ?? c?.place ?? c?.locationComments ?? '', about: c?.description ?? c?.additionalDetails ?? c?.about ?? '', sessions: [], raw: c, club: true,
     };
   }).sort((a, b) => (isNaN(a.start) ? 1 : isNaN(b.start) ? -1 : a.start - b.start));
 }
@@ -183,7 +189,7 @@ function openEventWindow(e, fromEl) {
   main.append(hero);
 
   const top = el('div', 'lw-top');
-  if (e.sessions.length > 1) {
+  if (Array.isArray(e.sessions) && e.sessions.length > 1) {
     const list = el('div', 'task-subs');
     for (const s of e.sessions) {
       const r = el('div', 'sub-row');

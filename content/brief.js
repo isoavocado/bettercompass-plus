@@ -98,7 +98,7 @@ function briefDayProgress(lessons, now = new Date()) {
   if (now.getDay() === 0 || now.getDay() === 6) return null;
   const today = dayKey(now);
   const list = (Array.isArray(lessons) ? lessons : [])
-    .filter(l => l && !l.cancelled && !l.allDay)
+    .filter(l => l && !l.cancelled && !l.allDay && !l.hidden)
     .map(l => ({ start: l.start instanceof Date ? l.start : new Date(l.start), finish: l.finish instanceof Date ? l.finish : new Date(l.finish) }))
     .filter(l => !isNaN(l.start) && !isNaN(l.finish) && l.finish > l.start && dayKey(l.start) === today)
     .sort((a, b) => a.start - b.start);

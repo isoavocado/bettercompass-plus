@@ -18,7 +18,7 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ['content/**/*.js', 'background.js', 'options.js', 'popup.js'],
+    files: ['content/**/*.js', 'endpoint.js', 'background.js', 'options.js', 'popup.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'script',

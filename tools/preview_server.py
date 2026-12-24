@@ -64,32 +64,6 @@ const previewGet = async keys => {
   return { ...keys, ...Object.fromEntries(Object.keys(keys).map(k => [k, previewValues.get(k) ?? keys[k]])) };
 };
 
-// Replicate the host-attribute logic from content/settings.js applySettingsToHost()
-function previewApplyGlassSettings() {
-  const host = document.getElementById('cct-tt-host');
-  if (!host) return;
-  const settings = previewValues.get('settings') || { appearance: { liquid: { on: false, mode: 'refraction', blur: 20, overlayOpacity: 30, refraction: 50, lessons: true, rows: true, inner: true, controls: false } } };
-  const a = settings.appearance;
-  const L = a.liquid, lg = L.on;
-  const frostedOn = lg && L.mode === 'frosted';
-  const on = (name, v) => host.toggleAttribute(name, !!v);
-  on('data-liquid', lg);
-  on('data-refract', lg && L.mode === 'refraction' && L.refraction > 0);
-  on('data-glass-frosted', frostedOn);
-  on('data-glass-lessons', lg && L.lessons);
-  on('data-glass-rows', lg && L.rows);
-  on('data-glass-inner', lg && L.inner);
-  on('data-glass-controls', lg && L.controls);
-  // CSS variables
-  host.style.setProperty('--lg-blur', L.blur + 'px');
-  host.style.setProperty('--lg-a', String(L.overlayOpacity / 100));
-  const hex = /^#[0-9a-fA-F]{6}$/.test(L.overlayColor) ? L.overlayColor : null;
-  if (hex) host.style.setProperty('--lg-tint', [1,3,5].map(i => parseInt(hex.slice(i, i+2), 16)).join(', '));
-  else host.style.removeProperty('--lg-tint');
-  // In frosted mode, ensure data-refract-live is NOT present
-  if (frostedOn) host.removeAttribute('data-refract-live');
-}
-
 window.browser = {
   storage: {
     local: {
@@ -97,7 +71,6 @@ window.browser = {
       set: async values => {
         for (const [k, v] of Object.entries(values || {})) previewValues.set(k, v);
         previewPersist();
-        if (values && values.settings) previewApplyGlassSettings();
       },
       remove: async keys => {
         for (const k of Array.isArray(keys) ? keys : [keys]) previewValues.delete(k);
@@ -105,6 +78,11 @@ window.browser = {
       },
     },
     onChanged: { addListener() {} },
+  },
+  permissions: {
+    request: async () => true,
+    contains: async () => true,
+    remove: async () => true,
   },
   runtime: {
     getManifest: () => previewManifest,
@@ -128,13 +106,14 @@ window.browser = {
           return { ok: response.ok, data: await response.json(), error: response.ok ? undefined : `HTTP ${response.status}` };
         } catch (error) { return { ok: false, error: String(error) }; }
       }
+      if (message?.type === 'testEndpoint') return runEndpointTest(message.url, location.href, message.method, message.body);
       if (message?.type === 'fetchImage') return { ok: false, error: 'Remote images are disabled in the local preview.' };
       if (message?.type === 'openOptions') return { ok: true };
+      if (message?.type === 'showNotification') return { ok: true };
       return { ok: false, error: `Preview does not implement ${message?.type || 'that message'}` };
     },
   },
 };
-previewApplyGlassSettings();
 console.info('[BetterCompass+ preview] current source, dummy Compass data');
 """
 
@@ -168,7 +147,7 @@ class PreviewHandler(mock.Handler):
         current = manifest()
         scripts = current["content_scripts"][0]["js"]
         bootstrap = PREVIEW_BOOTSTRAP.replace("__MANIFEST__", json.dumps(current))
-        tags = [f'<script>{bootstrap}</script>']
+        tags = [f'<script>{bootstrap}</script>', '<script src="/endpoint.js?preview=1"></script>']
         tags.extend(f'<script src="/{name}?preview=1"></script>' for name in scripts)
         note = (
             '<div style="position:fixed;right:12px;bottom:12px;z-index:0;'
@@ -185,7 +164,7 @@ class PreviewHandler(mock.Handler):
         if path in {"/", "/index.html", "/preview", "/preview.html"}:
             self._preview_page()
             return
-        if path == "/manifest.json" or path.startswith("/content/"):
+        if path in {"/manifest.json", "/endpoint.js"} or path.startswith("/content/"):
             self._source(path)
             return
         super().do_GET()

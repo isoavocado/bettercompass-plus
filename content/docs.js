@@ -15,6 +15,13 @@ function docPreviewKind(node) {
   if (/\.(txt|md|csv|json|xml|log)$/.test(name)) return 'text';
   return '';
 }
+function docPreviewKindFromType(type) {
+  const t = String(type || '').toLowerCase().split(';')[0].trim();
+  if (t === 'application/pdf') return 'pdf';
+  if (t.startsWith('image/') && !t.includes('svg')) return 'image';
+  if (t === 'image/svg+xml' || t.startsWith('text/') || /application\/(json|xml|csv)/.test(t)) return 'text';
+  return '';
+}
 
 // Centered empty state shown when a folder has no children.
 function emptyDocsState() {
@@ -89,24 +96,34 @@ function renderSchoolDocs(container) {
     if (!c.fileAssetId) { previewStage.replaceChildren(el('p', 'muted', 'This file is a link, so there is nothing to preview here.')); return; }
     try {
       if (kind === 'text') {
-        const { blob } = await fetchResourceFile(c.fileAssetId, node.id);
+        const { blob, type } = await fetchResourceFile(c.fileAssetId, node.id);
+        if (dead) return;
+        const actual = docPreviewKindFromType(type);
+        if (actual && actual !== 'text') { previewStage.replaceChildren(el('p', 'muted', 'This file is not plain text, so it cannot be shown here. Use Download instead.')); return; }
         const text = await blob.text();
         const pre = el('pre', 'doc-text', text.slice(0, 200000));
         previewStage.replaceChildren(pre);
         return;
       }
-      const { url } = await getResourceFileUrl(c.fileAssetId, node.id);
+      const { url, type } = await getResourceFileUrl(c.fileAssetId, node.id);
       if (dead) return;
-      if (kind === 'pdf') {
+      const actual = docPreviewKindFromType(type) || kind;       // trust the reply's MIME type when it is specific
+      if (actual === 'pdf') {
         const frame = el('iframe', 'doc-frame');
         frame.src = url;
         frame.title = node.name || 'Preview';
         previewStage.replaceChildren(frame);
-      } else {
+      } else if (actual === 'image') {
         const img = el('img', 'doc-image');
         img.src = url;
         img.alt = node.name || '';
         previewStage.replaceChildren(img);
+      } else if (actual === 'text') {
+        const text = await (await fetch(url)).text();
+        if (dead) return;
+        previewStage.replaceChildren(el('pre', 'doc-text', text.slice(0, 200000)));
+      } else {
+        previewStage.replaceChildren(el('p', 'muted', `This file type${type ? ` (${type})` : ''} cannot be shown here. Use Download instead.`));
       }
     } catch (err) {
       if (dead) return;

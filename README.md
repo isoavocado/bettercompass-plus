@@ -1,30 +1,62 @@
 # BetterCompass+ (Pre Alpha)
 
-A Firefox extension that replaces the [Compass](https://www.compass.education/) school portal with a faster, more customisable interface: a timetable (week, month and term views), a home page of widgets, learning tasks with grades, news, events, staff, classes, locations, attendance and more. It is built from Compass's own web requests, made from your own browser while you are logged in.
+A Firefox and Chrome extension that replaces the [Compass](https://www.compass.education/) school portal with a faster, more customisable interface: a timetable (week, month and term views), a home page of widgets, learning tasks with grades and a Planner, news, events, staff, classes, locations, attendance and more. It is built from Compass's own web requests, made from your own browser while you are logged in.
 
 > This project is not made by, affiliated with, or endorsed by Compass Education. It only reads and changes what *you* can already see and do in your own Compass account.
 
 AI Disclosure: This project was built using Claude Code. All code has been reviewed, tested, and verified by a human developer. No school was exchanged to the AI, and all API fetch calls and sample responses were sanitised and redacted
 
-## Install (from source)
+## Install
 
-1. Download or clone this repository.
-2. In Firefox open `about:debugging`, click "This Firefox", choose **Load Temporary Add-on…** and pick the extension zip file.
-   (Temporary add-ons last until Firefox restarts. For a permanent install, package the folder with [`web-ext build`](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/) and sign it, or use Firefox Developer Edition / Nightly with `xpinstall.signatures.required` turned off.)
-3. Open your school's Compass website and log in. Use the **Custom view** button (top right) to switch between this interface and the original.
+Download the release zip (`bettercompass-plus-vX.Y.Z.zip`). It contains only runtime files: the manifest, background script, popup and options pages, `content/`, `icons/`, `README.md`, `LICENSE` and `THIRD_PARTY_NOTICES.md`. Tests, scripts, configs, tools and source styles are not in the zip.
+
+### Firefox
+
+- **Temporary:** open `about:debugging`, click **This Firefox**, choose **Load Temporary Add-on…** and pick the zip file (or `manifest.json` inside an unpacked folder). Temporary add-ons last until Firefox restarts.
+- **Permanent:** Firefox requires a signed add-on for permanent installs on release versions. Sign the zip with AMO unlisted signing (see [Signing and permanent install](#signing-and-permanent-install)) and install the signed `.xpi` from `about:addons` or by opening the file. Every update needs a new signature, because the signature covers that exact zip and version.
+- **Without signing (development only):** Firefox Developer Edition, Nightly or ESR with `xpinstall.signatures.required` set to `false` can load unsigned builds. This is not recommended for normal use.
+
+### Chrome and Chromium
+
+1. Unzip the release zip into a folder.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose that folder.
+3. Open your school's Compass site and log in. Click **Custom view** if the original page is shown first.
+
+Chrome cannot install a zip directly with Load unpacked. Chrome keeps an unpacked extension loaded across restarts while Developer mode stays on, and usually shows a startup warning about developer-mode extensions. For normal distribution, upload the same zip to the Chrome Web Store; Google reviews and signs the store package, so you upload a new zip for each update rather than signing it yourself. Google Chrome 151 and newer ignore `--load-extension` command-line flags, so use `chrome://extensions` or a Chromium build for manual loading.
+
+Chrome limits compared with Firefox:
+
+- **Original Compass capture in Health check:** Chrome content scripts run in an isolated world, so the Original Compass endpoint recorder can stay empty. The extension's own request log, shape checks and Run checks work normally.
+- **Storage quota:** Chrome `storage.local` is about 10 MB. Large uploaded fonts, sound files or background images may hit that limit.
+- **Desktop notification click:** Chrome service workers can stop between events, so the tab-focus map for clicked desktop notifications is in memory only. The notification still opens or stays in the system tray, but clicking it may not focus the original tab.
 
 ## Your Compass address
 
-Any address ending in `.compass.education` works with no setup. If your school's Compass is on a different address, open the extension's options (**about:addons** → Compass Timetable → **Options**, or **Settings → Advanced → Add another address** in the extension itself), type the address, and allow it when Firefox asks. You can remove it again any time.
+Any address ending in `.compass.education` works with no setup. If your school's Compass is on a different address, open the extension's options (**about:addons** → Compass Timetable → **Options** in Firefox, **chrome://extensions** → Details → Extension options in Chrome, or **Settings → Advanced → Add another address** in the extension itself), type the address, and allow it when the browser asks. You can remove it again any time.
 
 ## What it can do
 
-- **Home**: a drag-and-resize grid of widgets (welcome, clock, timetable, attendance, up next, news, tasks, countdown, weather, to-do list, notes, quick links, school holidays, term progress, what's new, and your own HTML + CSS widget).
-- **Timetable**: week, month and whole-term views using your school's real term dates. A saved copy is shown when Compass can't be reached.
-- **Learning tasks**: grouped by class, subject or due date; grades by subject; task details in a window; submit files or links.
-- **Events and clubs**, **news**, **staff** (with photo download), **classes**, **locations**, **attendance**.
-- **The Chronicle**: the school's record about you (commendations, detentions and the rest) beside the news feed.
-- **Appearance**: colour palettes generated from your background image, from one colour, or fully custom (Material You, tonal spot, analogous, complementary and more), liquid glass with refraction, card borders, motion and press physics, custom CSS, and a settings backup you can move between computers. Seed saturation sets colour strength, seed lightness shifts accent lightness only, and light/dark mode owns the surfaces.
+- **Home**: a drag-and-resize grid of widgets: Welcome, Up next, Your brief, Timetable, Attendance, News, Tasks, Countdown, Weather, Clock, To-do list, Notes, Quick links, School holidays, Term progress, What's new, and your own HTML + CSS widget. Widgets can be resized and have their own settings, including font size, density, header and background. **Your brief** gives a short summary of the day: greeting and date, school day progress, a weather note, tasks due soon or overdue, a holiday countdown and recent absences.
+- **Timetable and Calendar**: week, month and whole-term views using your school's real term dates. A saved copy is shown when Compass can't be reached, with the time it was saved. Lessons with a teacher or room change keep their colour and gain stripes. Cancelled lessons can be greyed out, hidden or shown normally. A chosen subject can be highlighted. The app bar shows the class on now and the next class; click it to open the lesson. Add your own events and repeat them daily, on weekdays, weekly, every 2 weeks or monthly; click them in the calendar to edit or delete them. Export timetable lessons, personal events, school events and clubs, or task due dates as an `.ics` file for other calendar apps.
+- **Learning tasks**: grouped by class, subject or due date; filters for subject, academic year, category, hidden and dismissed tasks; grade bars by subject with colour-scaled grades; task details, attachments, submit files or links. Task cards show category pills, due countdowns and change highlights; dismissed tasks can be shown again from the Filters panel. The **Planner** view shows 3 to 5 day columns (4 by default; choose the number in Customise → Layout and pages) with a pinned Unplanned column, Monday or Sunday week start, roll-over of unfinished tasks, drag with a grip on touch, pen and mouse, Left/Right arrow keys to move a focused card, and a copy button for each day's plan. Plans stay in this browser and are included in backups.
+- **News feed**: a reading pane with a date-grouped index on the left and the selected post on the right. Posts show author, date, view count, attachments and reactions. Click to read or collapse with Show more/Show less, switch between formatted HTML and source, mark posts read or unread, save posts, filter by Saved, and load older posts. The News feed / Chronicle split is adjustable in Settings.
+- **The Chronicle**: the school's record about you (commendations, detentions and the rest) beside the news feed. Entries show their date, author, category and rating colour, and expand in place.
+- **Reports**: your school reports grouped by year, with Open and Download buttons. Reports that Compass generates on demand are queued automatically, and NAPLAN progression radar charts are shown above the list.
+- **Events and clubs**: Upcoming, Past and Clubs tabs with a search box, event rows, and an event window with the about text, dress code, place, time, consent and payment status.
+- **Staff**: a searchable staff directory with details windows, a full-screen photo viewer, and photo downloads (single photos or all as a zip).
+- **Classes**: the school's class groups as a list. Click a class to open a window with every class in that subject. Lesson windows show the class banner, class news feed and class resources.
+- **Locations**: rooms and the classes in each room for the current fortnight. Hidden subjects are left out.
+- **Attendance**: a day timeline with green and red periods, a half-day calendar, term and year summaries, and a school approvals table. Cancelled sessions sit in a separate notice, and empty periods after an early finish are hidden.
+- **School docs**: a searchable, sortable folder tree with Recent / Pinned shortcuts, previews for PDFs, images and text files, downloads with real filenames, and shared links.
+- **Notifications**: the bell, a dropdown, toasts and the Notifications page cover new reports, lesson changes, due-soon tasks (within 24 hours), overdue tasks, new grades and new school news. Click a notification to open its item. Each source can be toggled, desktop notifications can be turned on, and quiet hours stop sound, toasts and desktop alerts while keeping items in the bell. The page has Unread only and Mark all as read.
+- **Search and command palette**: find pages and Compass content from the app bar or with Ctrl+K (Cmd+K on a Mac). Search covers learning tasks, events, reports, news, Chronicle entries, classes, staff, locations, school docs and lessons for the current fortnight. Matches show highlighted snippets. Filter by titles and names, details, content source, pages and commands. Use filter chips such as `due:today`, `due:overdue`, `type:task` and `class:maths`. Recent searches stay in this browser, and older news and Chronicle entries load on demand.
+- **Navigation**: Classic sidebar, Studio top bar or Dock bottom bar; sidebar quick actions and pinned pages; a Favourites dropdown of school star links; Notifications, More and profile menus; page search; Show original to return to Compass; and the Custom view button to come back. The BetterCompass+ logo opens Home. The **What's new** page shows this changelog with search and the installed release tag, and can also be added as a home widget.
+- **Customise and Settings**: a side panel that keeps the page usable, with a search box that filters options across every tab. Tabs cover Appearance, Colours, Layout and pages, Motion, Blur, Timetable, Sounds, Notifications, Subjects and Advanced. Set layout, page margins, gap, max width, list columns and density; corner roundness and borders; colours, fonts, icon style and light, dark or automatic theme; news split; Planner week start, days shown and roll-over; quick actions and pinned pages; sidebar order and hidden pages; timetable fields, time format (match system, 12-hour or 24-hour) and cancelled lesson style; subject nicknames, colours and hide; custom CSS; motion, press physics, visual flair and sounds; and raw markup for news, task descriptions and lesson plans. Changes apply without a reload and sync between open tabs. **Demo mode** replaces every Compass answer with placeholder data. **Backup** exports and imports settings, widget layout, Planner plans, personal events and custom subjects.
+- **Appearance**: colour palettes generated from your background image, from one colour, or built-in colours (Material You, tonal spot, analogous, complementary and more). Seed saturation sets colour strength, seed lightness shifts accent lightness only, and light or dark mode owns the surfaces. **Liquid glass** uses WebGPU with a WebGL fallback or frosted CSS blur, with refraction controls, an accent-coloured overlay, Second and Third accent choices, a custom overlay colour and overlay brightness.
+- **Health check** (hidden by default, shown from Settings > Layout and pages > Sidebar): an in-memory request log (up to 300 entries, cleared after one hour), service and status filters, text search, response shape checks, page and selector mapping, Pretty JSON, Copy JSON, redacted Export log, Show in page, Run checks, an Original Compass capture view, and an endpoint tester for GET and POST requests to Compass paths, custom addresses and Google examples.
+- **Sounds**: synthesized clicks, navigation, window, toggle, expand, success, error and notification sounds, with a master switch, volume, sound packs and upload slots.
+- **Undo**: removing a to-do, clearing completed to-dos, removing a quick link, removing a Planner task or deleting a personal event shows a short toast with an Undo button.
+- **Toolbar popup**: click the extension icon for a compact offline weekly timetable built from the saved timetable cache, with previous and next week buttons and day tabs.
 
 ## Working on it
 
@@ -48,8 +80,9 @@ python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
 
 | Permission | Why |
 |---|---|
-| `storage` | Your settings, layout and cached timetable. |
-| `scripting` | Registering the extension on an extra Compass address you add. |
+| `storage` | Your settings, layout, Planner plans, notifications state and cached timetable. |
+| `scripting` | Registering the extension on an extra Compass address you add, and (in Chrome) reading the Compass user ID from the page world. |
+| `notifications` | Desktop notifications for due-soon or overdue tasks, new grades and school news when Desktop notifications is turned on. |
 | `https://*.compass.education/*` | Running on school Compass sites. |
 | `https://api.open-meteo.com/*`, `https://geocoding-api.open-meteo.com/*` | The weather widget. |
 | Optional: any `https://` site | Only the single address you choose to add, when you add it. |
@@ -90,6 +123,40 @@ npm run check     # static checks, build freshness, typecheck, lint and tests
 - `npm run test:unit` runs the Vitest unit tests (safety helpers, settings, icons, palettes). `npm run test:e2e` runs the Playwright Chromium tests: page smoke, screenshots (including palette edge cases and flair modes), accessibility scans, keyboard, settings, security and scroll performance. The e2e run starts its own preview server on port 8766.
 - `npm run test:probes` runs the Firefox probe harness. It is not part of `npm run check`.
 - Every content script shares one global scope, in the order listed in `manifest.json`. A duplicate top-level name silently replaces the earlier one. `npm run check` runs `python3 dupcheck.py` and it must print `none`.
+- **One build for both browsers:** `manifest.json` contains both `background.service_worker` (used by Chrome) and `background.scripts` (used by Firefox), and `content/compat.js` first aliases `chrome` to `browser` when needed. Popup, options and background use the same alias.
+
+### Release zip
+
+```bash
+python3 scripts/build_release.py v0.57.0
+# or build the current working tree for a test:
+python3 scripts/build_release.py --worktree --out /tmp/bettercompass-plus-test.zip
+```
+
+The script uses an allow-list (root runtime files, `README.md`, `LICENSE` and `THIRD_PARTY_NOTICES.md`, plus `content/` and `icons/`), excludes tests, scripts, configs, tools, other docs and source styles, and checks that the ref tag, `manifest.json`, `package.json` and the top `CHANGELOG` entry agree. The default output is `../releases/bettercompass-plus-vX.Y.Z.zip`; it refuses to replace an existing zip unless you pass `--force`.
+
+### Signing and permanent install
+
+Firefox requires a new signature for every version. The signature covers the exact zip contents, so edit, bump the version, build the zip again, then sign that new zip. A typical unlisted AMO signing run is:
+
+```bash
+npx web-ext sign --channel=unlisted --source-dir=<unpacked-release-folder> \
+  --artifacts-dir=../releases --api-key="$AMO_JWT_ISSUER" --api-secret="$AMO_JWT_SECRET"
+```
+
+You get a signed `.xpi` back; install that file in Firefox. Create the API keys at <https://addons.mozilla.org/developers/addon/api/key/> and keep them out of git. For self-hosted automatic updates, add a `browser_specific_settings.gecko.update_url` pointing to an HTTPS update manifest; for AMO-listed or AMO-unlisted distribution, AMO provides the update files. Chrome does not work this way: unpacked builds need no signing, and a Chrome Web Store listing handles signing and updates when you upload each new zip. The current add-on ID is `compass-timetable@local`; choose a permanent ID before the first AMO upload if you plan to distribute permanently, because changing the ID later makes Firefox treat it as a different add-on.
+
+### Checking GPU use and measuring liquid glass
+
+The automated Firefox probe runs headless with `layers.acceleration.disabled: true`, so its `--probe glass` result is a software-rendering baseline, not a GPU measurement. To measure the real GPU on your laptop:
+
+1. In Firefox open `about:support` and check the **Graphics** section: `Compositing` should say `WebRender`, the WebGL renderer should name your GPU rather than `llvmpipe` or `Software`, and `GPU #1` should be present. On Linux, make sure your browser is using the hardware driver and not a software fallback.
+2. Open `about:processes` and keep it in another window. The **GPU** process should show non-zero CPU while you scroll a page with liquid glass on, and much less with liquid glass off or when the page is static.
+3. In BetterCompass+ open **Customise → Blur**, turn **Liquid glass** on with refraction, then open Home or the Calendar and scroll for several seconds.
+4. Measure frame timing: open Developer Tools → **Performance** (or `about:profiling`), record about 5 seconds of scrolling, and look at the frame rate and long frames. A smooth 60 Hz display should stay near 16.7 ms per frame; record the average/maximum and any drops. Compare liquid glass on vs off to see the cost.
+5. Note the GPU model, driver version, screen resolution and browser version with the numbers. If `Compositing` is still software, fix the browser/driver setup before judging the effect.
+
+The background capture and liquid-glass code paths are the same in Firefox and Chrome; Chromium's software-rendering Playwright tests cover layout and scroll timing but not a real GPU.
 
 ### Other notes
 

@@ -16,6 +16,18 @@ const run = (cmd, args, label) => {
 };
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+if (pkg.version !== manifest.version) throw new Error(`package.json version ${pkg.version} does not match manifest.json ${manifest.version}`);
+for (const icon of Object.values(manifest.icons ?? {})) {
+  if (!fs.existsSync(path.join(root, icon))) throw new Error(`manifest lists missing icon: ${icon}`);
+}
+for (const icon of Object.values(manifest.action?.default_icon ?? {})) {
+  if (!fs.existsSync(path.join(root, icon))) throw new Error(`action lists missing icon: ${icon}`);
+}
+const background = manifest.background ?? {};
+for (const entry of [background.service_worker, ...(background.scripts ?? [])].filter(Boolean)) {
+  if (!fs.existsSync(path.join(root, entry))) throw new Error(`manifest lists missing background script: ${entry}`);
+}
 const scripts = manifest.content_scripts?.[0]?.js ?? [];
 if (!scripts.length) throw new Error('manifest has no content scripts');
 const seen = new Set();
@@ -35,10 +47,10 @@ if (!scripts.includes('content/timetable.css') && !fs.existsSync(path.join(root,
 const jsFiles = fs.readdirSync(path.join(root, 'content'))
   .filter(f => f.endsWith('.js'))
   .map(f => path.join('content', f));
-for (const file of [...jsFiles, 'background.js', 'options.js', 'popup.js']) {
+for (const file of [...jsFiles, 'endpoint.js', 'background.js', 'options.js', 'popup.js']) {
   run(process.execPath, ['--check', file], `syntax check ${file}`);
 }
-for (const file of ['tools/mock_compass.py', 'tools/preview_server.py', 'tools/firefox_probe.py', 'tools/marionette.py']) {
+for (const file of ['scripts/build_release.py', 'tools/mock_compass.py', 'tools/preview_server.py', 'tools/firefox_probe.py', 'tools/marionette.py']) {
   run('python3', ['-m', 'py_compile', file], `python syntax check ${file}`);
 }
 run('python3', ['dupcheck.py'], 'duplicate global check');
