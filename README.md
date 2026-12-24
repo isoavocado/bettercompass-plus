@@ -4,7 +4,7 @@ A Firefox and Chrome extension that replaces the [Compass](https://www.compass.e
 
 > This project is not made by, affiliated with, or endorsed by Compass Education. It only reads and changes what *you* can already see and do in your own Compass account.
 
-AI Disclosure: This project was built using Claude Code. All code has been reviewed, tested, and verified by a human developer. No school was exchanged to the AI, and all API fetch calls and sample responses were sanitised and redacted
+AI Disclosure: This project was built using AI. All code has been reviewed, tested, and verified by a human developer. No school was exchanged to the AI, and all API fetch calls and sample responses were sanitised and redacted
 
 ## Install
 
