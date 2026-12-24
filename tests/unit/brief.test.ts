@@ -59,6 +59,8 @@ beforeAll(() => {
 });
 
 const D = (y: number, m: number, d: number, h = 9, mi = 0) => new Date(y, m - 1, d, h, mi, 0, 0);
+// Same options as briefShortDate, so the check does not depend on the machine locale.
+const shortDate = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
 function weather(v: AnyRecord = {}) {
   const temp = v.temp ?? 20;
@@ -255,7 +257,7 @@ describe('brief recent absence notes', () => {
     ];
     const note = api.briefAbsenceNote(rows, now, 7);
     expect(note.title).toBe('Recent absences');
-    expect(note.text).toContain('Fri 18 Dec');
+    expect(note.text).toContain(shortDate(D(2026, 12, 18, 0)));
     expect(note.text).toContain('(PM)');
     expect(note.text).toContain('2 days have an absence mark');
     expect(api.briefAbsenceNote(rows, now, 2)).toBeNull();
@@ -272,7 +274,7 @@ describe('brief recent absence notes', () => {
   it('counts an approved absence when it is still described as absent', () => {
     const approved = { tone: 'off', desc: 'Absent (approved)', status: 4 };
     const note = api.briefAbsenceNote([halfDay({ date: D(2026, 12, 17, 0), am: approved })], now, 7);
-    expect(note.text).toContain('Thu 17 Dec (AM)');
+    expect(note.text).toContain(`${shortDate(D(2026, 12, 17, 0))} (AM)`);
   });
 });
 
