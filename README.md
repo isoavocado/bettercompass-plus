@@ -62,7 +62,8 @@ Any address ending in `.compass.education` works with no setup. If your school's
 
 - **[HANDOFF.md](HANDOFF.md)** — how the code is put together, the debugging lessons, the liquid glass, and the release process. **Read this first.**
 - **[BUGLIST.md](BUGLIST.md)** — every bug that has been reported, with what was actually wrong.
-- **[SECURITY.md](SECURITY.md)** — how untrusted content (news, files, custom markup) is handled and where the trust boundaries are.
+- **[SECURITY.md](SECURITY.md)** — how untrusted content (news, files, custom markup) is handled, where the trust boundaries are, and how to report a security problem.
+- **[PRIVACY.md](PRIVACY.md)** — the privacy policy: what the extension stores, what it sends, and to where.
 - **[tools/README.md](tools/README.md)** — the probe harness: it runs the real extension inside real Firefox and reports what it does.
 
 ```bash
@@ -71,6 +72,8 @@ python3 tools/firefox_probe.py --probe 00-diagnose,pages,audit
 
 
 ## Privacy
+
+See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 
 - Everything is stored in your browser (`storage.local`). Nothing is sent to any server run by this project, and there is no analytics.
 - The extension talks to your Compass site (as you, using your existing login) and, for the weather widget only, to [Open-Meteo](https://open-meteo.com/) (place name and coordinates).

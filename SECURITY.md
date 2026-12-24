@@ -2,6 +2,14 @@
 
 BetterCompass+ runs inside the Compass page and shows data that comes back from Compass services. This file records what the extension trusts, what it sanitises, what it keeps in local storage, and what happens when a session ends or the extension is switched off. It is a review note, not a claim that the extension or the Compass page itself is immune to every attack.
 
+## Reporting a security problem
+
+Do not report security problems in a public issue. Use GitHub's private vulnerability reporting for this repository: <https://github.com/isoavocado/bettercompass-plus/security/advisories/new>. Include the extension version, your browser, what happens and the steps to repeat it.
+
+- Test only against your own Compass account and data, or in Demo mode. Do not test against other people's accounts or against school systems without permission.
+- Only the latest release is supported.
+- In scope: the code in this repository (extension scripts, background, popup, options and build scripts). Compass's own website and services are out of scope; report those to your school or to Compass Education.
+
 ## What is untrusted
 
 - All service responses: news posts, task descriptions, lesson plans, titles, author names, attachment names and links, report metadata, document tree data, staff names and photo paths.
