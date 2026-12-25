@@ -5,8 +5,8 @@ Only the runtime files, README.md, LICENSE and THIRD_PARTY_NOTICES.md are includ
 Tests, scripts, configs, tools, other docs and source styles are left out.
 
 Usage:
-    python3 scripts/build_release.py v0.57.0
-    python3 scripts/build_release.py v0.57.0 --out ../releases/complus-v0.57.0.zip
+    python3 scripts/build_release.py v0.58.0
+    python3 scripts/build_release.py v0.58.0 --out ../releases/complus-v0.58.0.zip
     python3 scripts/build_release.py --worktree --out /tmp/complus-dev.zip
 
 With no ref, HEAD is packaged. --worktree packages the files on disk (for

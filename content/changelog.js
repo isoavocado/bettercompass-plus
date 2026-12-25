@@ -6,6 +6,17 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.58.0', groups: [
+    { h: 'Changed', items: [
+      '**New name: Complus:** the extension is now called Complus. The app bar logo, the sidebar group, the popup, the options page and error messages use the new name. The Firefox add-on uses the permanent ID `complus@isoavocado.github.io`.',
+      '**Data collection notice:** the manifest now declares `locationInfo`, because the weather widget sends the place name and coordinates to Open-Meteo.',
+    ]},
+    { h: 'Fixed', items: [
+      '**Renamed exports and backups:** calendar `.ics` files are named `complus-calendar-….ics` with `@complus.extension` UIDs, and backups are named `complus-backup-….json`. Older backup files still import.',
+      '**Old extra Compass addresses:** old `compass-timetable-*` content-script registrations are removed on startup, so extra Compass addresses are not added twice.',
+      '**Custom font names in Settings:** a font name typed in "Fonts on my computer…" now stays after a reload.',
+    ]},
+  ]},
   { v: '0.57.0', groups: [
     { h: 'Added', items: [
       '**Now and next class in the app bar:** a small pill shows the class happening now, or the next one today, with its finish or start time and room. Click it to open the lesson. It updates every 30 seconds, on tab focus and hides when no lesson is left or on narrow screens.',

@@ -130,7 +130,7 @@ npm run check     # static checks, build freshness, typecheck, lint and tests
 ### Release zip
 
 ```bash
-python3 scripts/build_release.py v0.57.0
+python3 scripts/build_release.py v0.58.0
 # or build the current working tree for a test:
 python3 scripts/build_release.py --worktree --out /tmp/complus-test.zip
 ```

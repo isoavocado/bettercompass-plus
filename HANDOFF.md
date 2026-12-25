@@ -3,7 +3,7 @@
 Everything you need to work on Complus: what it is, how it is put
 together, how to debug it, and what is still open.
 
-**Current version: 0.57.0** (50 content scripts including `compat.js`, plus
+**Current version: 0.58.0** (50 content scripts including `compat.js`, plus
 the shared core and generated CSS).
 
 ---

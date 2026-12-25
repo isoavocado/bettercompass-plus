@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Complus",
-  "version": "0.57.0",
+  "version": "0.58.0",
   "description": "Replaces the Compass UI with a custom, modern layout built from Compass's own API.",
   "permissions": [
     "storage",
@@ -16,7 +16,10 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "complus@isoavocado.github.io"
+      "id": "complus@isoavocado.github.io",
+      "data_collection_permissions": {
+        "required": ["locationInfo"]
+      }
     }
   },
   "host_permissions": [
