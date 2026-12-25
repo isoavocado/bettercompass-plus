@@ -180,6 +180,7 @@ function sanitiseObj(raw, target, schema) {
     else if (spec[0] === 'seed') target[k] = v === 'vivid' || v === 'common' || HEX.test(v) ? v : d;
     else if (spec[0] === 'color') target[k] = (v === 'auto' || v === 'white' || v === 'accent' || HEX.test(v)) ? v : d;
     else if (spec[0] === 'overlay') target[k] = (v === 'auto' || v === 'accent2' || v === 'accent3' || HEX.test(v)) ? v : d;
+    else if (spec[0] === 'str') target[k] = typeof v === 'string' ? v.slice(0, spec[1]) : d;
     else if (spec[0] === 'num') { const n = Math.round(Number(v)); target[k] = Number.isFinite(n) && v !== null && v !== '' ? Math.min(spec[2], Math.max(spec[1], n)) : d; }
   }
 }

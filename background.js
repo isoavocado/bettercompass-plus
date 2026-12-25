@@ -10,6 +10,7 @@ if (typeof runEndpointTest === 'undefined' && typeof importScripts === 'function
 const FETCH_ALLOWED = new Set(['api.open-meteo.com', 'geocoding-api.open-meteo.com']);
 const COMPASS_HOST = /^https:\/\/(?:[a-z0-9-]+\.)+compass\.education\//i;
 const SCRIPT_PREFIX = 'complus-';
+const LEGACY_SCRIPT_PREFIX = 'compass-timetable-';
 const NOTIFY_ICON = 'icons/icon-128.png';
 const notificationTabs = new Map();
 
@@ -28,8 +29,20 @@ async function unregisterOrigin(origin) {
   try { await browser.scripting.unregisterContentScripts({ ids: [scriptId(origin)] }); } catch { /* already gone */ }
 }
 
+// Before the rename the extension was called Compass Timetable. Drop those old dynamic
+// registrations so a custom Compass address does not get the content scripts injected twice.
+async function removeLegacyRegistrations() {
+  if (!browser.scripting?.getRegisteredContentScripts) return;
+  try {
+    const scripts = await browser.scripting.getRegisteredContentScripts();
+    const ids = scripts.map(s => s.id).filter(id => id.startsWith(LEGACY_SCRIPT_PREFIX));
+    if (ids.length) await browser.scripting.unregisterContentScripts({ ids });
+  } catch (err) { console.warn('[Complus] could not remove old registrations', err); }
+}
+
 // after an install, update or browser start: register every address you added (and still have permission for)
 async function syncRegistrations() {
+  await removeLegacyRegistrations();
   const origins = await customOrigins();
   for (const origin of origins) {
     try {
