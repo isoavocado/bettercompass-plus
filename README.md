@@ -1,4 +1,4 @@
-# BetterCompass+ (Pre Alpha)
+# Complus (Pre Alpha)
 
 A Firefox and Chrome extension that replaces the [Compass](https://www.compass.education/) school portal with a faster, more customisable interface: a timetable (week, month and term views), a home page of widgets, learning tasks with grades and a Planner, news, events, staff, classes, locations, attendance and more. It is built from Compass's own web requests, made from your own browser while you are logged in.
 
@@ -8,7 +8,7 @@ AI Disclosure: This project was built using AI. All code has been reviewed, test
 
 ## Install
 
-Download the release zip (`bettercompass-plus-vX.Y.Z.zip`). It contains only runtime files: the manifest, background script, popup and options pages, `content/`, `icons/`, `README.md`, `LICENSE` and `THIRD_PARTY_NOTICES.md`. Tests, scripts, configs, tools and source styles are not in the zip.
+Download the release zip (`complus-vX.Y.Z.zip`). It contains only runtime files: the manifest, background script, popup and options pages, `content/`, `icons/`, `README.md`, `LICENSE` and `THIRD_PARTY_NOTICES.md`. Tests, scripts, configs, tools and source styles are not in the zip.
 
 ### Firefox
 
@@ -32,7 +32,7 @@ Chrome limits compared with Firefox:
 
 ## Your Compass address
 
-Any address ending in `.compass.education` works with no setup. If your school's Compass is on a different address, open the extension's options (**about:addons** → Compass Timetable → **Options** in Firefox, **chrome://extensions** → Details → Extension options in Chrome, or **Settings → Advanced → Add another address** in the extension itself), type the address, and allow it when the browser asks. You can remove it again any time.
+Any address ending in `.compass.education` works with no setup. If your school's Compass is on a different address, open the extension's options (**about:addons** → Complus → **Options** in Firefox, **chrome://extensions** → Details → Extension options in Chrome, or **Settings → Advanced → Add another address** in the extension itself), type the address, and allow it when the browser asks. You can remove it again any time.
 
 ## What it can do
 
@@ -50,7 +50,7 @@ Any address ending in `.compass.education` works with no setup. If your school's
 - **School docs**: a searchable, sortable folder tree with Recent / Pinned shortcuts, previews for PDFs, images and text files, downloads with real filenames, and shared links.
 - **Notifications**: the bell, a dropdown, toasts and the Notifications page cover new reports, lesson changes, due-soon tasks (within 24 hours), overdue tasks, new grades and new school news. Click a notification to open its item. Each source can be toggled, desktop notifications can be turned on, and quiet hours stop sound, toasts and desktop alerts while keeping items in the bell. The page has Unread only and Mark all as read.
 - **Search and command palette**: find pages and Compass content from the app bar or with Ctrl+K (Cmd+K on a Mac). Search covers learning tasks, events, reports, news, Chronicle entries, classes, staff, locations, school docs and lessons for the current fortnight. Matches show highlighted snippets. Filter by titles and names, details, content source, pages and commands. Use filter chips such as `due:today`, `due:overdue`, `type:task` and `class:maths`. Recent searches stay in this browser, and older news and Chronicle entries load on demand.
-- **Navigation**: Classic sidebar, Studio top bar or Dock bottom bar; sidebar quick actions and pinned pages; a Favourites dropdown of school star links; Notifications, More and profile menus; page search; Show original to return to Compass; and the Custom view button to come back. The BetterCompass+ logo opens Home. The **What's new** page shows this changelog with search and the installed release tag, and can also be added as a home widget.
+- **Navigation**: Classic sidebar, Studio top bar or Dock bottom bar; sidebar quick actions and pinned pages; a Favourites dropdown of school star links; Notifications, More and profile menus; page search; Show original to return to Compass; and the Custom view button to come back. The Complus logo opens Home. The **What's new** page shows this changelog with search and the installed release tag, and can also be added as a home widget.
 - **Customise and Settings**: a side panel that keeps the page usable, with a search box that filters options across every tab. Tabs cover Appearance, Colours, Layout and pages, Motion, Blur, Timetable, Sounds, Notifications, Subjects and Advanced. Set layout, page margins, gap, max width, list columns and density; corner roundness and borders; colours, fonts, icon style and light, dark or automatic theme; news split; Planner week start, days shown and roll-over; quick actions and pinned pages; sidebar order and hidden pages; timetable fields, time format (match system, 12-hour or 24-hour) and cancelled lesson style; subject nicknames, colours and hide; custom CSS; motion, press physics, visual flair and sounds; and raw markup for news, task descriptions and lesson plans. Changes apply without a reload and sync between open tabs. **Demo mode** replaces every Compass answer with placeholder data. **Backup** exports and imports settings, widget layout, Planner plans, personal events and custom subjects.
 - **Appearance**: colour palettes generated from your background image, from one colour, or built-in colours (Material You, tonal spot, analogous, complementary and more). Seed saturation sets colour strength, seed lightness shifts accent lightness only, and light or dark mode owns the surfaces. **Liquid glass** uses WebGPU with a WebGL fallback or frosted CSS blur, with refraction controls, an accent-coloured overlay, Second and Third accent choices, a custom overlay colour and overlay brightness.
 - **Health check** (hidden by default, shown from Settings > Layout and pages > Sidebar): an in-memory request log (up to 300 entries, cleared after one hour), service and status filters, text search, response shape checks, page and selector mapping, Pretty JSON, Copy JSON, redacted Export log, Show in page, Run checks, an Original Compass capture view, and an endpoint tester for GET and POST requests to Compass paths, custom addresses and Google examples.
@@ -133,10 +133,10 @@ npm run check     # static checks, build freshness, typecheck, lint and tests
 ```bash
 python3 scripts/build_release.py v0.57.0
 # or build the current working tree for a test:
-python3 scripts/build_release.py --worktree --out /tmp/bettercompass-plus-test.zip
+python3 scripts/build_release.py --worktree --out /tmp/complus-test.zip
 ```
 
-The script uses an allow-list (root runtime files, `README.md`, `LICENSE` and `THIRD_PARTY_NOTICES.md`, plus `content/` and `icons/`), excludes tests, scripts, configs, tools, other docs and source styles, and checks that the ref tag, `manifest.json`, `package.json` and the top `CHANGELOG` entry agree. The default output is `../releases/bettercompass-plus-vX.Y.Z.zip`; it refuses to replace an existing zip unless you pass `--force`.
+The script uses an allow-list (root runtime files, `README.md`, `LICENSE` and `THIRD_PARTY_NOTICES.md`, plus `content/` and `icons/`), excludes tests, scripts, configs, tools, other docs and source styles, and checks that the ref tag, `manifest.json`, `package.json` and the top `CHANGELOG` entry agree. The default output is `../releases/complus-vX.Y.Z.zip`; it refuses to replace an existing zip unless you pass `--force`.
 
 ### Signing and permanent install
 
@@ -147,7 +147,7 @@ npx web-ext sign --channel=unlisted --source-dir=<unpacked-release-folder> \
   --artifacts-dir=../releases --api-key="$AMO_JWT_ISSUER" --api-secret="$AMO_JWT_SECRET"
 ```
 
-You get a signed `.xpi` back; install that file in Firefox. Create the API keys at <https://addons.mozilla.org/developers/addon/api/key/> and keep them out of git. For self-hosted automatic updates, add a `browser_specific_settings.gecko.update_url` pointing to an HTTPS update manifest; for AMO-listed or AMO-unlisted distribution, AMO provides the update files. Chrome does not work this way: unpacked builds need no signing, and a Chrome Web Store listing handles signing and updates when you upload each new zip. The current add-on ID is `compass-timetable@local`; choose a permanent ID before the first AMO upload if you plan to distribute permanently, because changing the ID later makes Firefox treat it as a different add-on.
+You get a signed `.xpi` back; install that file in Firefox. Create the API keys at <https://addons.mozilla.org/developers/addon/api/key/> and keep them out of git. For self-hosted automatic updates, add a `browser_specific_settings.gecko.update_url` pointing to an HTTPS update manifest; for AMO-listed or AMO-unlisted distribution, AMO provides the update files. Chrome does not work this way: unpacked builds need no signing, and a Chrome Web Store listing handles signing and updates when you upload each new zip. The add-on ID is `complus@isoavocado.github.io`. Keep it the same for every release, because changing the ID later makes Firefox treat it as a different add-on.
 
 ### Checking GPU use and measuring liquid glass
 
@@ -155,7 +155,7 @@ The automated Firefox probe runs headless with `layers.acceleration.disabled: tr
 
 1. In Firefox open `about:support` and check the **Graphics** section: `Compositing` should say `WebRender`, the WebGL renderer should name your GPU rather than `llvmpipe` or `Software`, and `GPU #1` should be present. On Linux, make sure your browser is using the hardware driver and not a software fallback.
 2. Open `about:processes` and keep it in another window. The **GPU** process should show non-zero CPU while you scroll a page with liquid glass on, and much less with liquid glass off or when the page is static.
-3. In BetterCompass+ open **Customise → Blur**, turn **Liquid glass** on with refraction, then open Home or the Calendar and scroll for several seconds.
+3. In Complus open **Customise → Blur**, turn **Liquid glass** on with refraction, then open Home or the Calendar and scroll for several seconds.
 4. Measure frame timing: open Developer Tools → **Performance** (or `about:profiling`), record about 5 seconds of scrolling, and look at the frame rate and long frames. A smooth 60 Hz display should stay near 16.7 ms per frame; record the average/maximum and any drops. Compare liquid glass on vs off to see the cost.
 5. Note the GPU model, driver version, screen resolution and browser version with the numbers. If `Compositing` is still software, fix the browser/driver setup before judging the effect.
 

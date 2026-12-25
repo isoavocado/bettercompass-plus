@@ -313,7 +313,7 @@ function renderSettings(container, ctx) {
   link.target = '_blank'; link.rel = 'noopener noreferrer';
   credit.append(link, document.createTextNode(' (MIT licence).'));
   const diagOut = el('p', 'set-desc set-diag');
-  const diagBtn = button('Check refraction', async () => { diagOut.textContent = 'Checking…'; diagOut.textContent = await refractDiagnose(); console.log('[Compass Timetable] refraction check\n' + diagOut.textContent); });
+  const diagBtn = button('Check refraction', async () => { diagOut.textContent = 'Checking…'; diagOut.textContent = await refractDiagnose(); console.log('[Complus] refraction check\n' + diagOut.textContent); });
   diagBtn.title = 'Runs a small test of the GPU glass in this browser';
   const diagRow = el('div', 'set-actions');
   diagRow.append(diagBtn);
@@ -709,7 +709,7 @@ function renderSettings(container, ctx) {
   bkRow.append(
     button('Download a backup', async () => {
       try {
-        downloadJson(`compass-timetable-backup-${new Date().toLocaleDateString('sv')}.json`, await buildBackup({ withImage: withImage.checked }));
+        downloadJson(`complus-backup-${new Date().toLocaleDateString('sv')}.json`, await buildBackup({ withImage: withImage.checked }));
         bkMsg.className = 'status'; bkMsg.textContent = 'Backup saved to your downloads.';
       } catch (err) { bkMsg.className = 'status error'; bkMsg.textContent = `Couldn't make the backup: ${err.message}`; }
     }),

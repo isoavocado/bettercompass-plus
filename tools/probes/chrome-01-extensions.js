@@ -23,7 +23,7 @@ const done = arguments[arguments.length - 1];
     });
 
     await attempt('policy-by-id', () => {
-      const policy = WebExtensionPolicy.getByID('compass-timetable@local');
+      const policy = WebExtensionPolicy.getByID('complus@isoavocado.github.io');
       if (!policy) return null;
       return {
         id: policy.id,
@@ -42,7 +42,7 @@ const done = arguments[arguments.length - 1];
     await attempt('permissions-add', async () => {
       const { ExtensionPermissions } = ChromeUtils.importESModule(
         'resource://gre/modules/ExtensionPermissions.sys.mjs');
-      await ExtensionPermissions.add('compass-timetable@local', {
+      await ExtensionPermissions.add('complus@isoavocado.github.io', {
         permissions: [],
         origins: ['http://127.0.0.1/*'],
       });
@@ -52,7 +52,7 @@ const done = arguments[arguments.length - 1];
     await attempt('permissions-get', async () => {
       const { ExtensionPermissions } = ChromeUtils.importESModule(
         'resource://gre/modules/ExtensionPermissions.sys.mjs');
-      const held = await ExtensionPermissions.get('compass-timetable@local');
+      const held = await ExtensionPermissions.get('complus@isoavocado.github.io');
       return held ? { origins: [...held.origins], permissions: [...held.permissions] } : null;
     });
 

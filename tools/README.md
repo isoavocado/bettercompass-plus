@@ -1,6 +1,6 @@
 # The probe harness
 
-A small, repeatable way to run BetterCompass+ inside real Firefox and report
+A small, repeatable way to run Complus inside real Firefox and report
 what it actually does: which pages render, what the glass looks like, whether
 the signed-out notice appears, and how long the frames take.
 

@@ -25,7 +25,7 @@
   --shadow-1: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px rgba(16, 24, 40, .08);
   --control-radius: calc(var(--radius) * .8);
   --radius-sm: min(var(--radius), 10px);
-  /* BetterCompass aliases: additive, so existing themes and custom CSS keep their tokens. */
+  /* Complus aliases: additive, so existing themes and custom CSS keep their tokens. */
   --bc-gap: var(--gap, clamp(12px, 1.2vw, 20px));
   --bc-gap-tight: calc(var(--bc-gap) * .5);
   --bc-radius: var(--radius);

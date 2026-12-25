@@ -898,7 +898,7 @@ function healthOriginalInstallXrayHooks(w) {
           }, w));
         }
       } catch (e) {
-        try { console.warn('[Compass Timetable] XHR capture failed:', e?.message ?? e); } catch { /* ignore */ }
+        try { console.warn('[Complus] XHR capture failed:', e?.message ?? e); } catch { /* ignore */ }
       }
       return origSend.apply(this, arguments);
     }, w);
@@ -918,7 +918,7 @@ function healthOriginalInstallHooks() {
     }
   } catch (err) {
     healthOriginal.hooked = false;
-    try { console.warn('[Compass Timetable] original view response capture unavailable:', err?.message ?? err); } catch { /* ignore */ }
+    try { console.warn('[Complus] original view response capture unavailable:', err?.message ?? err); } catch { /* ignore */ }
   }
   return healthOriginal.hooked;
 }
@@ -1097,7 +1097,7 @@ function healthRequestText(value) {
 function healthExport() {
   healthPrune(Date.now(), true);
   return {
-    app: 'compass-timetable', kind: 'health-log', backup: 1,
+    app: 'complus', kind: 'health-log', backup: 1,
     version: browser.runtime.getManifest().version, exported: new Date().toISOString(),
     entries: healthLog.entries.map(e => ({
       id: e.id, time: new Date(e.time).toISOString(), label: e.label, method: e.method,
@@ -1693,7 +1693,7 @@ function renderHealth(container, ctx = {}) {
     healthNotify();
   };
   exportBtn.onclick = () => {
-    downloadJson(`bettercompass-health-log-${new Date().toLocaleDateString('sv')}.json`, healthExport());
+    downloadJson(`complus-health-log-${new Date().toLocaleDateString('sv')}.json`, healthExport());
   };
   runBtn.onclick = async () => {
     runBtn.disabled = true; runBtn.textContent = 'Checking…'; runNote.textContent = '';

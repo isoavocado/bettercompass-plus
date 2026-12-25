@@ -1,6 +1,6 @@
 # Handoff
 
-Everything you need to work on BetterCompass+: what it is, how it is put
+Everything you need to work on Complus: what it is, how it is put
 together, how to debug it, and what is still open.
 
 **Current version: 0.57.0** (50 content scripts including `compat.js`, plus
@@ -127,7 +127,7 @@ numbers.
 
 | Path | What it is |
 |---|---|
-| `../releases/bettercompass-plus-vX.Y.Z.zip` | The built releases. |
+| `../releases/complus-vX.Y.Z.zip` | The built releases. |
 | `https://github.com/isoavocado/bettercompass-plus/releases` | The same zips, with the notes. |
 | `~/.clinerules` | Cline's own rules, if any. |
 | `/tmp/rel/`, `/tmp/rel39/`, `/tmp/rel40/`, `/tmp/rel41/` | Scratch folders used to build the zips. Disposable. |
@@ -136,7 +136,7 @@ numbers.
 
 ## 1. What this is
 
-**BetterCompass+** is a Firefox and Chrome Manifest V3 extension that replaces a school's
+**Complus** is a Firefox and Chrome Manifest V3 extension that replaces a school's
 Compass Education portal with a faster, customisable interface built from
 Compass's own internal services. It runs entirely in the browser, using the
 session you already have; nothing leaves the browser except Compass itself and
@@ -213,7 +213,7 @@ python3 tools/firefox_probe.py --probe glass
 python3 tools/firefox_probe.py --probe session --signed-out
 
 # build the release zip (see section 10)
-python3 scripts/build_release.py --worktree --out /tmp/bettercompass-plus-test.zip
+python3 scripts/build_release.py --worktree --out /tmp/complus-test.zip
 ```
 
 There is **no build step**. Editing `content/*.js` and reloading the extension
@@ -571,7 +571,7 @@ be no `.lg-layer` in the page.
   `:host([data-refract-live])` rules in step with `refract.js`.
 - **Changelog entries:** the title is the bare version number. No em dashes,
   no "(like macOS)" asides.
-- **Release zips** are named `bettercompass-plus-vX.Y.Z.zip` and carry the
+- **Release zips** are named `complus-vX.Y.Z.zip` and carry the
   version in `manifest.json`.
 - **The version lives in two places:** `manifest.json` and the top entry of
   `CHANGELOG` in `content/changelog.js`. The "Installed" badge compares them,
@@ -625,11 +625,11 @@ git push origin main && git push origin vX.Y.Z
 
 # 4. the lean zip, built from the tag (runtime files only)
 python3 scripts/build_release.py vX.Y.Z
-unzip -t ../releases/bettercompass-plus-vX.Y.Z.zip | tail -1
-unzip -l ../releases/bettercompass-plus-vX.Y.Z.zip | head -30
+unzip -t ../releases/complus-vX.Y.Z.zip | tail -1
+unzip -l ../releases/complus-vX.Y.Z.zip | head -30
 
 # 5. the GitHub release
-gh release create vX.Y.Z ../releases/bettercompass-plus-vX.Y.Z.zip \
+gh release create vX.Y.Z ../releases/complus-vX.Y.Z.zip \
   --title "vX.Y.Z" --notes-file /tmp/notes.md --latest
 
 # 6. check it
@@ -661,7 +661,7 @@ npx web-ext sign --channel=unlisted --source-dir=<unpacked-release-folder> \
 ```
 
 The API keys come from <https://addons.mozilla.org/developers/addon/api/key/>.
-Use a permanent add-on ID before the first upload (`compass-timetable@local`
+Use a permanent add-on ID before the first upload (`complus@isoavocado.github.io`
 is only a placeholder; changing the ID later makes Firefox treat the add-on as
 a different one). For self-hosted automatic updates, add
 `browser_specific_settings.gecko.update_url` pointing to an HTTPS update

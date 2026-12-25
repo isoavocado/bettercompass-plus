@@ -115,7 +115,7 @@ function renderClasses(container) {
       await loadClasses();
     } catch (err) {
       if (dead) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       note.textContent = `Could not load class groups (${err.message}).`;
     }
   }
@@ -150,7 +150,7 @@ function renderClasses(container) {
       }));
     } catch (err) {
       if (dead) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       note.textContent = `Could not load classes (${err.message}).`;
     }
   }

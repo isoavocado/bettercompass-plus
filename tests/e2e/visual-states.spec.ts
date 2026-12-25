@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { FIXED_TIME, openApp, previewErrors } from './helpers';
+import { FIXED_TIME, openApp, pinSnapshotFont, previewErrors } from './helpers';
 
 const screenshotNote = 'body > div[style*="position:fixed"][style*="z-index:0"]';
 
@@ -13,12 +13,15 @@ test.describe('palette and flair visual states', () => {
           ...(palette ? { palette } : {}),
           ...(flair ? { flair } : {}),
         };
-        localStorage.setItem('bcPreviewStorageV1', JSON.stringify({ settings: { appearance } }));
+        // Use the preview's storage API so its in-memory copy and localStorage stay in sync.
+        const w = window as unknown as { browser: { storage: { local: { set: (_values: unknown) => Promise<void> } } } };
+        return w.browser.storage.local.set({ settings: { appearance } });
       }, { palette, flair });
       await page.clock.setFixedTime(FIXED_TIME);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await expect(page.locator('.appbar')).toBeVisible();
       await expect(page.locator('.nav-item[data-id="home"]').first()).toBeAttached();
+      await pinSnapshotFont(page);
       await page.waitForTimeout(400);
     };
 

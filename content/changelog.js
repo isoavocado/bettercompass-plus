@@ -118,7 +118,7 @@ const CHANGELOG = [
   ]},
   { v: '0.54.0', groups: [
     { h: 'Fixed', items: [
-      '**App bar branding:** the logo now renders the two-line "better Compass+" text correctly instead of showing `[object HTMLSpanElement]`.',
+      '**App bar branding:** the logo now renders the brand text correctly instead of showing `[object HTMLSpanElement]`.',
       '**Learning tasks filters:** the popup stays inside the viewport instead of opening off the edge of the screen.',
       '**Short timetable lessons:** lessons under 45 minutes omit teacher and class-code metadata so the subject title and time remain readable.',
     ]},
@@ -148,7 +148,7 @@ const CHANGELOG = [
       '**Timetable cards shrink on small/narrow cards:** lesson text, metadata and padding scale down instead of clipping at small card sizes.',
       '**Week view fills the viewport:** a sticky "Scroll to view more lessons" hint appears when there are more lessons below.',
       '**Chronicle column:** the news page Chronicle now shares available width instead of a fixed 330px.',
-      '**App bar logo:** inline Compass SVG logo with "better" smaller and dimmer next to "Compass+"; page-title icon vertically centred.',
+      '**App bar logo:** inline logo with the "Complus" brand text; page-title icon vertically centred.',
     ]},
   ]},
   { v: '0.52.1', groups: [
@@ -163,7 +163,7 @@ const CHANGELOG = [
   { v: '0.52.0', groups: [
     { h: 'Added', items: [
       '**News feed width:** Settings > Appearance now has a “News feed width” segmented control (Compact 650px / Comfortable 740px / Wide 920px / Full 100%), saved and applied live via --news-feed-max-width.',
-      '**Extension popup:** clicking the BetterCompass icon opens a compact offline popup (~380 × 520) showing your whole cached weekly timetable, reusing the timetable widget layout and CSS.',
+      '**Extension popup:** clicking the Complus icon opens a compact offline popup (~380 × 520) showing your whole cached weekly timetable, reusing the timetable widget layout and CSS.',
     ] },
     { h: 'Fixed', items: [
       '**Liquid glass blur is actually visible:** glass panels now use a frosted surface (~79% opaque) with backdrop-filter blur, so cards over busy backgrounds show the blur instead of looking clear.',
@@ -415,7 +415,7 @@ const CHANGELOG = [
   ] },
   { v: '0.39.0', groups: [
     { h: 'Added', items: [
-      '**A signed-out notice**: when Compass ends your session, BetterCompass+ says so instead of showing empty pages. A warm banner appears at the top with a **Show the original Compass** button and a link to your school\'s sign-in page, so you can log back in and carry on.',
+      '**A signed-out notice**: when Compass ends your session, Complus says so instead of showing empty pages. A warm banner appears at the top with a **Show the original Compass** button and a link to your school\'s sign-in page, so you can log back in and carry on.',
     ] },
     { h: 'Fixed', items: [
       '**The session is noticed properly**: Compass signs you out by answering its services with the sign-in page (or a 401) rather than by saying so. Every request is now checked, so the notice appears as soon as the session is gone.',
@@ -426,7 +426,7 @@ const CHANGELOG = [
   ] },
   { v: '0.38.1', groups: [
     { h: 'Fixed', items: [
-      '**Studio layout**: the navigation is now folded into the top app bar, with the pages grouped into dropdowns (Workspace, School, BetterCompass) that open like the More button.',
+      '**Studio layout**: the navigation is now folded into the top app bar, with the pages grouped into dropdowns (Workspace, School, Complus) that open like the More button.',
       '**The Class resources section** in the lesson window has a proper layout again: folders, files and their counts line up instead of running together.',
       '**Windows grow out of the thing you clicked**: opening a lesson, an event or a learning task now expands the window out of the card you clicked, like an app opening on a phone.',
       '**No more ghost cards**: switching pages no longer leaves the old page\'s glass card backgrounds behind on Locations, Staff, Notifications or Reports.',
@@ -440,12 +440,12 @@ const CHANGELOG = [
     ] },
     { h: 'Changed', items: [
       '**The settings live in the Customise drawer** (the button in the top right). The drawer now holds the whole settings, with the tabs along the top, so there is one place for them.',
-      '**The BetterCompass+ logo is the way home**: it is now a button that opens the Home landing page. Home is still a normal page in the sidebar and can be hidden with the new **Home page** box in Settings → Sidebar (hidden pages stay reachable from More, the page search and the command palette).',
+      '**The Complus logo is the way home**: it is now a button that opens the Home landing page. Home is still a normal page in the sidebar and can be hidden with the new **Home page** box in Settings → Sidebar (hidden pages stay reachable from More, the page search and the command palette).',
     ] },
   ] },
   { v: '0.38.0', groups: [
     { h: 'Added', items: [
-      '**A shared BetterCompass+ app frame** across Classic, Studio and Dock: a glass app bar with the brand, page search, notifications and the original/custom-view switch; grouped navigation; and a centred page with a persistent header, actions area and view body.',
+      '**A shared Complus app frame** across Classic, Studio and Dock: a glass app bar with the brand, page search, notifications and the original/custom-view switch; grouped navigation; and a centred page with a persistent header, actions area and view body.',
       '**Page search** finds every page, including pages hidden behind More. Choose a result with the mouse or press Enter for the first match; Escape or clicking elsewhere closes the results.',
       '**A command palette** (Ctrl+K, or `/` outside a text field) jumps to any page, opens Customise, and cycles the colour theme, icon style and interface layout without leaving the page you are on.',
       '**A Customise drawer** in the app bar switches theme, icon style and layout, tunes the glass blur, and jumps to the Home layout editor, the wallpaper settings or the navigation order.',

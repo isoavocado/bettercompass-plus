@@ -37,7 +37,7 @@ function icsDateOnly(d) {
 // One VEVENT as lines. All-day events use VALUE=DATE, with an exclusive end date of the next day.
 function icsEventBlock({ uid, title, start, finish, allDay = false, location = '', description = '', stamp = new Date() } = {}) {
   if (!(start instanceof Date) || isNaN(start)) return [];
-  const lines = ['BEGIN:VEVENT', `UID:${icsEscape(uid || 'event@bettercompass.plus')}`, `DTSTAMP:${icsUtc(stamp)}`];
+  const lines = ['BEGIN:VEVENT', `UID:${icsEscape(uid || 'event@complus.extension')}`, `DTSTAMP:${icsUtc(stamp)}`];
   if (allDay) {
     lines.push(`DTSTART;VALUE=DATE:${icsDateOnly(start)}`, `DTEND;VALUE=DATE:${icsDateOnly(addDays(start, 1))}`);
   } else {
@@ -53,8 +53,8 @@ function icsEventBlock({ uid, title, start, finish, allDay = false, location = '
 
 function icsBuild({ items = [], stamp = new Date() } = {}) {
   const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BetterCompass+//Calendar Export//EN',
-    'CALSCALE:GREGORIAN', 'X-WR-CALNAME:BetterCompass+',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Complus//Calendar Export//EN',
+    'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Complus',
   ];
   for (const it of items) {
     if (!it || !(it.start instanceof Date) || isNaN(it.start)) continue;
@@ -75,7 +75,7 @@ function icsLessonItems(rawEvents) {
     const title = [i.cancelled ? 'Cancelled:' : '', i.subject || i.code || 'Lesson'].filter(Boolean).join(' ');
     const description = [i.code, i.teacher, i.period, i.room].filter(Boolean).join(' · ');
     items.push({
-      uid: `lesson-${i.id}@bettercompass.plus`, title,
+      uid: `lesson-${i.id}@complus.extension`, title,
       start: i.start, finish, allDay: !!i.allDay,
       location: i.room || '', description,
     });
@@ -90,7 +90,7 @@ function icsSchoolItems(upcoming, clubs, from, to) {
       if (!e || isNaN(e.start) || e.start > to || (isNaN(e.finish) ? e.start : e.finish) < from) continue;
       const finish = isNaN(e.finish) || e.finish <= e.start ? new Date(e.start.getTime() + 60 * 60000) : e.finish;
       items.push({
-        uid: `school-${e.id}@bettercompass.plus`, title: e.name,
+        uid: `school-${e.id}@complus.extension`, title: e.name,
         start: e.start, finish, allDay: false,
         location: e.place || '', description: htmlToText(e.about || '').slice(0, 1000),
       });
@@ -108,7 +108,7 @@ function icsTaskItems(tasks, from, to) {
     if (t.due < from || t.due > addDays(to, 1)) continue;
     const allDay = t.due.getHours() === 0 && t.due.getMinutes() === 0;
     items.push({
-      uid: `task-${t.id}@bettercompass.plus`, title: `Due: ${t.name}`,
+      uid: `task-${t.id}@complus.extension`, title: `Due: ${t.name}`,
       start: t.due, finish: new Date(t.due.getTime() + 30 * 60000), allDay,
       location: '', description: [t.subject || t.group, t.description ? htmlToText(t.description).slice(0, 500) : ''].filter(Boolean).join('\n'),
     });
@@ -201,11 +201,11 @@ function openIcsExportDialog(root) {
           await loadCustomEvents();
           const raw = await getEvents(from, to);
           items.push(...icsLessonItems(withCustomEvents(raw, from, to)));
-        } catch (err) { console.warn('[Compass Timetable] calendar export: timetable failed', err); }
+        } catch (err) { console.warn('[Complus] calendar export: timetable failed', err); }
       }
       if (opt.tasks) {
         try { items.push(...icsTaskItems(await icsFetchTasks(), from, to)); }
-        catch (err) { console.warn('[Compass Timetable] calendar export: tasks failed', err); }
+        catch (err) { console.warn('[Complus] calendar export: tasks failed', err); }
       }
       if (opt.events) {
         try {
@@ -213,7 +213,7 @@ function openIcsExportDialog(root) {
           const upcoming = up.status === 'fulfilled' ? normaliseEvents(up.value) : [];
           const clubList = clubs.status === 'fulfilled' ? normaliseClubs(clubs.value) : [];
           items.push(...icsSchoolItems(upcoming, clubList, from, to));
-        } catch (err) { console.warn('[Compass Timetable] calendar export: events failed', err); }
+        } catch (err) { console.warn('[Complus] calendar export: events failed', err); }
       }
       const seen = new Set();
       const unique = items.filter(it => {
@@ -223,7 +223,7 @@ function openIcsExportDialog(root) {
       if (!unique.length) { status.textContent = 'There is nothing to export in that date range.'; return; }
       const stamp = new Date();
       const text = icsBuild({ items: unique, stamp });
-      const name = `bettercompass-calendar-${dayKey(from)}.ics`;
+      const name = `complus-calendar-${dayKey(from)}.ics`;
       icsDownload(name, text);
       ctl.close();
       showUndoToast(`Exported ${unique.length} event${unique.length === 1 ? '' : 's'} to ${name}.`, null, { ms: 5000 });

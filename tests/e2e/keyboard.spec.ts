@@ -22,7 +22,7 @@ test.describe('keyboard and focus', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAttribute('role', 'dialog');
     await expect(dialog).toHaveAttribute('aria-modal', 'false');
-    await expect(dialog).toHaveAttribute('aria-label', 'Customise BetterCompass');
+    await expect(dialog).toHaveAttribute('aria-label', 'Customise Complus');
 
     // The drawer is a side panel: the page shifts left, stays interactive and gets no scrim.
     await expect.poll(shellWidth).toBeLessThan(before - 400);

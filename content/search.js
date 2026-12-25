@@ -529,7 +529,7 @@ function searchCachedSource(src) {
     .then(list => {
       rec.entries = (list || []).filter(Boolean).map(e => prepSearchEntry(e, src.id));
     })
-    .catch(err => { rec.failed = true; console.warn(`[Compass Timetable] search: could not load ${src.label}`, err); })
+    .catch(err => { rec.failed = true; console.warn(`[Complus] search: could not load ${src.label}`, err); })
     .finally(() => {
       rec.done = true;
       for (const fn of rec.listeners) { try { fn(); } catch (err) { /* ignore */ } }
@@ -955,7 +955,7 @@ async function searchLoadOlder(id, onChange) {
     if (added) st.oldLoaded = true;
     cfg.advance(items, st, data, fresh);
   } catch (err) {
-    console.warn(`[Compass Timetable] search: could not load ${cfg.label}`, err);
+    console.warn(`[Complus] search: could not load ${cfg.label}`, err);
   } finally {
     st.loading = false;
   }

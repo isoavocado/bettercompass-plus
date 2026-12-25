@@ -1,4 +1,4 @@
-# DESIGN.md — Compass Timetable
+# DESIGN.md — Complus
 
 Design tokens and patterns as they exist in the code at **v0.56.0** (the built `content/timetable.css`, `styles/*.css`, `content/settings.js`, `content/palette.js`).
 Nothing here is aspirational: every value below is read from the source. Where a value is user-configurable in

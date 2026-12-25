@@ -48,7 +48,7 @@ function initRefraction(root, scroller) {
   // Anything going wrong must end with the plain frosted glass, never with transparent panels.
   function fail(reason) {
     if (refractState.failed) return;
-    console.warn('[Compass Timetable] real refraction switched off, using frosted glass instead:', reason);
+    console.warn('[Complus] real refraction switched off, using frosted glass instead:', reason);
     refractState.failed = true; refractState.error = String(reason).slice(0, 240); refractState.active = false; refractState.backend = '';
     clearInterval(orbTimer); orbTimer = 0;
     cancelAnimationFrame(raf); raf = 0;
@@ -81,7 +81,7 @@ function initRefraction(root, scroller) {
   // WebGPU lost or failed: fall back to WebGL once, keeping CSS glass visible until WebGL is ready.
   function onBackendLost(which, reason) {
     if (which === 'webgpu' && !skipGPU && backend === 'webgpu') {
-      console.warn('[Compass Timetable] WebGPU glass stopped, falling back to WebGL:', reason);
+      console.warn('[Complus] WebGPU glass stopped, falling back to WebGL:', reason);
       skipGPU = true; refractState.gpuNote = String(reason).slice(0, 240);
       dropRenderer(); needSync = true; refractState.backend = '';
       host.removeAttribute('data-refract-live');
@@ -147,7 +147,7 @@ function initRefraction(root, scroller) {
           return true;
         } catch (err) {
           gpuErr = String(err?.message ?? err);
-          console.warn('[Compass Timetable] WebGPU glass unavailable, using WebGL:', gpuErr);
+          console.warn('[Complus] WebGPU glass unavailable, using WebGL:', gpuErr);
           refractState.gpuNote = gpuErr.slice(0, 240);
           skipGPU = true;
           glass = null; canvas = null; backend = '';
@@ -170,7 +170,7 @@ function initRefraction(root, scroller) {
         px.getImageData(0, 0, 1, 1);
         img.bmp = bmp;
         sceneDirty = true; schedule();
-      }).catch(err => console.warn('[Compass Timetable] background image not used for refraction (flat colour instead):', err?.message ?? err));
+      }).catch(err => console.warn('[Complus] background image not used for refraction (flat colour instead):', err?.message ?? err));
     }
     return img.bmp;
   }

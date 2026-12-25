@@ -1,4 +1,4 @@
-"""Serve BetterCompass+ with the same dummy Compass data as the probes.
+"""Serve Complus with the same dummy Compass data as the probes.
 
 Usage:
     python3 tools/preview_server.py
@@ -114,7 +114,7 @@ window.browser = {
     },
   },
 };
-console.info('[BetterCompass+ preview] current source, dummy Compass data');
+console.info('[Complus preview] current source, dummy Compass data');
 """
 
 
@@ -155,7 +155,7 @@ class PreviewHandler(mock.Handler):
             'font:11px system-ui">dummy Compass data · source preview · v'
             + current["version"] + "</div>"
         )
-        page = mock.PAGE.replace("<title>Compass</title>", f"<title>BetterCompass+ preview · v{current['version']}</title>")
+        page = mock.PAGE.replace("<title>Compass</title>", f"<title>Complus preview · v{current['version']}</title>")
         page = page.replace("</body>", note + "\n" + "\n".join(tags) + "\n</body>")
         self._bytes(page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -185,7 +185,7 @@ def main():
     server.delay_ms = max(0, args.delay_ms)
     server.fail_paths = tuple(args.fail_path)
     server.signed_out = bool(args.signed_out)
-    print(f"BetterCompass+ source preview: http://{args.host}:{args.port}/", flush=True)
+    print(f"Complus source preview: http://{args.host}:{args.port}/", flush=True)
     print("Dummy Compass API + current content files; refresh after a release/checkout.", flush=True)
     if server.delay_ms or server.fail_paths or server.signed_out:
         print(f"Test modes: delay={server.delay_ms}ms fail={list(server.fail_paths)} signed_out={server.signed_out}", flush=True)

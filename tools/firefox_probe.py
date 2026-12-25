@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive BetterCompass+ inside real Firefox and report what the interface does.
+"""Drive Complus inside real Firefox and report what the interface does.
 
 The harness:
   1. copies the extension to a temporary build and adds the local mock host to
@@ -37,7 +37,7 @@ from marionette import Marionette, MarionetteError        # noqa: E402
 from mock_compass import MockCompass                     # noqa: E402
 
 FIREFOX = os.environ.get("FIREFOX_BIN") or shutil.which("firefox") or "/usr/bin/firefox"
-EXTENSION_ID = "compass-timetable@local"
+EXTENSION_ID = "complus@isoavocado.github.io"
 
 # Runs in Firefox's own (chrome) context: grants the extension the host
 # permission it needs, so its content script is injected into the mock page.

@@ -2,7 +2,7 @@
 
 **Last updated:** 24 December 2026
 
-This policy applies to the BetterCompass+ browser extension for Firefox and Chrome (the "extension"). The extension is an unofficial project. It is not made by, affiliated with, or endorsed by Compass Education.
+This policy applies to the Complus browser extension for Firefox and Chrome (the "extension"). The extension is an unofficial project. It is not made by, affiliated with, or endorsed by Compass Education.
 
 ## Short version
 

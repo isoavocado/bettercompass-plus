@@ -145,7 +145,7 @@ test.describe('search snippets, content sources and filters', () => {
 
     // Commands filter.
     await input.fill('customise');
-    const cmdHit = page.locator('.bc-palette-result').filter({ hasText: 'Customise BetterCompass' });
+    const cmdHit = page.locator('.bc-palette-result').filter({ hasText: 'Customise Complus' });
     await expect(cmdHit).toHaveCount(1);
     await filterBtn.click();
     const cmdRow = filterRow(filterGroup(panel, 'Commands'), 'Actions and preferences').locator('input');

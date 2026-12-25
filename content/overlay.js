@@ -174,7 +174,7 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
       { id: 'sidebar', group: 'Actions', icon: 'window', title: 'Toggle sidebar', meta: settings.nav.collapsed ? 'Expand' : 'Collapse', keywords: 'collapse expand side bar nav icons', run: () => {
         settings.nav.collapsed = !settings.nav.collapsed; apply?.();
       } },
-      { id: 'customise', group: 'Actions', icon: 'settings', title: 'Customise BetterCompass', meta: 'Action', keywords: 'appearance widgets preferences', run: customise },
+      { id: 'customise', group: 'Actions', icon: 'settings', title: 'Customise Complus', meta: 'Action', keywords: 'appearance widgets preferences', run: customise },
       { id: 'original', group: 'Actions', icon: 'compass', title: 'Show original Compass', meta: 'Action', keywords: 'default disable classic', run: () => setActive?.(false) },
       { id: 'home-layout', group: 'Actions', icon: 'home', title: 'Edit Home widget layout', meta: 'Action', keywords: 'arrange widgets bento', run: () => { homeUi.editing = true; show?.('home'); } },
       { id: 'nav-reset', group: 'Actions', icon: 'more', title: 'Reset navigation order', meta: 'Action', keywords: 'sidebar restore defaults', run: () => {

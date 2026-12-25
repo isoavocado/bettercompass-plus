@@ -1,6 +1,15 @@
 import { expect, type Page } from '@playwright/test';
 
-export const FIXED_TIME = new Date('2026-12-21T09:00:00');
+// The browser context runs in Australia/Melbourne (playwright.config.ts). Use an explicit offset so
+// the Node process timezone (UTC on CI runners) does not shift the fixed clock to another hour.
+export const FIXED_TIME = new Date('2026-12-21T09:00:00+11:00');
+// Screenshot tests pin a font that exists on developer Linux machines and on the CI runner
+// (Playwright installs fonts-liberation), so glyph widths match on every machine.
+export async function pinSnapshotFont(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.getElementById('cct-tt-host')?.style.setProperty('--font', '"Liberation Sans", system-ui, sans-serif');
+  });
+}
 
 export async function openApp(page: Page, path = '/'): Promise<void> {
   await page.clock.setFixedTime(FIXED_TIME);

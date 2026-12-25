@@ -108,7 +108,7 @@
 :host([data-layout="dock"]) .nav-toggle { display: none; }    /* collapsing a bottom bar makes no sense */
 :host([data-layout="dock"]) .shell.nav-collapsed .lbl { display: inline; }
 
-/* BetterCompass+ overlays: scoped so existing pages and custom CSS remain untouched. */
+/* Complus overlays: scoped so existing pages and custom CSS remain untouched. */
 .bc-overlay {
   position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: start center;
   padding: clamp(16px, 8vh, 88px) 16px 16px; overflow: auto;

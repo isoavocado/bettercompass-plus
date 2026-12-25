@@ -56,7 +56,7 @@ async function reportDownloadUrl(r) {
   try {
     return build(await queueReportTask({ type: 9, parameters: { cycleId, schoolId, userId } }));
   } catch (err) {
-    console.error('[Compass Timetable] report queue failed', err);
+    console.error('[Complus] report queue failed', err);
     return '';
   }
 }
@@ -154,7 +154,7 @@ function renderReports(container) {
       if (r.canDownload && !r.sessionId && !r.open && r.schoolId && r.userId) {
         try {
           r.sessionId = await queueReportTask({ type: 9, parameters: { cycleId: r.cycleId, schoolId: r.schoolId, userId: r.userId } });
-        } catch (err) { console.error('[Compass Timetable] report queue failed', err); }
+        } catch (err) { console.error('[Complus] report queue failed', err); }
       }
     }
     status.textContent = reports.length ? '' : 'No reports have been published for you yet.';

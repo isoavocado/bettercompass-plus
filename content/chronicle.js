@@ -189,7 +189,7 @@ function renderChronicle(container) {
       more.hidden = done || !got.length;
     } catch (err) {
       if (ac.signal.aborted || my !== gen) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       // Say what went wrong, and offer to try again: a school whose Compass has
       // no Chronicle should say so rather than show an empty panel.
       status.textContent = `Could not load the chronicle (${err.message}).`;

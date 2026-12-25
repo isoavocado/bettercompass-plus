@@ -3,7 +3,7 @@
 function openBcCustomise(root, { onHomeLayout, views = [], show } = {}) {
   let resetArmed = 0;
   const ctl = openBcDialog(root, {
-    label: 'Customise BetterCompass', className: 'bc-customise-overlay', dialogClass: 'bc-customise',
+    label: 'Customise Complus', className: 'bc-customise-overlay', dialogClass: 'bc-customise',
     // A side panel, not a modal: the page stays usable and shifts left to make room.
     modal: false, panel: true, backdropClose: false,
     onClose: () => clearTimeout(resetArmed),

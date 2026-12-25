@@ -78,7 +78,7 @@ function renderTimetablePage(container) {
 
   const notice = events => (events.staleAt ? [offlineNotice(events.staleAt, () => { eventCache.clear(); draw(); })] : []);
   const fail = err => {
-    console.error('[Compass Timetable]', err);
+    console.error('[Complus]', err);
     body.replaceChildren(el('p', 'status', navigator.onLine === false
       ? "You're offline and there is no saved timetable for this period yet."
       : `Could not load the timetable (${err.message}).`));

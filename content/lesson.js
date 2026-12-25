@@ -96,7 +96,7 @@ function buildPlanBox(L) {
         : el('p', 'status', 'This lesson plan is empty.'));
     } catch (err) {
       if (!box.isConnected) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       const retry = el('button', 'btn small', 'Try again');
       retry.onclick = load;
       content.replaceChildren(el('p', 'status', `Could not load the lesson plan (${err.message}).`), retry);
@@ -394,7 +394,7 @@ function openLesson(item, fromEl) {
       if (L) showDetail(L); else throw err;
     } catch (e) {
       if (dead || token !== first) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       detail.replaceChildren(el('p', 'status', `Could not load lesson details (${err.message}).`));
     }
   });
@@ -436,7 +436,7 @@ function openLesson(item, fromEl) {
     sync();
   }).catch(err => {
     if (dead) return;
-    console.error('[Compass Timetable]', err);
+    console.error('[Complus]', err);
     listPane.replaceChildren(el('p', 'status', `Could not load the class's lesson list (${err.message}).`));
   });
 }

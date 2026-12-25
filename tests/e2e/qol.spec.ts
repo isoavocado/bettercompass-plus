@@ -237,7 +237,7 @@ test.describe('quality-of-life additions', () => {
     await icsDlg.locator('select[aria-label="Date range"]').selectOption('4w');
     await icsDlg.locator('button[type="submit"]').click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe('bettercompass-calendar-2026-12-21.ics');
+    expect(download.suggestedFilename()).toBe('complus-calendar-2026-12-21.ics');
     const file = fs.readFileSync(await download.path(), 'utf8');
     expect(file).toContain('BEGIN:VCALENDAR');
     expect(file).toContain('SUMMARY:Soccer practice');
@@ -246,7 +246,7 @@ test.describe('quality-of-life additions', () => {
     expect(file).toContain('SUMMARY:Science');
     expect(file).toMatch(/SUMMARY:Due: /);
     expect(file).toContain('LOCATION:Oval');
-    await expect(page.locator('.undo-toast')).toContainText(/Exported \d+ events? to bettercompass-calendar-2026-12-21\.ics\./);
+    await expect(page.locator('.undo-toast')).toContainText(/Exported \d+ events? to complus-calendar-2026-12-21\.ics\./);
 
     // Delete from the edit dialog, then undo.
     await monthItems.first().click();

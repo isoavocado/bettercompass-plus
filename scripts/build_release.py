@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Build a lean BetterCompass+ release zip.
+"""Build a lean Complus release zip.
 
 Only the runtime files, README.md, LICENSE and THIRD_PARTY_NOTICES.md are included.
 Tests, scripts, configs, tools, other docs and source styles are left out.
 
 Usage:
     python3 scripts/build_release.py v0.57.0
-    python3 scripts/build_release.py v0.57.0 --out ../releases/bettercompass-plus-v0.57.0.zip
-    python3 scripts/build_release.py --worktree --out /tmp/bettercompass-plus-dev.zip
+    python3 scripts/build_release.py v0.57.0 --out ../releases/complus-v0.57.0.zip
+    python3 scripts/build_release.py --worktree --out /tmp/complus-dev.zip
 
 With no ref, HEAD is packaged. --worktree packages the files on disk (for
 testing uncommitted changes). Version checks compare the tag (when it looks
@@ -166,7 +166,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("ref", nargs="?", help="git ref or tag to build (default: HEAD)")
     parser.add_argument("--worktree", action="store_true", help="package current working tree files instead of a git ref")
-    parser.add_argument("--out", help="output zip path (default: ../releases/bettercompass-plus-vVERSION.zip)")
+    parser.add_argument("--out", help="output zip path (default: ../releases/complus-vVERSION.zip)")
     parser.add_argument("--force", action="store_true", help="replace the output zip if it already exists")
     args = parser.parse_args()
     if args.worktree and args.ref:
@@ -177,7 +177,7 @@ def main() -> None:
     version = version_checks(files, None if args.worktree else args.ref)
     validate(files)
 
-    out = pathlib.Path(args.out).expanduser() if args.out else ROOT.parent / "releases" / f"bettercompass-plus-v{version}.zip"
+    out = pathlib.Path(args.out).expanduser() if args.out else ROOT.parent / "releases" / f"complus-v{version}.zip"
     if not out.is_absolute():
         out = (pathlib.Path.cwd() / out).resolve()
     if out.exists() and not args.force:

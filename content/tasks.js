@@ -400,7 +400,7 @@ function buildSubmitBox(t, onSubmitted) {
     onSubmitted?.();
   };
   const fail = (err, ...controls) => {
-    console.error('[Compass Timetable]', err);
+    console.error('[Complus]', err);
     msg.className = 'status error';
     msg.textContent = `Couldn't submit: ${err.message}`;
     busy = false;
@@ -1467,7 +1467,7 @@ function renderTasks(container) {
       redraw();
     } catch (err) {
       if (ac.signal.aborted || my !== gen) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       busy = false;
       status.textContent = `Could not load tasks (${err.message}).`;
       more.hidden = !items.length;

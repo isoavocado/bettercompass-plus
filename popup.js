@@ -1,5 +1,5 @@
 if (typeof globalThis.browser === 'undefined' && globalThis.chrome) globalThis.browser = globalThis.chrome;
-// BetterCompass+ extension popup: a read-only, offline-first weekly timetable
+// Complus extension popup: a read-only, offline-first weekly timetable
 // rendered from the timetable cache the extension already builds when you use Compass online.
 // Reuses the timetable widget's CSS classes (tt-*) so it looks identical to the in-page view.
 const el = (tag, cls, ...children) => {

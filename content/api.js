@@ -373,7 +373,7 @@ async function uploadTaskFile(file, signal) {
   } catch { /* not JSON (Ext sends these as HTML/text) */ }
   id ??= text.match(GUID_RE)?.[0] ?? null;
   if (!id) {
-    console.error('[Compass Timetable] upload response had no file id:', text.slice(0, 500));
+    console.error('[Complus] upload response had no file id:', text.slice(0, 500));
     throw new Error("upload finished but Compass didn't return a file id");
   }
   return id;

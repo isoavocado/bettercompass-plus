@@ -42,7 +42,7 @@ async function downloadResource(url, filename) {
     a.remove();
     URL.revokeObjectURL(blobUrl);
   } catch (err) {
-    console.error('[Compass Timetable] download failed', err);
+    console.error('[Complus] download failed', err);
   }
 }
 

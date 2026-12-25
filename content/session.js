@@ -18,7 +18,7 @@ function markSignedOut(reason) {
   sessionState.signedIn = false;
   sessionState.reason = reason || 'Your Compass session has ended.';
   for (const fn of sessionState.listeners) {
-    try { fn(sessionState); } catch (err) { console.warn('[Compass Timetable] session listener failed:', err); }
+    try { fn(sessionState); } catch (err) { console.warn('[Complus] session listener failed:', err); }
   }
 }
 
@@ -29,7 +29,7 @@ function markSignedIn() {
   sessionState.signedIn = true;
   sessionState.reason = '';
   for (const fn of sessionState.listeners) {
-    try { fn(sessionState); } catch (err) { console.warn('[Compass Timetable] session listener failed:', err); }
+    try { fn(sessionState); } catch (err) { console.warn('[Complus] session listener failed:', err); }
   }
 }
 
@@ -81,7 +81,7 @@ function sessionBannerNode({ onSwitch } = {}) {
   const text = el('div', 'sb-text');
   text.append(
     el('b', '', "You're signed out of Compass."),
-    el('span', '', 'BetterCompass+ cannot load your timetable, tasks or news until you sign in again.')
+    el('span', '', 'Complus cannot load your timetable, tasks or news until you sign in again.')
   );
 
   const actions = el('div', 'sb-actions');

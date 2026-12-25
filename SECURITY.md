@@ -1,6 +1,6 @@
 # Data safety and security review
 
-BetterCompass+ runs inside the Compass page and shows data that comes back from Compass services. This file records what the extension trusts, what it sanitises, what it keeps in local storage, and what happens when a session ends or the extension is switched off. It is a review note, not a claim that the extension or the Compass page itself is immune to every attack.
+Complus runs inside the Compass page and shows data that comes back from Compass services. This file records what the extension trusts, what it sanitises, what it keeps in local storage, and what happens when a session ends or the extension is switched off. It is a review note, not a claim that the extension or the Compass page itself is immune to every attack.
 
 ## Reporting a security problem
 

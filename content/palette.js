@@ -146,7 +146,7 @@ function palEnsureSeeds(onReady) {
   palState.busy = true;
   palSeedsFromImage(url)
     .then(s => { if (palState.key === key) palState.seeds = s; })
-    .catch(err => { palState.failed = true; console.error('[Compass Timetable] could not read colours from the background:', err); })
+    .catch(err => { palState.failed = true; console.error('[Complus] could not read colours from the background:', err); })
     .finally(() => { palState.busy = false; onReady?.(); });
 }
 

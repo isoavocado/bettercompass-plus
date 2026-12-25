@@ -9,7 +9,7 @@ if (typeof runEndpointTest === 'undefined' && typeof importScripts === 'function
 
 const FETCH_ALLOWED = new Set(['api.open-meteo.com', 'geocoding-api.open-meteo.com']);
 const COMPASS_HOST = /^https:\/\/(?:[a-z0-9-]+\.)+compass\.education\//i;
-const SCRIPT_PREFIX = 'compass-timetable-';
+const SCRIPT_PREFIX = 'complus-';
 const NOTIFY_ICON = 'icons/icon-128.png';
 const notificationTabs = new Map();
 
@@ -34,7 +34,7 @@ async function syncRegistrations() {
   for (const origin of origins) {
     try {
       if (await browser.permissions.contains({ origins: [`${origin}/*`] })) await registerOrigin(origin);
-    } catch (err) { console.warn('[Compass Timetable] could not register', origin, err); }
+    } catch (err) { console.warn('[Complus] could not register', origin, err); }
   }
 }
 browser.runtime.onInstalled.addListener(syncRegistrations);
@@ -74,7 +74,7 @@ async function showBrowserNotification(msg, sender) {
   if (!msg || typeof msg.title !== 'string') return { ok: false, error: 'bad notification' };
   const rawId = String(msg.id || `bc-${Date.now()}`);
   const id = (`bc-${rawId}`).replace(/[^a-z0-9:_-]/gi, '-').slice(0, 180);
-  const title = msg.title.trim().slice(0, 120) || 'BetterCompass+';
+  const title = msg.title.trim().slice(0, 120) || 'Complus';
   const message = String(msg.body ?? '').trim().slice(0, 300) || title;
   try {
     await browser.notifications.create(id, {

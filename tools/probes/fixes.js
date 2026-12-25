@@ -75,10 +75,9 @@ const alphaOf = c => {
 
     /* ---------- BCP-010: app-bar brand ---------- */
     const brandText = root()?.querySelector('.brand-text');
-    check('the app-bar brand renders its two text spans',
-      brandText?.children.length === 2
-        && brandText.querySelector('.brand-better')?.textContent === 'better'
-        && brandText.querySelector('.brand-compass')?.textContent === 'Compass'
+    check('the app-bar brand renders the Complus name',
+      brandText?.children.length === 1
+        && brandText.querySelector('.brand-name')?.textContent === 'Complus'
         && !brandText.textContent.includes('[object'),
       { text: brandText?.textContent, children: brandText?.children.length });
 
@@ -125,7 +124,8 @@ const alphaOf = c => {
 
     /* ---------- BCP-011: year and category filters refetch tasks ---------- */
     const rootTasks = root();
-    const filtersPanel = rootTasks?.querySelector('.filters-panel');
+    // Scope to the tasks toolbar: the app bar search also has a .filters-panel.
+    const filtersPanel = rootTasks?.querySelector('.staff-bar .filters-panel');
     const filterToggle = [...(rootTasks?.querySelectorAll('button') || [])].find(b => /Filters/.test(b.textContent || ''));
     if (filterToggle && filtersPanel) {
       filterToggle.click();

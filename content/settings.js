@@ -576,7 +576,7 @@ async function loadFontFile() {
     const face = new FontFace(FONT_FILE_FAMILY, bytes.buffer);
     await face.load();
     document.fonts.add(face);
-  } catch (err) { console.warn('[Compass Timetable] could not load the font file:', err); }
+  } catch (err) { console.warn('[Complus] could not load the font file:', err); }
 }
 const uiScale = () => settings.appearance.scale / 100;
 const refractState = { failed: false, active: false, error: '', status: '', backend: '', gpuNote: '' };   // set by refract.js when no glass renderer is usable

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { closeCustomise, gotoPage, openApp, openCustomise, previewErrors } from './helpers';
+import { closeCustomise, gotoPage, openApp, openCustomise, pinSnapshotFont, previewErrors } from './helpers';
 
 const screenshotNote = 'body > div[style*="position:fixed"][style*="z-index:0"]';
 
@@ -95,6 +95,7 @@ test.describe('pages and layout', () => {
 
   test('visual snapshots: home, timetable, news, tasks, customise, mobile home', async ({ page }, testInfo) => {
     await openApp(page);
+    await pinSnapshotFont(page);
     const mask = [page.locator(screenshotNote)];
     await expect(page).toHaveScreenshot('home.png', { mask });
 

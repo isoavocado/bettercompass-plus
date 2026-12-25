@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "BetterCompass+",
+  "name": "Complus",
   "version": "0.57.0",
   "description": "Replaces the Compass UI with a custom, modern layout built from Compass's own API.",
   "permissions": [
@@ -16,7 +16,7 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "compass-timetable@local"
+      "id": "complus@isoavocado.github.io"
     }
   },
   "host_permissions": [
@@ -105,7 +105,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "BetterCompass+ Timetable",
+    "default_title": "Complus Timetable",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

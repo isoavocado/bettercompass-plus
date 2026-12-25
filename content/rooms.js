@@ -132,7 +132,7 @@ function renderRooms(container) {
       search.focus();
     } catch (err) {
       if (ac.signal.aborted) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       count.textContent = `Could not load locations (${err.message}).`;
     }
   })();

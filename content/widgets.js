@@ -315,7 +315,7 @@ const WIDGETS = {
           content.replaceChildren(...(events.staleAt ? [offlineNotice(events.staleAt, () => { eventCache.clear(); draw(); }), view] : [view]));
         } catch (err) {
           if (dead || mine !== seq) return;
-          console.error('[Compass Timetable]', err);
+          console.error('[Complus]', err);
           content.classList.remove('has-note');
           content.replaceChildren(el('p', 'status', navigator.onLine === false
             ? "You're offline and there is no saved timetable for this period yet. It will load when you are back online."

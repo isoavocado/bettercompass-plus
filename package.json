@@ -1,8 +1,8 @@
 {
-  "name": "bettercompass-plus",
+  "name": "complus",
   "version": "0.57.0",
   "private": true,
-  "description": "BetterCompass+ browser extension development checks and build tools.",
+  "description": "Complus browser extension development checks and build tools.",
   "scripts": {
     "build": "npm run build:core && npm run build:css && npm run build:icons",
     "build:core": "node scripts/build-core.mjs",

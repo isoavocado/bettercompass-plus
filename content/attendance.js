@@ -247,7 +247,7 @@ function mountAttendanceDay(body, actions, state) {
       content.replaceChildren(buildDayTimeline(attachLessons(normalisePeriods(periods), lessons), normaliseOverview(overview), lessons));
     } catch (err) {
       if (dead || mine !== seq) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       content.replaceChildren(el('p', 'status', `Could not load attendance (${err.message}).`));
     }
   }

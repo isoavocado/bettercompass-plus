@@ -192,9 +192,9 @@ const photoObserver = typeof IntersectionObserver === 'function'
 async function explainPhotoFailure(url) {
   try {
     const r = await netFetch('Photo', url, { credentials: 'same-origin' }, { file: true, noBody: true });
-    console.warn('[Compass Timetable] staff photo did not display:', url, `HTTP ${r.status}`, r.headers.get('content-type'));
+    console.warn('[Complus] staff photo did not display:', url, `HTTP ${r.status}`, r.headers.get('content-type'));
   } catch (err) {
-    console.warn('[Compass Timetable] staff photo request failed:', url, err.message);
+    console.warn('[Complus] staff photo request failed:', url, err.message);
   }
 }
 
@@ -448,7 +448,7 @@ function renderStaff(container) {
       harvestPhotos().then(changed => { if (changed && !ac.signal.aborted) { all = normaliseStaff(data); redraw(); } });
     } catch (err) {
       if (ac.signal.aborted) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       count.textContent = `Could not load staff (${err.message}).`;
     }
   })();

@@ -63,7 +63,7 @@ function openNotification(item) {
       return true;
     }
   } catch (err) {
-    console.warn('[Compass Timetable] could not open notification target', err);
+    console.warn('[Complus] could not open notification target', err);
   }
   hooks.show('notifications');
   return true;

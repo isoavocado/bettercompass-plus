@@ -495,7 +495,7 @@ function renderHome(container, ctx) {
           id: w.id, actions, show: ctx?.show ?? (() => {}), save: saveLayout, editing: () => homeUi.editing,
         }));
       } catch (err) {
-        console.error('[Compass Timetable]', err);
+        console.error('[Complus]', err);
         body.append(el('p', 'status', `This widget failed to render (${err.message}).`));
       }
     };

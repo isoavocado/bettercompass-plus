@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { gotoPage, openApp, previewErrors } from './helpers';
 
-const wcf = (iso: string) => `/Date(${new Date(iso).getTime()})/`;
+// Dates in this mock are Melbourne local time (AEDT in December); keep the offset explicit so the
+// Node process timezone (UTC on CI runners) does not move them.
+const wcf = (iso: string) => `/Date(${new Date(`${iso}+11:00`).getTime()})/`;
 
 test.describe('real Compass payload variants', () => {
   test('events and clubs accept alternate field names, WCF dates and place fields', async ({ page }) => {

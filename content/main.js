@@ -29,7 +29,7 @@
       box.style.cssText = 'position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);bottom:16px;'
         + 'max-width:min(560px,92vw);padding:12px 16px;border-radius:12px;background:#3a0d10;color:#ffe4e6;'
         + 'font:13px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);';
-      box.textContent = `BetterCompass+ could not start: ${err?.message || err}`;
+      box.textContent = `Complus could not start: ${err?.message || err}`;
       const close = document.createElement('button');
       close.type = 'button';
       close.textContent = '×';
@@ -153,7 +153,7 @@
         placeNavPill(ui.nav);
         refractCtl?.reset();      // the glass canvas still shows the old page: clear it
       } catch (err) {
-        console.error('[Compass Timetable]', err);
+        console.error('[Complus]', err);
         sfx('error');
         ui.pageBody.replaceChildren(el('p', 'status', `This page failed to render (${err.message}).`));
       }
@@ -193,10 +193,10 @@
     host.style.cssText = on
       ? 'display:block;position:fixed;inset:0;z-index:2147483646'
       : 'display:block';
-    try { applyAll(); } catch (err) { console.error('[Compass Timetable] applyAll failed', err); }
+    try { applyAll(); } catch (err) { console.error('[Complus] applyAll failed', err); }
     ui.shell.hidden = !on;
     ui.bg.hidden = !on;
-    fab.hidden = on;                            // the app-bar button takes over while BetterCompass is visible
+    fab.hidden = on;                            // the app-bar button takes over while Complus is visible
     fab.textContent = 'Custom view';
     ui.appToggle.textContent = 'Show original';
 
@@ -393,7 +393,7 @@
       await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos()]);
       // demo mode (Settings > Advanced): every Compass service answers with placeholders
       if (settings.advanced?.demo) {
-        try { enableDemoMode(); } catch (err) { console.warn('[Compass Timetable] demo mode failed to enable', err); }
+        try { enableDemoMode(); } catch (err) { console.warn('[Complus] demo mode failed to enable', err); }
       }
 
       host = document.createElement('div');
@@ -453,7 +453,7 @@
       const groups = [
         ['Workspace', ['home', 'timetable', 'news', 'tasks', 'events']],
         ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'docs', 'attendance']],
-        ['BetterCompass', ['health', 'changelog', 'settings']],
+        ['Complus', ['health', 'changelog', 'settings']],
       ];
       const navGroups = [];
       for (const [label, ids] of groups) {
@@ -545,19 +545,16 @@
       // The logo is the way home: it is the landing page, so it is not a separate navigation item.
       const brand = el('button', 'brand appbar-brand');
       brand.type = 'button';
-      brand.title = 'BetterCompass+ — go to Home';
-      brand.setAttribute('aria-label', 'BetterCompass+ — go to Home');
+      brand.title = 'Complus — go to Home';
+      brand.setAttribute('aria-label', 'Complus — go to Home');
       const logoImg = document.createElement('img');
       logoImg.className = 'brand-logo';
       logoImg.alt = '';                      // decorative: the button has its own accessible name
       logoImg.width = 22; logoImg.height = 22;
       logoImg.src = COMPASS_LOGO_DATA_URI;
       const brandText = el('span', 'brand-text');
-      brandText.append(
-        el('span', 'brand-better', 'better'),
-        el('span', 'brand-compass', 'Compass')
-      );
-      brand.append(logoImg, brandText, el('span', 'brand-plus', '+'));
+      brandText.append(el('span', 'brand-name', 'Complus'));
+      brand.append(logoImg, brandText);
       brand.onclick = () => { sfx('nav'); show('home', true); };   // the logo always leads Home, even if the page is hidden
 
       const searchWrap = el('div', 'app-search');
@@ -853,8 +850,8 @@
 
       const customiseBtn = el('button', 'app-icon-btn customise-btn');
       customiseBtn.type = 'button';
-      customiseBtn.title = 'Customise BetterCompass';
-      customiseBtn.setAttribute('aria-label', 'Customise BetterCompass');
+      customiseBtn.title = 'Customise Complus';
+      customiseBtn.setAttribute('aria-label', 'Customise Complus');
       customiseBtn.append(iconNode('settings'));
 
       // School favourites: a hover/click dropdown of the school's star links, in the top bar between search and notifications.
@@ -1004,7 +1001,7 @@
           return b;
         };
         menu.append(identity,
-          action('Customise BetterCompass', 'settings', openCustomise),
+          action('Customise Complus', 'settings', openCustomise),
           action('Show original Compass', 'compass', () => setActive(false)),
           // "true" so it still opens when the page is hidden from the sidebar (like More and the palette do)
           action("What's new", 'whatsnew', () => show('changelog', true)));
@@ -1250,11 +1247,11 @@
       }, { passive: true });
 
       applied = false;
-      try { setActive(state.enabled); } catch (err) { console.error('[Compass Timetable] setActive failed', err); }
+      try { setActive(state.enabled); } catch (err) { console.error('[Complus] setActive failed', err); }
     } catch (err) {
       // A failed mount used to leave an unhandled rejection: the extension simply never appeared,
       // with nothing on the page to say why. Say it instead, and tidy up so a later mount can retry.
-      console.error('[Compass Timetable] mount failed', err);
+      console.error('[Complus] mount failed', err);
       try { host?.remove(); } catch {}
       host = null; ui = null; fab = null;
       showMountError(err);
@@ -1282,7 +1279,7 @@
       replaceSettings(changes.settings.newValue);
       const isDemo = !!settings.advanced?.demo;
       if (wasDemo !== isDemo) {
-        try { if (isDemo) enableDemoMode(); else disableDemoMode(); } catch (err) { console.warn('[Compass Timetable] demo mode failed to change', err); }
+        try { if (isDemo) enableDemoMode(); else disableDemoMode(); } catch (err) { console.warn('[Complus] demo mode failed to change', err); }
         try { if (typeof clearApiCaches === 'function') clearApiCaches(); } catch { /* ignore */ }
         try { if (typeof searchSourceCache !== 'undefined') searchSourceCache.clear(); } catch { /* ignore */ }
         try { if (typeof svcCache !== 'undefined') svcCache.clear(); } catch { /* ignore */ }
@@ -1301,9 +1298,9 @@
 
   // Compass re-renders a lot: re-mount if our host disappears
   let t;
-  const ensure = () => { clearTimeout(t); t = setTimeout(() => { mount().catch(err => console.error('[Compass Timetable] mount failed', err)); }, 200); };
+  const ensure = () => { clearTimeout(t); t = setTimeout(() => { mount().catch(err => console.error('[Complus] mount failed', err)); }, 200); };
   new MutationObserver(ensure).observe(document.body, { childList: true, subtree: true });
   addEventListener('popstate', ensure);
   addEventListener('hashchange', ensure);
-  mount().catch(err => console.error('[Compass Timetable] mount failed', err));
+  mount().catch(err => console.error('[Complus] mount failed', err));
 })();

@@ -341,7 +341,7 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
       btn.title = '';
     } catch (err) {
       flip(); refresh();
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       btn.title = `Failed: ${err.message}`;
     } finally {
       btn.disabled = false;
@@ -372,7 +372,7 @@ function buildFeedCard(i, { expanded = false, onChange = null } = {}) {
         } catch (err) {
           setReaction(prev);
           refresh();
-          console.error('[Compass Timetable]', err);
+          console.error('[Complus]', err);
           b.title = `${r.label} (failed: ${err.message})`;
         } finally {
           pending = false;
@@ -561,7 +561,7 @@ function renderNews(container) {
       }
     } catch (err) {
       if (ac.signal.aborted || my !== gen) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       status.textContent = `Could not load news (${err.message}).`;
       more.hidden = !items.length;                          // allow retry when paging
     } finally {

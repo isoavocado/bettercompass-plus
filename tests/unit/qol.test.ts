@@ -201,15 +201,15 @@ describe('calendar export (.ics)', () => {
     const text = ics.icsBuild({
       stamp,
       items: [
-        { uid: 'lesson-1@bettercompass.plus', title: 'Science, room 2', start: new Date(Date.UTC(2026, 11, 21, 9, 0, 0)), finish: new Date(Date.UTC(2026, 11, 21, 10, 0, 0)), location: 'Science Lab 2', description: 'SCI8C · Room 12' },
-        { uid: 'event-1@bettercompass.plus', title: 'Soccer practice', start: D(2026, 12, 21), allDay: true },
+        { uid: 'lesson-1@complus.extension', title: 'Science, room 2', start: new Date(Date.UTC(2026, 11, 21, 9, 0, 0)), finish: new Date(Date.UTC(2026, 11, 21, 10, 0, 0)), location: 'Science Lab 2', description: 'SCI8C · Room 12' },
+        { uid: 'event-1@complus.extension', title: 'Soccer practice', start: D(2026, 12, 21), allDay: true },
         { uid: 'bad', title: 'No date', start: new Date(NaN) },
         { uid: 'short', title: 'Default end', start: new Date(Date.UTC(2026, 11, 22, 1, 0, 0)) },
       ],
     });
     expect(text.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
     expect(text.endsWith('END:VCALENDAR\r\n')).toBe(true);
-    expect(text).toContain('UID:lesson-1@bettercompass.plus');
+    expect(text).toContain('UID:lesson-1@complus.extension');
     expect(text).toContain('DTSTAMP:20261221T090000Z');
     expect(text).toContain('DTSTART:20261221T090000Z');
     expect(text).toContain('DTEND:20261221T100000Z');

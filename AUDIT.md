@@ -1,4 +1,4 @@
-# BetterCompass+ v0.52.1 — Code Audit Report
+# Complus v0.52.1 — Code Audit Report
 
 **Audit date:** 2026-12-14
 **Revision audited:** `57f1da6` (v0.52.1) + uncommitted working-tree changes
@@ -8,7 +8,7 @@
 
 ## 1. Executive summary
 
-BetterCompass+ is a well-built, dependency-free Firefox MV3 extension: ~42 content scripts, one stylesheet, no build step, no third-party runtime dependencies. All content scripts share **one global scope** (loaded in `manifest.json` order), and `dupcheck.py` confirms there are no duplicate top-level declarations — important, because in that architecture a single duplicate name is a fatal, silent-ish error for the whole extension.
+Complus is a well-built, dependency-free Firefox MV3 extension: ~42 content scripts, one stylesheet, no build step, no third-party runtime dependencies. All content scripts share **one global scope** (loaded in `manifest.json` order), and `dupcheck.py` confirms there are no duplicate top-level declarations — important, because in that architecture a single duplicate name is a fatal, silent-ish error for the whole extension.
 
 The audit found **12 real defects**, all now fixed in the working tree, plus **1 open risk**. Four were severe enough to break a feature outright:
 
@@ -675,4 +675,4 @@ All 42 content scripts, `content/timetable.css`, `background.js`, `popup.html/js
 - Timetable cards now shrink their text and padding on short/narrow cards, while the teacher/code metadata stays visible instead of being hidden at 62px.
 - Week view fills the viewport height; if the timetable is taller than the viewport, a sticky "Scroll to view more lessons" hint appears at the bottom.
 - Chronicle in the news page gets a flexible column instead of a fixed 330px, so it can use the available width.
-- The app bar uses the supplied inline Compass SVG logo and splits the brand text so `better` is smaller and semi-transparent next to `Compass+`; page-title icons are centred vertically.
+- The app bar uses the supplied inline Compass SVG logo next to the `Complus` brand text; page-title icons are centred vertically.

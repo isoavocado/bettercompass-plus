@@ -6,14 +6,15 @@ async function buildBackup({ withImage = false } = {}) {
   if (typeof flushTaskPlan === 'function') await flushTaskPlan();
   const data = await browser.storage.local.get([...BACKUP_KEYS, ...(withImage ? ['bgImage'] : [])]);
   for (const k of Object.keys(data)) if (data[k] === undefined || data[k] === '') delete data[k];
-  return { app: 'compass-timetable', backup: 1, version: browser.runtime.getManifest().version, exported: new Date().toISOString(), data };
+  return { app: 'complus', backup: 1, version: browser.runtime.getManifest().version, exported: new Date().toISOString(), data };
 }
 
 const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // Checks a backup file and returns only what is safe to store (settings and layout go through the same cleaning as normal loads).
 function checkBackup(obj) {
-  if (!isPlainObject(obj) || obj.app !== 'compass-timetable' || !isPlainObject(obj.data)) throw new Error("this file isn't a Compass Timetable backup");
+  // 'complus' is the current id; 'compass-timetable' keeps older backups working.
+  if (!isPlainObject(obj) || (obj.app !== 'complus' && obj.app !== 'compass-timetable') || !isPlainObject(obj.data)) throw new Error("this file isn't a Complus backup");
   const d = obj.data, out = {};
   if (d.settings != null) {
     // Keep every section sanitiseSettings knows about (appearance, timetable, nav, sound, advanced, ...),

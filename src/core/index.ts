@@ -1,4 +1,4 @@
-// Typed shared core for BetterCompass+. Built into content/bc-core.js as global BC.
+// Typed shared core for Complus. Built into content/bc-core.js as global BC.
 // Keep this module free of extension permissions and UI state so it is easy to test.
 
 export interface RichTextOptions {

@@ -270,7 +270,7 @@ function renderEvents(container) {
       draw();
     } catch (err) {
       if (dead || mine !== seq) return;
-      console.error('[Compass Timetable]', err);
+      console.error('[Complus]', err);
       status.textContent = `Could not load events (${err.message}).`;
     }
   }
