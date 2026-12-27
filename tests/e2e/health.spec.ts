@@ -84,9 +84,19 @@ test.describe('Health check log', () => {
     await expect(input).toHaveValue('https://www.google.com/generate_204');
     await expect(method).toHaveValue('GET');
     await expect(bodyWrap).toBeHidden();
-    await input.fill('/Services/ReferenceDataCache.svc/GetAllTerms?sessionstate=readonly');
+
+    // Compass endpoint presets fill the address, method and body.
+    await preset.selectOption('compass:terms');
+    await expect(input).toHaveValue('/Services/ReferenceDataCache.svc/GetAllTerms?sessionstate=readonly&page=1&start=0&limit=100');
+    await expect(method).toHaveValue('GET');
+    await expect(bodyWrap).toBeHidden();
+    await expect(preset).toHaveValue('');
     await tester.locator('.health-tester-run').click();
     const result = tester.locator('.health-tester-result');
+    await expect(result).toContainText('HTTP 200');
+    await expect(result.locator('.health-tester-body')).toContainText('Term 1');
+    await input.fill('/Services/ReferenceDataCache.svc/GetAllTerms?sessionstate=readonly');
+    await tester.locator('.health-tester-run').click();
     await expect(result).toContainText('HTTP 200');
     await expect(result).toContainText('application/json');
     await expect(result.locator('.health-tester-body')).toContainText('Term 1');
@@ -96,12 +106,25 @@ test.describe('Health check log', () => {
     // POST with a JSON body reaches a service that GET cannot fetch.
     await method.selectOption('POST');
     await expect(bodyWrap).toBeVisible();
+    await preset.selectOption('compass:calendar');
+    await expect(input).toHaveValue('/Services/Calendar.svc/GetCalendarEventsByUser?sessionstate=readonly&ExcludeNonRelevantPd=true');
+    await expect(method).toHaveValue('POST');
+    await expect(bodyWrap).toBeVisible();
+    await expect(bodyInput).toHaveValue(/"userId":1/);
+    // OneRoster preset fills a GET path and hides the body box.
+    await preset.selectOption('oneroster:oneroster-students');
+    await expect(input).toHaveValue('/ims/oneroster/students');
+    await expect(method).toHaveValue('GET');
+    await expect(bodyWrap).toBeHidden();
+    await method.selectOption('POST');
+    await preset.selectOption('compass:calendar');
+    await expect(bodyInput).toHaveValue(/"userId":1/);
     await input.fill('/Services/Calendar.svc/GetCalendarEventsByUser');
     const postBody = '{"userId":1,"startDate":"2026-12-21","endDate":"2026-12-21","password":"hunter2-secret"}';
     await bodyInput.fill(postBody);
     await bodyInput.press('Enter');
     await expect(bodyInput).toHaveValue(`${postBody}\n`);   // Enter adds a line, it does not send
-    expect(await page.evaluate(() => healthLog.entries.length)).toBe(1);
+    expect(await page.evaluate(() => healthLog.entries.length)).toBe(2);
     await bodyInput.fill(postBody);
     await tester.locator('.health-tester-run').click();
     await expect(result).toContainText('HTTP 200');
@@ -126,7 +149,7 @@ test.describe('Health check log', () => {
     await input.fill('');
     await tester.locator('.health-tester-run').click();
     await expect(result).toContainText('Type an endpoint address first.');
-    expect(await page.evaluate(() => healthLog.entries.length)).toBe(3);
+    expect(await page.evaluate(() => healthLog.entries.length)).toBe(4);
     expect(await previewErrors(page)).toEqual([]);
   });
 

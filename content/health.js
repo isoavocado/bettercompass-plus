@@ -160,6 +160,61 @@ const HEALTH_PATH_LABELS = {
   '/Services/Attendance.svc/GetSchoolApprovals': 'Attendance: approvals',
 };
 
+// Known Compass service endpoints for the endpoint tester. The first group is from
+// github.com/heheleo/compass-education; the second group is the paths this extension uses.
+// The OneRoster routes come from the OneRoster standard (/ims/oneroster); a school's Compass
+// may answer them with 401 unless an OAuth token is sent.
+// {{userId}}, {{today}} and {{year}} in a body are filled in when you pick the preset.
+const HEALTH_COMPASS_PRESETS = [
+  { id: 'terms', label: 'School terms', method: 'GET', path: '/Services/ReferenceDataCache.svc/GetAllTerms?sessionstate=readonly&page=1&start=0&limit=100' },
+  { id: 'academic-groups', label: 'Academic years', method: 'GET', path: '/Services/ReferenceDataCache.svc/GetAllAcademicGroups?sessionstate=readonly&page=1&start=0&limit=100' },
+  { id: 'campuses', label: 'Campuses', method: 'GET', path: '/Services/ReferenceDataCache.svc/GetAllCampuses?sessionstate=readonly&page=1&start=0&limit=100' },
+  { id: 'locations', label: 'Locations (rooms)', method: 'GET', path: '/Services/ReferenceDataCache.svc/GetAllLocations?sessionstate=readonly&page=1&start=0&limit=10000' },
+  { id: 'year-levels', label: 'Year levels', method: 'GET', path: '/Services/ReferenceDataCache.svc/GetAllYearLevels?sessionstate=readonly&page=1&start=0&limit=100' },
+  { id: 'calendar', label: 'Calendar events', method: 'POST', path: '/Services/Calendar.svc/GetCalendarEventsByUser?sessionstate=readonly&ExcludeNonRelevantPd=true', body: '{"userId":{{userId}},"homePage":true,"activityId":null,"subjectId":null,"locationId":null,"staffIds":null,"startDate":"{{today}}","endDate":"{{today}}","page":1,"start":0,"limit":200}' },
+  { id: 'feed', label: 'News feed', method: 'POST', path: '/Services/Feed.svc/GetFeedItems', body: '{"count":5,"sortBy":2,"filterOptions":{"isSavedOnly":false,"readFilter":1,"tags":[]}}' },
+  { id: 'chronicle', label: 'Chronicle', method: 'POST', path: '/Services/ChronicleV2.svc/GetUserChronicleFeedThin', body: '{"targetUserId":{{userId}},"startDate":"{{year}}-01-01T00:00:00.000Z","endDate":"{{year}}-12-31T12:59:59.000Z","filterCategoryIds":[-1],"asParent":false,"start":0,"pageSize":5,"sortOrder":0}' },
+  { id: 'tasks', label: 'Learning tasks', method: 'POST', path: '/Services/LearningTasks.svc/GetAllLearningTasksByUserId?sessionstate=readonly', body: '{"userId":{{userId}},"forceTaskId":0,"showHiddenTasks":false,"page":1,"start":0,"limit":20,"sort":"[{\\"property\\":\\"groupName\\",\\"direction\\":\\"ASC\\"},{\\"property\\":\\"dueDateTimestamp\\",\\"direction\\":\\"DESC\\"}]"}' },
+  { id: 'task-categories', label: 'Task categories', method: 'POST', path: '/Services/LearningTasks.svc/GetAllTaskCategories', body: '{"page":1,"start":0,"limit":25}' },
+  { id: 'staff', label: 'Staff list', method: 'POST', path: '/Services/User.svc/GetAllStaff?sessionstate=readonly', body: '{"page":1,"start":0,"limit":25}' },
+  { id: 'staff-directory', label: 'Staff directory', method: 'POST', path: '/Services/User.svc/GetAllStaffWithoutActiveAt', body: '{}' },
+  { id: 'user-details', label: 'User details (your ID)', method: 'POST', path: '/Services/User.svc/GetUserDetailsBlobByUserId', body: '{"targetUserId":{{userId}}}' },
+  { id: 'class-teachers', label: 'Class teachers', method: 'POST', path: '/Services/Communications.svc/GetClassTeacherDetailsByStudent', body: '{"userId":{{userId}}}' },
+  { id: 'group-activities', label: 'Classes (group activities)', method: 'POST', path: '/Services/Activity.svc/GetGroupActiviesList?sessionstate=readonly', body: '{"page":1,"start":0,"limit":25}' },
+  { id: 'events', label: 'Events', method: 'POST', path: '/Services/ActionCentre.svc/GetEvents', body: '{}' },
+  { id: 'past-events', label: 'Past events', method: 'POST', path: '/Services/ActionCentre.svc/GetPastEvents', body: '{}' },
+  { id: 'clubs', label: 'Clubs', method: 'POST', path: '/Services/ActionCentre.svc/GetUpcomingClubs', body: '{}' },
+  { id: 'form-groups', label: 'Form groups', method: 'POST', path: '/Services/User.svc/GetStudentFormGroups?sessionstate=readonly', body: '{"page":1,"start":0,"limit":25}' },
+  { id: 'school-docs', label: 'School docs', method: 'POST', path: '/Services/Wiki.svc/GetSchoolDocumentationNode?sessionstate=readonly', body: '{}' },
+  { id: 'reports', label: 'Reports list', method: 'POST', path: '/Services/Reports.svc/GetMyReportsList?sessionstate=readonly', body: '{"userId":{{userId}},"page":1,"start":0,"limit":50}' },
+  { id: 'attendance-summary', label: 'Attendance summary', method: 'POST', path: '/Services/Attendance.svc/GetAttendanceSummary', body: '{"startDate":"{{today}}","endDate":"{{today}}","studentStatus":"2","inClass":["0","1"],"overall":["0","1"],"okClass":["0","1"],"vce":["0","1"],"schl":["0","1"],"perspective":"1","totalWholeDayLimit":"0","totalPartialDayLimit":"0","userId":"{{userId}}"}' },
+];
+
+// OneRoster collection routes on the school's Compass site. All are GET requests.
+const HEALTH_ONEROSTER_PRESETS = [
+  { id: 'oneroster-academic-sessions', label: 'OneRoster: academic sessions', path: '/ims/oneroster/academicSessions' },
+  { id: 'oneroster-classes', label: 'OneRoster: classes', path: '/ims/oneroster/classes' },
+  { id: 'oneroster-courses', label: 'OneRoster: courses', path: '/ims/oneroster/courses' },
+  { id: 'oneroster-enrollments', label: 'OneRoster: enrollments', path: '/ims/oneroster/enrollments' },
+  { id: 'oneroster-grading-periods', label: 'OneRoster: grading periods', path: '/ims/oneroster/gradingPeriods' },
+  { id: 'oneroster-orgs', label: 'OneRoster: orgs', path: '/ims/oneroster/orgs' },
+  { id: 'oneroster-schools', label: 'OneRoster: schools', path: '/ims/oneroster/schools' },
+  { id: 'oneroster-students', label: 'OneRoster: students', path: '/ims/oneroster/students' },
+  { id: 'oneroster-teachers', label: 'OneRoster: teachers', path: '/ims/oneroster/teachers' },
+  { id: 'oneroster-terms', label: 'OneRoster: terms', path: '/ims/oneroster/terms' },
+  { id: 'oneroster-users', label: 'OneRoster: users', path: '/ims/oneroster/users' },
+];
+
+function healthCompassBody(body) {
+  if (!body) return '';
+  const uid = (typeof cachedUserId !== 'undefined' && cachedUserId) || (typeof getUserId === 'function' ? getUserId() : null);
+  const now = new Date();
+  return body
+    .replace(/\{\{userId\}\}/g, String(uid ?? 0))
+    .replace(/\{\{today\}\}/g, now.toLocaleDateString('sv'))
+    .replace(/\{\{year\}\}/g, String(now.getFullYear()));
+}
+
 function healthLabelFor(path) {
   const p = String(path || '').split('?')[0];
   if (HEALTH_PATH_LABELS[p]) return HEALTH_PATH_LABELS[p];
@@ -1278,20 +1333,29 @@ function renderHealth(container, ctx = {}) {
   const privacy = el('p', 'health-privacy muted', 'Entries clear automatically after 1 hour. This log lives only in this browser tab until you export it. Exported files can contain student names and other personal data, so check before sharing. Edit values in Pretty JSON before you copy or export.');
   const testerSection = el('section', 'health-tester glass');
   const testerHead = el('div', 'health-tester-head');
-  testerHead.append(el('h3', 'health-tester-title', 'Endpoint tester'), el('span', 'health-tester-hint muted', 'Type an address and test it. Paths that start with / use this Compass site. Google examples fill the box for you.'));
+  testerHead.append(el('h3', 'health-tester-title', 'Endpoint tester'), el('span', 'health-tester-hint muted', 'Type an address and test it. Paths that start with / use this Compass site. Pick an example to fill the address, method and body.'));
   const testerForm = el('form', 'health-tester-form');
   const testerInput = el('input', 'health-tester-url');
   testerInput.type = 'text'; testerInput.inputMode = 'url'; testerInput.spellcheck = false; testerInput.autocomplete = 'off';
   testerInput.placeholder = 'https://www.google.com/generate_204 or /Services/…';
   testerInput.setAttribute('aria-label', 'Endpoint address');
   const testerPreset = el('select', 'health-filter health-tester-preset');
-  testerPreset.setAttribute('aria-label', 'Google examples');
+  testerPreset.setAttribute('aria-label', 'Examples');
+  const googleGroup = document.createElement('optgroup');
+  googleGroup.label = 'Google examples';
   for (const [value, label] of [
-    ['', 'Google examples…'],
+    ['', 'Choose an example…'],
     ['https://www.google.com/generate_204', 'Google connectivity check'],
     ['https://dns.google/resolve?name=example.com&type=A', 'Google DNS (JSON)'],
     ['https://www.google.com/', 'Google home page (HTML)'],
-  ]) testerPreset.append(Object.assign(document.createElement('option'), { value, textContent: label }));
+  ]) googleGroup.append(Object.assign(document.createElement('option'), { value, textContent: label }));
+  const compassGroup = document.createElement('optgroup');
+  compassGroup.label = 'Compass endpoints';
+  for (const preset of HEALTH_COMPASS_PRESETS) compassGroup.append(Object.assign(document.createElement('option'), { value: `compass:${preset.id}`, textContent: `${preset.label} (${preset.method})` }));
+  const onerosterGroup = document.createElement('optgroup');
+  onerosterGroup.label = 'OneRoster endpoints';
+  for (const preset of HEALTH_ONEROSTER_PRESETS) onerosterGroup.append(Object.assign(document.createElement('option'), { value: `oneroster:${preset.id}`, textContent: `${preset.label} (GET)` }));
+  testerPreset.append(googleGroup, compassGroup, onerosterGroup);
   const testerMethod = el('select', 'health-filter health-tester-method');
   testerMethod.setAttribute('aria-label', 'Request method');
   for (const m of ['GET', 'POST']) testerMethod.append(Object.assign(document.createElement('option'), { value: m, textContent: m }));
@@ -1311,8 +1375,22 @@ function renderHealth(container, ctx = {}) {
     if (testerMethod.value === 'POST') testerBody.focus();
   });
   testerPreset.addEventListener('change', () => {
-    if (!testerPreset.value) return;
-    testerInput.value = testerPreset.value;
+    const value = testerPreset.value;
+    if (!value) return;
+    if (value.startsWith('compass:') || value.startsWith('oneroster:')) {
+      const sep = value.indexOf(':');
+      const list = value.slice(0, sep) === 'oneroster' ? HEALTH_ONEROSTER_PRESETS : HEALTH_COMPASS_PRESETS;
+      const preset = list.find(p => p.id === value.slice(sep + 1));
+      if (!preset) return;
+      const method = preset.method || 'GET';
+      testerInput.value = preset.path;
+      testerMethod.value = method;
+      testerBodyWrap.hidden = method !== 'POST';
+      testerBody.value = healthCompassBody(preset.body);
+    } else {
+      testerInput.value = value;
+    }
+    testerPreset.value = '';
     testerInput.focus();
   });
   testerForm.append(testerInput, testerMethod, testerPreset, testerRun);
