@@ -11,8 +11,8 @@ AI Disclosure: This project was built using AI. All code has been reviewed, test
 ### **Temporary** 
 - Open `about:debugging`, click **This Firefox**, choose **Load Temporary Add-on…** and pick the zip file (or `manifest.json` inside an unpacked folder). Temporary add-ons last until Firefox restarts.
 ### **Permanent:**
-- **Pre signed: ** Download the `.xpi` file. Firefox should automatically open the prompt to install it. If it doesn't, just open the `.xpi` file from your file explorer.
-- Firefox requires a signed add-on for permanent installs on release versions. Sign the zip with AMO unlisted signing (see [Signing and permanent install](#signing-and-permanent-install)) and install the signed `.xpi` from `about:addons` or by opening the file. Every update needs a new signature, because the signature covers that exact zip and version.
+- **Pre signed (Recommended for everyday users):** Download the `.xpi` file. Firefox should automatically open the prompt to install it. If it doesn't, just open the `.xpi` file from your file explorer.
+- **Sign it yourself:** Firefox requires a signed add-on for permanent installs on release versions. Sign the zip with AMO unlisted signing (see [Signing and permanent install](#signing-and-permanent-install)) and install the signed `.xpi` from `about:addons` or by opening the file. Every update needs a new signature, because the signature covers that exact zip and version.
 - **Without signing (development only):** Firefox Developer Edition, Nightly or ESR with `xpinstall.signatures.required` set to `false` can load unsigned builds. This is not recommended for normal use.
 
 ### Chrome and Chromium
