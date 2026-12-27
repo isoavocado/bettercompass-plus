@@ -160,7 +160,7 @@ test.describe('notifications from more sources', () => {
     await page.locator('.nav-item[data-id="notifications"]:visible').first().click();
     await expect(page.locator('.notify-row')).toHaveCount(2);
     await page.locator('.notify-row').filter({ hasText: 'New school news' }).click();
-    await expect(page.locator('.feed-reader')).toContainText('Excursion approved');
+    await expect(page.locator('.feed-item').filter({ hasText: 'Excursion approved' }).first()).toBeVisible();
     await page.locator('.nav-item[data-id="notifications"]:visible').first().click();
     await expect(page.locator('.notify-row').filter({ hasText: 'New grade' })).toBeVisible();
     await page.locator('.notify-row').filter({ hasText: 'New grade' }).click();

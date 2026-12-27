@@ -179,7 +179,7 @@
 .nav-order-list { display: grid; gap: 5px; margin: 8px 0; }
 .nav-order-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 5px; }
 
-:host { --bc-drawer-w: min(440px, 100vw); }
+:host { --bc-drawer-w: min(640px, max(440px, 60vw)); }
 /* The settings drawer is a non-modal side panel: no scrim over the page, clicks pass through to the page. */
 .bc-overlay.bc-customise-overlay { place-items: stretch end; padding: 0; pointer-events: none; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
 /* the panel is not a modal: never draw a scrim or blur behind it, even with Liquid glass or reduced transparency */
@@ -193,33 +193,71 @@
 .bc-customise.closing { animation: bc-drawer-out calc(.24s * var(--tk, 1)) var(--ease, ease) both; }
 @keyframes bc-drawer-in { from { transform: translateX(28px); opacity: .4; } to { transform: none; opacity: 1; } }
 @keyframes bc-drawer-out { from { transform: none; opacity: 1; } to { transform: translateX(28px); opacity: 0; } }
-/* the settings live in the drawer now: the tab rail becomes a horizontal strip along the top */
+/* the settings live in the drawer now: the search box and tab strip sit in the header, above the scrolling cards */
 .bc-customise .settings-shell { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .bc-customise .set-tabs {
-  position: sticky; top: 0; z-index: 2; flex-direction: column; gap: 6px; overflow: visible; padding: 8px 24px 6px;
-  margin: -20px -24px 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--line);
-  background: var(--bc-surface-solid);
+  position: static; display: flex; flex-direction: column; gap: 6px; overflow: visible; padding: 0; margin: 0;
+  border: 0; border-radius: 0; background: transparent; background-image: none;
 }
-.bc-customise .set-tab-row { flex-direction: row; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.bc-customise .set-tab-row { position: relative; display: flex; flex-direction: row; flex-wrap: nowrap; gap: 4px; overflow-x: auto; padding: 4px 3px; scrollbar-width: none; }
 .bc-customise .set-tab-row::-webkit-scrollbar { display: none; }
 .bc-customise .set-search-wrap { padding: 0 0 4px; margin: 0; }
-.bc-customise .set-tab { flex: none; padding: 6px 10px; font-size: calc(13px * var(--fs, 14) / 14); }
-.bc-customise .set-tab[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--accent); }
-.bc-customise .set-tab :is(.ic, .ico) { display: none; }
+.bc-customise .set-search-empty { margin: 2px 2px 0; }
+/* tabs look and move like the sidebar buttons: pill shape, icon, hover lift and a sliding accent pill */
+.bc-customise .set-tab-row .set-tab {
+  position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 34px; padding: 7px 12px; border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 58%, transparent); color: var(--text);
+  font-size: calc(13px * var(--fs, 14) / 14); font-weight: inherit; white-space: nowrap;
+  transition: color .15s, background .15s;
+}
+.bc-customise .set-tab-row .set-tab:hover { background: color-mix(in srgb, var(--card) 74%, transparent); }
+.bc-customise .set-tab-row .set-tab > :is(.ic, .ico) {
+  width: 1.5em; height: 1.5em; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 0; background: none; font-size: inherit; flex: none;
+}
+.bc-customise .set-tab-row .set-tab > :is(.ic, .ico) > svg { width: 1.15em; height: 1.15em; }
+:host([data-navpill]) .bc-customise .set-tab-row .set-tab[aria-current="page"] { background: transparent; color: var(--on-accent, #fff); box-shadow: none; }
+:host(:not([data-navpill])) .bc-customise .set-tab-row .set-tab[aria-current="page"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); box-shadow: none; }
+.bc-customise .set-pill { display: none; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+:host([data-navpill]) .bc-customise .set-pill {
+  display: block; border-radius: 999px; background: var(--accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent);
+  transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s,
+              scale calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1)),
+              rotate calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1));
+}
+:host([data-navpill]) .bc-customise .set-pill.wobble { animation: nav-pill-wobble calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.3, .7, .3, 1); }
 .bc-customise .settings-page { grid-template-columns: minmax(0, 1fr); }
-.bc-customise .set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+/* Each setting sits in its own bordered box, so neighbouring settings are easy to tell apart. */
+.bc-customise .set-row {
+  grid-template-columns: minmax(0, 1fr); gap: 5px 14px; margin: 0 0 8px; padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: calc(var(--radius) * .6);
+  background: color-mix(in srgb, var(--card) 38%, transparent);
+}
 .bc-customise .set-row.plain { grid-template-columns: minmax(0, 1fr); }
-.bc-customise .set-row > span:first-child { font-weight: 600; }
-.bc-customise .set-row .val { text-align: left; }
+.bc-customise .card > .row.check, .bc-customise .set-checks .row.check {
+  margin: 0; padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: calc(var(--radius) * .6);
+}
+.bc-customise .card > .row.check { margin-bottom: 8px; background: color-mix(in srgb, var(--card) 38%, transparent); }
+.bc-customise .card > .set-checks { margin: 0 0 8px; gap: 6px; }
+/* a row with a live preview: the setting on the left, its preview beside it on the right */
+.bc-customise .set-row.has-prev, .bc-customise .set-row.plain.has-prev { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label prev" "ctl prev"; }
+.bc-customise .set-row.has-prev > .set-label { grid-area: label; align-self: end; }
+.bc-customise .set-row.has-prev > .set-ctl { grid-area: ctl; align-self: start; }
+.bc-customise .set-row.has-prev > .set-prev { grid-area: prev; align-self: center; margin: 0; }
+.bc-customise .set-row > .set-label { font-weight: 600; }
+.bc-customise .set-row .val { text-align: right; }
 .bc-customise .card { padding: 14px; }
 .bc-customise .set-checks { grid-template-columns: minmax(0, 1fr); }
 .bc-customise .set-preview-box { height: 320px; }
 .bc-customise .nav-order-list { grid-template-columns: minmax(0, 1fr); }
-.bc-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px; border-bottom: 1px solid var(--line); }
-.bc-drawer-head h2 { margin: 3px 0; font-size: 1.65em; }
-.bc-drawer-head p { margin: 0; color: var(--muted); }
-.bc-drawer-head .eyebrow { color: var(--accent); font-size: .75em; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
-.bc-drawer-body { flex: 1; min-height: 0; padding: 20px 24px; overflow: auto; overscroll-behavior: contain; }
+.bc-drawer-head { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 24px 8px; border-bottom: 1px solid var(--line); }
+.bc-drawer-head-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bc-drawer-head h2 { margin: 0; font-size: 1.3em; }
+.bc-drawer-strip { min-width: 0; }
+.bc-drawer-body { flex: 1; min-height: 0; padding: 14px 24px 20px; overflow: auto; overscroll-behavior: contain; }
 .bc-drawer-section { display: grid; gap: 10px; padding: 0 0 22px; margin: 0 0 22px; border-bottom: 1px solid var(--line); }
 .bc-drawer-section:last-child { margin-bottom: 0; border-bottom: 0; }
 .bc-drawer-section h3 { margin: 0 0 3px; font-size: 1em; }
@@ -242,4 +280,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .bc-overlay, .bc-customise, .profile-popover { animation: none !important; transition: none !important; }
+  :host([data-navpill]) .bc-customise .set-pill {
+    transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s;
+  }
+  :host([data-navpill]) .bc-customise .set-pill.wobble { animation: none; }
 }

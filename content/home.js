@@ -3,6 +3,10 @@
 // Layout is stored in browser.storage.local under "layout".
 const homeUi = { editing: false };       // survives re-renders (e.g. after a nickname change)
 let layoutCache = null, layoutDirty = false, layoutTimer = 0;
+// Saved Home layouts: the live grid is always in "layout"; named snapshots live in "layoutPresets".
+const LAYOUT_PRESET_MAX = 12;
+let layoutPresets = [], activeLayoutId = 'default', layoutPresetsLoaded = false;
+let layoutPinWrite = Promise.resolve();
 
 const GRID_COLS = 12, GRID_MAX_ROWS = 120, GRID_STACK_BELOW = 720;   // below this width (px) widgets stack in one column
 
@@ -22,6 +26,25 @@ function widgetStyleOf(raw) {
 }
 
 const widgetConfig = (def, saved) => ({ ...cloneJson(def.defaults ?? {}), ...(saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}) });
+
+const TOOL_IDS = ['calc', 'convert', 'formulas', 'cite', 'circuits', 'board', 'graph', 'timer'];
+
+// Pinned tool snapshots sit inside a tool widget's config. Keep only the known shapes.
+function sanitiseToolPin(p) {
+  if (!p || typeof p !== 'object') return null;
+  const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+  if (p.kind === 'timer') return { kind: 'timer', id: 'timer' };
+  if (p.kind === 'calc') {
+    return { kind: 'calc', id: 'calc', expr: str(p.expr, 120), result: str(p.result, 40), at: Number.isFinite(Number(p.at)) ? Math.round(Number(p.at)) : 0 };
+  }
+  if (p.kind === 'graph') {
+    let xmin = Number(p.xmin), xmax = Number(p.xmax);
+    if (!Number.isFinite(xmin) || !Number.isFinite(xmax) || xmax <= xmin) { xmin = -10; xmax = 10; }
+    const yrange = ['auto', '-10,10', '-5,5', '-1,1', '0,10', 'free'].includes(p.yrange) ? p.yrange : 'auto';
+    return { kind: 'graph', id: 'graph', label: str(p.label, 60), expr: str(p.expr, 120) || 'x^2', expr2: str(p.expr2, 120), xmin, xmax, yrange };
+  }
+  return null;
+}
 
 // Stored layouts and imported backups are untrusted local data. Keep each widget's
 // configuration to the shape its renderer expects, especially nested lists.
@@ -65,6 +88,11 @@ function sanitiseWidgetConfig(type, saved) {
       cfg.time = str(cfg.time, 5);
       cfg.weekdaysOnly = !!cfg.weekdaysOnly;
       cfg.showTime = !!cfg.showTime;
+      break;
+    case 'tool':
+      cfg.tool = TOOL_IDS.includes(cfg.tool) ? cfg.tool : 'calc';
+      cfg.pinned = sanitiseToolPin(cfg.pinned);
+      cfg.showToday = cfg.showToday !== false;
       break;
     case 'brief':
       cfg.place = str(cfg.place, 120);
@@ -164,7 +192,10 @@ function flushLayout() {
   clearTimeout(layoutTimer);
   if (!layoutDirty || !layoutCache) return;
   layoutDirty = false;
-  browser.storage.local.set({ layout: layoutCache });
+  syncActivePresetSnapshot();
+  const write = { layout: layoutCache };
+  if (layoutPresetsLoaded) { write.layoutPresets = layoutPresets; write.activeLayoutId = activeLayoutId; }
+  browser.storage.local.set(write);
 }
 addEventListener('visibilitychange', () => { if (document.hidden) flushLayout(); });
 addEventListener('pagehide', flushLayout);
@@ -173,6 +204,116 @@ function saveLayout() {
   clearTimeout(layoutTimer);
   layoutTimer = setTimeout(flushLayout, 250);
 }
+
+// ---------- saved layouts ----------
+function sanitiseLayoutPresets(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [], seen = new Set();
+  for (const p of raw) {
+    if (!p || typeof p !== 'object') continue;
+    const id = typeof p.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(p.id) ? p.id : '';
+    const key = id.toLowerCase();
+    if (!id || key === 'default' || seen.has(key)) continue;
+    seen.add(key);
+    const name = (typeof p.name === 'string' ? p.name.trim() : '').slice(0, 40) || `Layout ${out.length + 2}`;
+    out.push({ id, name, widgets: sanitiseLayout(p.widgets) ?? [] });
+    if (out.length >= LAYOUT_PRESET_MAX) break;
+  }
+  return out;
+}
+
+const activePresetId = (id, presets) => typeof id === 'string' && presets.some(p => p.id === id) ? id : 'default';
+function loadLayoutPresets() {
+  if (layoutPresetsLoaded) return Promise.resolve(layoutPresets);
+  return Promise.resolve(browser.storage.local.get(['layoutPresets', 'activeLayoutId'])).then(r => {
+    layoutPresets = sanitiseLayoutPresets(r?.layoutPresets);
+    activeLayoutId = activePresetId(r?.activeLayoutId, layoutPresets);
+    layoutPresetsLoaded = true;
+    return layoutPresets;
+  }).catch(() => { layoutPresetsLoaded = true; return layoutPresets; });
+}
+function syncActivePresetSnapshot() {
+  if (activeLayoutId === 'default' || !layoutCache) return;
+  const p = layoutPresets.find(x => x.id === activeLayoutId);
+  if (p) p.widgets = cloneJson(layoutCache);
+}
+
+// ---------- pinned tools (the Tools page calls these) ----------
+const TOOL_PIN_DEFAULTS = { graph: { title: 'Graph', w: 6, h: 14 }, calc: { title: 'Calculator', w: 3, h: 4 }, timer: { title: 'Focus timer', w: 4, h: 8 } };
+async function latestLayoutForPin() {
+  const saved = await Promise.resolve(browser.storage.local.get(['layout', 'layoutPresets', 'activeLayoutId'])).catch(() => ({}));
+  const fromStore = sanitiseLayout(saved?.layout);
+  layoutCache = fromStore ?? layoutCache ?? defaultLayout();
+  layoutPresets = sanitiseLayoutPresets(saved?.layoutPresets);
+  activeLayoutId = activePresetId(saved?.activeLayoutId, layoutPresets);
+  layoutPresetsLoaded = true;
+  return layoutCache;
+}
+function writePinLayout(layout) {
+  layoutCache = layout;
+  layoutDirty = false;
+  syncActivePresetSnapshot();
+  layoutPinWrite = layoutPinWrite.catch(() => {}).then(() => Promise.resolve(browser.storage.local.set({ layout: cloneJson(layout), layoutPresets, activeLayoutId })).catch(() => {}));
+  return layoutPinWrite;
+}
+async function pinToolToHome(tool, pinned, opts = {}) {
+  const clean = sanitiseToolPin(pinned);
+  if (!clean || !TOOL_IDS.includes(tool) || clean.id !== tool) return null;
+  const layout = await latestLayoutForPin();
+  let w = layout.find(x => x.type === 'tool' && x.config?.tool === tool && x.config?.pinned?.id === clean.id);
+  let updated = false;
+  if (w) {
+    w.config.pinned = clean;
+    if (opts.title) w.title = String(opts.title).slice(0, 60);
+    updated = true;
+  } else {
+    const pinDef = TOOL_PIN_DEFAULTS[clean.kind] ?? { title: 'Tool', w: WIDGETS.tool.w, h: WIDGETS.tool.h };
+    w = newWidget('tool', 0, 0, opts.w ?? pinDef.w, opts.h ?? pinDef.h);
+    w.title = String(opts.title ?? pinDef.title).slice(0, 60);
+    w.config = sanitiseWidgetConfig('tool', { tool, pinned: clean, showToday: true });
+    Object.assign(w, gridFindSpot(layout, w.w, w.h));
+    layout.push(w);
+    gridCompact(layout, w);
+    layout.sort(gridByPosition);
+  }
+  await writePinLayout(layout);
+  return { updated, id: w.id };
+}
+async function unpinToolFromHome(pinId) {
+  if (typeof pinId !== 'string' || !TOOL_IDS.includes(pinId)) return false;
+  const layout = await latestLayoutForPin();
+  const at = layout.findIndex(x => x.type === 'tool' && x.config?.pinned?.id === pinId);
+  if (at < 0) return false;
+  layout.splice(at, 1);
+  gridCompact(layout);
+  await writePinLayout(layout);
+  return true;
+}
+async function toolPinnedIds() {
+  const layout = await latestLayoutForPin();
+  return layout.filter(x => x.type === 'tool' && x.config?.pinned?.id).map(x => x.config.pinned.id);
+}
+
+// Switch the live Home layout from outside the Home page (command palette). Returns undo info or false.
+async function switchHomeLayout(id) {
+  if (id !== 'default' && !layoutPresets.some(p => p.id === id)) return false;
+  if (!layoutCache) await loadLayout();
+  syncActivePresetSnapshot();
+  const from = { layout: cloneJson(layoutCache ?? []), active: activeLayoutId };
+  const preset = id === 'default' ? null : layoutPresets.find(p => p.id === id);
+  layoutCache = preset ? (sanitiseLayout(cloneJson(preset.widgets)) ?? []) : defaultLayout();
+  activeLayoutId = preset ? preset.id : 'default';
+  layoutDirty = false;
+  syncActivePresetSnapshot();
+  await Promise.resolve(browser.storage.local.set({ layout: layoutCache, layoutPresets, activeLayoutId })).catch(() => {});
+  return { ok: true, from, label: preset ? preset.name : 'Default' };
+}
+function homePresetCommands(show) {
+  const cmds = [{ id: 'home-layout-save', kind: 'command', group: 'Preferences', icon: 'home', title: 'Save Home layout as…', meta: 'Home', keywords: 'layout home preset arrange widgets save new', run: () => { homeUi.editing = true; homeUi.openLayouts = true; show?.('home', true); } }];
+  for (const p of layoutPresets) cmds.push({ id: `home-layout-${p.id}`, kind: 'command', group: 'Preferences', icon: 'home', title: `Home layout: ${p.name}`, meta: 'Home layout', keywords: 'layout home preset switch', run: async () => { await switchHomeLayout(p.id); show?.('home', true); } });
+  return cmds;
+}
+loadLayoutPresets();
 
 // Plain inline grid placement. (Not custom properties: the cursor glow in fx.js writes --gx/--gy onto every card, and
 // calc()/var() in grid lines is not worth the risk.) --wrows is only read by the stacked (one column) layout.
@@ -203,6 +344,19 @@ function renderHome(container, ctx) {
   // ---------- toolbar ----------
   const hint = el('span', 'status hint',
     'Use the grip to move · drag the corner to resize (double-click it for the default size) · use the gear to customise');
+  const layoutsBtn = el('button', 'btn');
+  const layoutsLabel = el('span', '', 'Layouts');
+  layoutsBtn.type = 'button';
+  layoutsBtn.append(layoutsLabel, iconNode('down'));
+  layoutsBtn.title = 'Switch, save or manage Home layouts';
+  layoutsBtn.setAttribute('aria-haspopup', 'true');
+  layoutsBtn.setAttribute('aria-expanded', 'false');
+  const presetMenu = el('div', 'add-menu layout-menu');
+  presetMenu.hidden = true;
+  presetMenu.setAttribute('role', 'menu');
+  presetMenu.setAttribute('aria-label', 'Home layouts');
+  const layoutsWrap = el('div', 'layouts-wrap');
+  layoutsWrap.append(layoutsBtn, presetMenu);
   const addBtn = el('button', 'btn');
   addBtn.append(iconNode('plus'), el('span', '', 'Add widget'));
   const addMenu = el('div', 'add-menu');
@@ -211,7 +365,7 @@ function renderHome(container, ctx) {
   addWrap.append(addBtn, addMenu);
   const resetBtn = el('button', 'btn', 'Reset layout');
   const editBtn = el('button', 'btn');
-  bar.append(hint, addWrap, resetBtn, editBtn);
+  bar.append(hint, layoutsWrap, addWrap, resetBtn, editBtn);
 
   for (const [type, def] of Object.entries(WIDGETS)) {
     const b = el('button', 'btn', def.label);
@@ -238,19 +392,234 @@ function renderHome(container, ctx) {
     }
     clearTimeout(resetArmed); resetArmed = 0;
     resetBtn.textContent = 'Reset layout';
+    syncActivePresetSnapshot();                              // keep the latest edits in the saved layout before leaving it
+    activeLayoutId = 'default';                              // Reset goes back to the built-in Default layout; saved layouts stay
     layoutCache = defaultLayout();
     layout = layoutCache;
     widgetRuntime.clear();
-    saveLayout();
     rebuild();
+    savePresetNow();
+    syncPresetLabel();
+    rebuildPresetMenu();
   };
+
+  // ---------- saved layouts menu ----------
+  const syncPresetLabel = () => {
+    const p = layoutPresets.find(x => x.id === activeLayoutId);
+    layoutsLabel.textContent = p ? `Layout: ${p.name}` : 'Layouts';
+  };
+  const closePresetMenu = () => {
+    presetMenu.hidden = true;
+    layoutsBtn.setAttribute('aria-expanded', 'false');
+  };
+  const savePresetNow = () => {
+    clearTimeout(layoutTimer); layoutDirty = false;
+    syncActivePresetSnapshot();
+    Promise.resolve(browser.storage.local.set({ layout: cloneJson(layout), layoutPresets, activeLayoutId })).catch(() => {});
+  };
+  function switchPresetTo(id, { announce = true } = {}) {
+    const target = id === 'default' ? null : layoutPresets.find(p => p.id === id);
+    if (id !== 'default' && !target) return false;
+    syncActivePresetSnapshot();
+    const from = { layout: cloneJson(layout), active: activeLayoutId };
+    const next = target ? (sanitiseLayout(cloneJson(target.widgets)) ?? []) : defaultLayout();
+    activeLayoutId = target ? target.id : 'default';
+    layoutCache = next; layout = next;
+    widgetRuntime.clear();
+    rebuild();
+    savePresetNow();
+    syncPresetLabel();
+    rebuildPresetMenu();
+    if (announce && typeof showUndoToast === 'function') {
+      showUndoToast(`Switched to ${target ? target.name : 'Default'}`, () => {
+        activeLayoutId = from.active;
+        layoutCache = cloneJson(from.layout); layout = layoutCache;
+        if (from.active !== 'default') {
+          const prev = layoutPresets.find(p => p.id === from.active);
+          if (prev) prev.widgets = cloneJson(from.layout);
+        }
+        widgetRuntime.clear();
+        rebuild();
+        savePresetNow();
+        syncPresetLabel();
+        rebuildPresetMenu();
+      });
+    }
+    return true;
+  }
+  function startPresetRename(p, item) {
+    const input = el('input', 'layout-rename');
+    input.type = 'text'; input.maxLength = 40; input.value = p.name;
+    input.setAttribute('aria-label', `New name for ${p.name}`);
+    for (const t of ['keydown', 'keyup', 'keypress']) input.addEventListener(t, e => e.stopPropagation());
+    let done = false;
+    const commit = () => {
+      if (done) return;
+      const name = input.value.trim();
+      if (!name) { done = true; rebuildPresetMenu(); return; }
+      if (name.toLowerCase() === 'default') {
+        input.setCustomValidity('“Default” is the built-in layout name.'); input.reportValidity(); return;
+      }
+      if (layoutPresets.some(x => x.id !== p.id && x.name.toLowerCase() === name.toLowerCase())) {
+        input.setCustomValidity('That name is already used.'); input.reportValidity(); return;
+      }
+      done = true;
+      p.name = name.slice(0, 40);
+      savePresetNow(); syncPresetLabel(); rebuildPresetMenu();
+    };
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); done = true; rebuildPresetMenu(); }
+    });
+    input.addEventListener('blur', commit);
+    item.querySelector('.layout-pick')?.replaceWith(input);
+    input.focus(); input.select();
+  }
+  function deletePreset(p) {
+    const index = layoutPresets.findIndex(x => x.id === p.id);
+    if (index < 0) return;
+    const removed = layoutPresets[index];
+    const wasActive = activeLayoutId === p.id;
+    const prevActive = activeLayoutId;
+    layoutPresets.splice(index, 1);
+    if (wasActive) {
+      activeLayoutId = 'default';
+      layoutCache = defaultLayout(); layout = layoutCache;
+      widgetRuntime.clear();
+      rebuild();
+      syncPresetLabel();
+    }
+    savePresetNow();
+    rebuildPresetMenu();
+    if (typeof showUndoToast === 'function') {
+      showUndoToast(`Deleted layout “${removed.name}”`, () => {
+        layoutPresets.splice(Math.min(index, layoutPresets.length), 0, removed);
+        if (wasActive) {
+          activeLayoutId = prevActive;
+          layoutCache = sanitiseLayout(cloneJson(removed.widgets)) ?? []; layout = layoutCache;
+          widgetRuntime.clear();
+          rebuild();
+          syncPresetLabel();
+        }
+        savePresetNow();
+        rebuildPresetMenu();
+      });
+    }
+  }
+  function rebuildPresetMenu() {
+    if (!presetMenu) return;
+    presetMenu.replaceChildren();
+    // Saved presets are the live objects so an inline rename changes the stored name; Default is a stand-in.
+    const entries = [{ id: 'default', name: 'Default' }, ...layoutPresets];
+    for (const p of entries) {
+      const active = activeLayoutId === p.id;
+      const item = el('div', 'layout-row' + (active ? ' active' : ''));
+      item.setAttribute('role', 'none');
+      const pick = el('button', 'btn layout-pick');
+      pick.type = 'button';
+      pick.setAttribute('role', 'menuitemradio');
+      pick.setAttribute('aria-checked', String(active));
+      pick.append(el('span', 'layout-name', p.name));
+      if (active) pick.append(el('span', 'chip layout-chip', 'Current'));
+      pick.onclick = () => { closePresetMenu(); if (!active) switchPresetTo(p.id); };
+      item.append(pick);
+      if (p.id === 'default') {
+        item.append(el('span', 'layout-builtin', 'Built in'));
+      } else {
+        const ren = el('button', 'btn small ghost layout-icon');
+        ren.type = 'button'; ren.append(iconNode('edit'));
+        ren.title = `Rename ${p.name}`; ren.setAttribute('aria-label', `Rename ${p.name}`);
+        ren.onclick = e => { e.stopPropagation(); startPresetRename(p, item); };
+        const del = el('button', 'btn small ghost layout-icon layout-del');
+        del.type = 'button'; del.append(iconNode('trash'));
+        del.title = `Delete ${p.name}`; del.setAttribute('aria-label', `Delete ${p.name}`);
+        let armed = false, armTimer = 0;
+        del.onclick = e => {
+          e.stopPropagation();
+          if (!armed) {
+            armed = true; del.textContent = 'Remove?'; del.title = 'Click again to delete';
+            armTimer = setTimeout(() => { armed = false; del.replaceChildren(iconNode('trash')); del.title = `Delete ${p.name}`; }, 3000);
+            return;
+          }
+          clearTimeout(armTimer);
+          deletePreset(p);
+        };
+        item.append(ren, del);
+      }
+      presetMenu.append(item);
+    }
+    presetMenu.append(el('div', 'layout-sep'));
+    const saveRow = el('div', 'layout-save');
+    const nameIn = el('input');
+    nameIn.type = 'text'; nameIn.maxLength = 40;
+    nameIn.placeholder = `Layout ${layoutPresets.length + 2}`;
+    nameIn.setAttribute('aria-label', 'Name for the new layout');
+    for (const t of ['keydown', 'keyup', 'keypress']) nameIn.addEventListener(t, e => e.stopPropagation());
+    const saveBtn = el('button', 'btn small primary', 'Save');
+    saveBtn.type = 'button';
+    const doSave = () => {
+      if (layoutPresets.length >= LAYOUT_PRESET_MAX) {
+        if (typeof showUndoToast === 'function') showUndoToast(`You can save up to ${LAYOUT_PRESET_MAX} layouts. Delete one first.`);
+        return;
+      }
+      const name = (nameIn.value.trim() || `Layout ${layoutPresets.length + 2}`).slice(0, 40);
+      if (name.toLowerCase() === 'default') {
+        nameIn.setCustomValidity('“Default” is the built-in layout name.'); nameIn.reportValidity(); return;
+      }
+      if (layoutPresets.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+        nameIn.setCustomValidity('That name is already used.'); nameIn.reportValidity(); return;
+      }
+      syncActivePresetSnapshot();
+      const prevActive = activeLayoutId;
+      const id = 'l' + uid();
+      layoutPresets.push({ id, name, widgets: cloneJson(layout) });
+      activeLayoutId = id;
+      savePresetNow();
+      syncPresetLabel();
+      rebuildPresetMenu();
+      if (typeof showUndoToast === 'function') {
+        showUndoToast(`Saved layout “${name}”`, () => {
+          layoutPresets = layoutPresets.filter(p => p.id !== id);
+          activeLayoutId = prevActive;
+          savePresetNow(); syncPresetLabel(); rebuildPresetMenu();
+        });
+      }
+    };
+    saveBtn.onclick = doSave;
+    nameIn.addEventListener('input', () => nameIn.setCustomValidity(''));
+    nameIn.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); doSave(); }
+      else if (e.key === 'Escape') { e.preventDefault(); closePresetMenu(); }
+    });
+    saveRow.append(nameIn, saveBtn);
+    presetMenu.append(saveRow, el('p', 'set-desc layout-note', 'Layouts save your widgets, sizes and settings. Click a layout to switch.'));
+  }
+  layoutsBtn.onclick = e => {
+    e.stopPropagation();
+    if (presetMenu.hidden) {
+      rebuildPresetMenu();
+      presetMenu.hidden = false;
+      layoutsBtn.setAttribute('aria-expanded', 'true');
+    } else closePresetMenu();
+  };
+  const onHomeDocDown = e => { if (!presetMenu.hidden && !e.composedPath().includes(layoutsWrap)) closePresetMenu(); };
+  const onHomeKeyDown = e => {
+    if (e.key !== 'Escape' || presetMenu.hidden) return;
+    if (e.composedPath?.()[0]?.classList?.contains('layout-rename')) return;   // let the rename field cancel itself
+    e.stopPropagation();
+    closePresetMenu();
+    layoutsBtn.focus();
+  };
+  document.addEventListener('pointerdown', onHomeDocDown, true);
+  document.addEventListener('keydown', onHomeKeyDown, true);
 
   const syncBar = () => {
     const on = homeUi.editing;
     editBtn.textContent = on ? 'Done' : 'Customise';
     editBtn.classList.toggle('primary', on);
-    hint.hidden = addWrap.hidden = resetBtn.hidden = !on;
-    if (!on) addMenu.hidden = true;
+    hint.hidden = layoutsWrap.hidden = addWrap.hidden = resetBtn.hidden = !on;
+    bar.classList.toggle('sticky', on);
+    if (!on) { addMenu.hidden = true; closePresetMenu(); }
     grid.classList.toggle('editing', on);
   };
   editBtn.onclick = () => { homeUi.editing = !homeUi.editing; syncBar(); };
@@ -559,16 +928,31 @@ function renderHome(container, ctx) {
   }
 
   syncBar();
-  loadLayout().then(l => {
+  loadLayout().then(async l => {
     if (ac.signal.aborted) return;
     layout = l;
+    layoutCache = l;
+    await loadLayoutPresets();
+    if (ac.signal.aborted) return;
+    if (activeLayoutId !== 'default' && !layoutPresets.some(p => p.id === activeLayoutId)) activeLayoutId = 'default';
+    syncPresetLabel();
     rebuild();
+    if (homeUi.openLayouts) {                                // opened from the command palette
+      homeUi.openLayouts = false;
+      homeUi.editing = true;
+      syncBar();
+      rebuildPresetMenu();
+      presetMenu.hidden = false;
+      layoutsBtn.setAttribute('aria-expanded', 'true');
+    }
   });
 
   return () => {                                           // dispose
     ac.abort();
     ro?.disconnect();
     clearTimeout(resetArmed);
+    document.removeEventListener('pointerdown', onHomeDocDown, true);
+    document.removeEventListener('keydown', onHomeKeyDown, true);
     for (const d of disposers.values()) d?.();
     disposers.clear();
     flushLayout();

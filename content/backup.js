@@ -1,9 +1,10 @@
 // Backup and restore of your settings and layout (Settings > Advanced). Everything is already saved in this browser as you
 // go; a backup is for moving to another computer or keeping a copy. Caches (timetable, photos, weather, terms) are not included.
-const BACKUP_KEYS = ['settings', 'layout', 'custom', 'arrange', 'windowGeo', 'prefs', 'migrations', 'taskPlan', 'customEvents'];
+const BACKUP_KEYS = ['settings', 'layout', 'layoutPresets', 'activeLayoutId', 'custom', 'arrange', 'windowGeo', 'prefs', 'migrations', 'taskPlan', 'customEvents', 'tools', 'savedSearches', 'gradeGoals'];
 
 async function buildBackup({ withImage = false } = {}) {
   if (typeof flushTaskPlan === 'function') await flushTaskPlan();
+  if (typeof TOOLS !== 'undefined') await TOOLS.flush();
   const data = await browser.storage.local.get([...BACKUP_KEYS, ...(withImage ? ['bgImage'] : [])]);
   for (const k of Object.keys(data)) if (data[k] === undefined || data[k] === '') delete data[k];
   return { app: 'complus', backup: 1, version: browser.runtime.getManifest().version, exported: new Date().toISOString(), data };
@@ -23,11 +24,26 @@ function checkBackup(obj) {
     out.settings = { ...s, rev: `import-${Date.now()}` };
   }
   if (Array.isArray(d.layout)) out.layout = sanitiseLayout(d.layout) ?? [];
+  if (Array.isArray(d.layoutPresets) && typeof sanitiseLayoutPresets === 'function') {
+    const presets = sanitiseLayoutPresets(d.layoutPresets);
+    if (JSON.stringify(presets).length <= 300000) out.layoutPresets = presets;
+    if (typeof d.activeLayoutId === 'string' && presets.some(p => p.id === d.activeLayoutId)) out.activeLayoutId = d.activeLayoutId;
+  }
+  if (Array.isArray(d.savedSearches) && typeof sanitiseSavedSearches === 'function') {
+    out.savedSearches = sanitiseSavedSearches(d.savedSearches);
+  }
+  if (d.gradeGoals != null && typeof sanitiseGradeGoals === 'function') {
+    out.gradeGoals = sanitiseGradeGoals(d.gradeGoals);
+  }
   for (const k of ['custom', 'arrange', 'windowGeo', 'prefs', 'migrations', 'taskPlan']) {
     if (isPlainObject(d[k]) && JSON.stringify(d[k]).length < 600000) out[k] = JSON.parse(JSON.stringify(d[k]));
   }
   if (Array.isArray(d.customEvents) && typeof sanitiseCustomEvents === 'function') {
     out.customEvents = sanitiseCustomEvents(d.customEvents);
+  }
+  if (d.tools != null && typeof TOOLS !== 'undefined' && typeof TOOLS.sanitiseToolsState === 'function') {
+    const tools = TOOLS.sanitiseToolsState(d.tools);
+    if (JSON.stringify(tools).length <= 200000) out.tools = tools;
   }
   if (typeof d.bgImage === 'string' && BG_OK.test(d.bgImage)) out.bgImage = d.bgImage;
   if (!Object.keys(out).length) throw new Error('the backup is empty');

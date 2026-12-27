@@ -68,7 +68,7 @@ function healthLimitJson(value, depth = 0) {
 // label -> what it feeds in the interface, the DOM selectors, and the shape check to run
 const HEALTH_LABELS = {
   'Calendar events': { page: 'timetable', consumers: 'Calendar page, week timetable, Up Next widget', selectors: ['.tt .period', '.up-next-body'], kind: 'events' },
-  'News feed': { page: 'news', consumers: 'News page list/reader, home News widget', selectors: ['.feed-item', '.feed-reader', '.news-mini'], kind: 'feed' },
+  'News feed': { page: 'news', consumers: 'News page list, home News widget', selectors: ['.feed-item', '.news-mini'], kind: 'feed' },
   'Class news feed': { page: 'classes', consumers: 'Class window news', selectors: ['.class-news-item', '.lw-classnews'], kind: 'feed' },
   'News read state': { page: 'news', consumers: 'News item read state', selectors: ['.feed-item'], kind: 'write' },
   'News saved state': { page: 'news', consumers: 'News item saved state', selectors: ['.feed-item'], kind: 'write' },
@@ -173,7 +173,6 @@ function healthMeta(label) {
 
 // ---- which JSON fields feed which DOM parts ----
 const FEED_DOM_RULES = [
-  { path: 'feedItemId', dom: '.feed-index-item', use: 'Split-view list row' },
   { path: 'title', dom: '.feed-item .feed-title', use: 'Post headline' },
   { path: 'itemContent', dom: '.feed-item .feed-body', use: 'Post body (rich text)' },
   { path: 'createdTimestamp', dom: '.feed-item .feed-meta', use: 'Date line under the author' },

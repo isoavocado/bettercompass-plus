@@ -13,6 +13,19 @@
 .search-recent .ico { color: var(--muted); }
 .search-recent-clear, .search-more-news, .search-more-chronicle, .bc-palette-more-chronicle { font-size: 11.5px; }
 .search-recent-clear { color: var(--muted); }
+/* ---------- saved searches ---------- */
+.app-search-save:disabled { opacity: .45; cursor: default; }
+.search-save-box { border-bottom: 1px solid var(--line); }
+.search-save-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 8px 12px; }
+.search-save-label { font-size: 12px; color: var(--muted); }
+.search-save-name, .search-manage-name { flex: 1 1 140px; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; }
+.search-save-alert, .search-manage-alert { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text); }
+.search-manage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 4px; }
+.search-manage-title { font-size: 12px; font-weight: 600; color: var(--muted); }
+.search-manage-list { display: flex; flex-direction: column; }
+.search-manage-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 6px 12px; border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.search-manage-q { flex: 1 1 100%; order: 5; font-size: 11.5px; overflow-wrap: anywhere; }
+.search-saved-manage { color: var(--accent); }
 
 /* ---------- notifications: clickable rows, unread filter, mark all ---------- */
 .notify-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

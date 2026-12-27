@@ -32,6 +32,9 @@ const ICON_MAP = {
   wind: 'wind', thermometer: 'thermometer', snow: 'cloud-snow',
   target: 'target', heart: 'heart', music: 'music-notes', mail: 'envelope', pin: 'push-pin', shield: 'shield',
   id: 'identification-card',
+  bolt: 'lightning', board: 'chalkboard', graph: 'graph', copy: 'copy', edit: 'pencil-simple',
+  reset: 'arrow-counter-clockwise', undo: 'arrow-u-up-left', redo: 'arrow-u-up-right',
+  play: 'play', pause: 'pause', skip: 'skip-forward',
 };
 
 const STYLES = {

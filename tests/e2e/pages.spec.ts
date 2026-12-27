@@ -6,7 +6,7 @@ const screenshotNote = 'body > div[style*="position:fixed"][style*="z-index:0"]'
 test.describe('pages and layout', () => {
   test('all main pages render without runtime errors', async ({ page }) => {
     await openApp(page);
-    const pages = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'changelog', 'health'];
+    const pages = ['home', 'timetable', 'news', 'tasks', 'tools', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'changelog', 'health'];
     for (const id of pages) {
       await gotoPage(page, id);
       const body = page.locator('.page-body');
@@ -104,7 +104,6 @@ test.describe('pages and layout', () => {
     await expect(page).toHaveScreenshot('timetable.png', { mask });
 
     await gotoPage(page, 'news');
-    await page.locator('.feed-index-item').first().click();
     await page.waitForTimeout(300);
     await expect(page).toHaveScreenshot('news.png', { mask });
 

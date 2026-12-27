@@ -10,8 +10,6 @@
     ".res-file",
     ".res-head",
     ".res-folder",
-    ".feed-index",
-    ".feed-reader-item",
     ".classes-groups",
     ".subject-body",
     ".doc-tree-wrap",
@@ -35,7 +33,7 @@
     ".add-menu"
   ],
   "GLASS_REFRACT": [
-    ".main :is(.card:not(.in-widget), .glass, .task, .res-file, .res-head, .res-folder, .feed-index, .feed-reader-item, .classes-groups, .subject-body, .doc-tree-wrap, .doc-preview-wrap, .doc-preview, .health-stat, .planner-col, .wsettings, .set-preview-box, .toast, .widget.w-bg-glass)",
+    ".main :is(.card:not(.in-widget), .glass, .task, .res-file, .res-head, .res-folder, .classes-groups, .subject-body, .doc-tree-wrap, .doc-preview-wrap, .doc-preview, .health-stat, .planner-col, .wsettings, .set-preview-box, .toast, .widget.w-bg-glass)",
     ".nav",
     ".appbar"
   ],
@@ -46,13 +44,13 @@
     ".set-tab",
     ".pal-mode",
     ".pal-scheme",
+    ".look-tile",
     ".pal-seed",
     ".tabs .btn:not(.active)",
     ".sub-row",
     ".room",
     ".notify-item",
     ".notify-row",
-    ".feed-index-item",
     ".doc-row",
     ".health-row",
     ".planner-card",
@@ -75,7 +73,11 @@
     ".health-map-row",
     ".health-json-row",
     ".res-file",
-    ".feed-attachment"
+    ".feed-attachment",
+    ".tools-page .tab:not(.active):not([aria-selected=\"true\"])",
+    ".tools-page .sheet-btn",
+    ".tools-page .preset",
+    ".tools-page .hist-item"
   ],
   "GLASS_INNER": [
     ".lw-card",
@@ -94,7 +96,7 @@
     ".tt-card"
   ],
   "FX_CARDS": [
-    ".card:not(.in-widget, .widget)",
+    ".card:not(.in-widget, .widget, .board-card)",
     ".feed-item",
     ".staff-row",
     ".class-card",
@@ -114,13 +116,11 @@
     ".planner-card",
     ".room",
     ".lw-card",
-    ".feed-index",
-    ".feed-reader-item",
     ".wsettings",
     ".toast"
   ],
   "FX_TILT": [
-    ".card:not(.in-widget)",
+    ".card:not(.in-widget, .board-card)",
     ".feed-item",
     ".staff-row",
     ".class-card",
@@ -140,13 +140,11 @@
     ".planner-card",
     ".room",
     ".lw-card",
-    ".feed-index",
-    ".feed-reader-item",
     ".wsettings",
     ".toast"
   ],
   "FX_GLOW": [
-    ".card:not(.in-widget)",
+    ".card:not(.in-widget, .board-card)",
     ".feed-item",
     ".staff-row",
     ".class-card",
@@ -166,13 +164,11 @@
     ".planner-card",
     ".room",
     ".lw-card",
-    ".feed-index",
-    ".feed-reader-item",
     ".wsettings",
     ".toast"
   ],
   "FX_SURFACES": [
-    ".card:not(.in-widget)",
+    ".card:not(.in-widget, .board-card)",
     ".feed-item",
     ".staff-row",
     ".class-card",
@@ -197,8 +193,6 @@
     ".planner-card",
     ".room",
     ".lw-card",
-    ".feed-index",
-    ".feed-reader-item",
     ".wsettings",
     ".toast"
   ],
@@ -232,6 +226,7 @@
     ".set-tab",
     ".pal-mode",
     ".pal-scheme",
+    ".look-tile",
     ".pal-seed",
     ".group-row",
     ".tpg-num",
@@ -240,7 +235,6 @@
     ".tpg-more",
     ".cl-head",
     ".room-head",
-    ".feed-index-item",
     ".res-head",
     ".res-file",
     ".health-sum",
@@ -277,6 +271,15 @@
     ".notes-ta",
     ".ql-form input",
     ".staff-bar input[type=\"text\"]",
-    ".subj-row input[type=\"text\"]"
+    ".subj-row input[type=\"text\"]",
+    ".tools-page .key",
+    ".tools-page .mini-key",
+    ".tools-page .seg",
+    ".tools-page .seg-btn",
+    ".tools-page .mode-pills",
+    ".tools-page .mode-btn",
+    ".tools-page .swap-btn",
+    ".tools-page .icon-action",
+    ".tools-page .btn.round"
   ]
 }

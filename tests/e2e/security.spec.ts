@@ -24,14 +24,13 @@ test.describe('untrusted Compass data', () => {
 
     await openApp(page);
     await gotoPage(page, 'news');
-    await page.locator('.feed-index-item').first().click();
-    await expect(page.locator('.feed-reader')).toBeVisible();
-    await expect(page.locator('.feed-reader')).toContainText('Hostile but readable title');
-    await expect(page.locator('.feed-reader')).toContainText('Safe text bold');
+    const card = page.locator('.feed-item').filter({ hasText: 'Hostile but readable title' });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Safe text bold');
     await page.waitForTimeout(350);
 
     expect(await page.evaluate(() => (window as unknown as { __xss?: string }).__xss)).toBeUndefined();
-    const rich = page.locator('.feed-reader .rich');
+    const rich = card.locator('.rich');
     await expect(rich).toBeVisible();
     await expect(rich.locator('script')).toHaveCount(0);
     await expect(rich.locator('iframe')).toHaveCount(0);

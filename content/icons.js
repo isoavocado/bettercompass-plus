@@ -25,6 +25,8 @@ const ICON_EMOJI = {
   folder: '📁', tag: '🏷️', trophy: '🏆', pencil: '✏️', swap: '⇄', hourglass: '⌛',
   up: '▴', rain: '🌧️', storm: '⛈️', wind: '💨', thermometer: '🌡️', snow: '❄️',
   target: '🎯', heart: '❤️', music: '🎵', mail: '✉️', pin: '📌', shield: '🛡️', id: '🪪',
+  bolt: '⚡', board: '🖍️', graph: '📉', copy: '📋', edit: '✎', reset: '⟲', undo: '↶', redo: '↷',
+  play: '▶', pause: '⏸', skip: '⏭',
 };
 
 const ICON_BY_EMOJI = Object.fromEntries(Object.entries(ICON_EMOJI).map(([k, e]) => [e, k]));

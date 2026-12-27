@@ -2,6 +2,33 @@
 // matching sections on the right. Changes apply live.
 const settingsUi = { tab: 'appearance' };            // survives re-renders
 
+// Small icons on settings cards and rows. They follow the chosen icon style through iconNode().
+const SECTION_ICONS = {
+  'Theme presets': 'palette', 'Appearance': 'sliders', 'Card borders': 'window',
+  'Where the colours come from': 'palette', 'Colour scheme': 'rainbow', 'Subject colours': 'classes',
+  'Custom colours': 'edit', 'Your own CSS': 'code', 'Pages': 'window', 'Page specific settings': 'sliders',
+  'Motion & effects': 'sparkle', 'Blur': 'eye', 'Background': 'image', 'Sounds': 'sound',
+  'Notifications': 'bell', 'Timetable & lessons': 'calendar', 'Sidebar': 'menu', 'Subjects': 'classes',
+  'Diagnostics': 'medical', 'Demo mode': 'tools', 'Debug layers': 'eye', 'Your Compass address': 'compass', 'Backup': 'download', 'Reset': 'refresh',
+};
+const SETTING_ICON_RULES = [
+  [/^theme$|match system/i, 'sun'], [/icon style/i, 'sparkle'], [/^font$|font size/i, 'book'],
+  [/scale/i, 'sliders'], [/corner/i, 'window'], [/spacing/i, 'board'], [/highlight/i, 'star'],
+  [/line style/i, 'edit'], [/^thickness$/i, 'sliders'], [/^strength$/i, 'sliders'], [/visual flair/i, 'sparkle'],
+  [/interface layout/i, 'window'], [/columns/i, 'board'], [/page margins|page gap|max page width/i, 'window'],
+  [/news feed/i, 'news'], [/planner|week starts/i, 'calendar'],
+  [/animation speed|^feel$|page entrance|stagger|card hover|tilt|press strength|^buttons$|windows and menus/i, 'bolt'],
+  [/sidebar/i, 'menu'], [/shape speed|shape opacity|glow size|glow intensity/i, 'sparkle'],
+  [/glass style/i, 'window'], [/blur radius|image blur/i, 'eye'],
+  [/refraction|chromatic|edge depth|bend distance|rim clarity|edge shine/i, 'eye'],
+  [/overlay|colour|color/i, 'palette'], [/glow colour/i, 'palette'],
+  [/image darkening/i, 'image'], [/volume/i, 'sound'], [/sound pack/i, 'music'],
+  [/quiet hours/i, 'moon'], [/minimum size|size per hour|hours shown|fixed hours/i, 'calendar'],
+  [/time format/i, 'clock'], [/cancelled lessons/i, 'close'], [/lesson colour/i, 'palette'],
+  [/shortest break/i, 'hourglass'],
+];
+const settingIcon = label => (SETTING_ICON_RULES.find(([re]) => re.test(label)) ?? [null, 'sliders'])[1];
+
 // Made-up lessons for the preview (flagged _sample so they never show up in the diagnostics or subject list).
 function sampleEvents(day) {
   const at = (h, m) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).toISOString();
@@ -24,15 +51,25 @@ function sampleEvents(day) {
 function renderSettings(container, ctx) {
   const root = container.getRootNode();
   const shell = el('div', 'settings-shell');
-  const rail = el('nav', 'set-tabs glass');
+  const rail = el('nav', 'set-tabs' + (ctx?.railHost ? '' : ' glass'));
   rail.setAttribute('aria-label', 'Settings sections');
   const page = el('div', 'settings-page');
-  shell.append(rail, page);
+  // The drawer gives the rail a host in its header, so the search box and tabs stay above the scrolling cards.
+  if (ctx?.railHost) {
+    ctx.railHost.replaceChildren(rail);
+    shell.append(page);
+  } else {
+    shell.append(rail, page);
+  }
   container.append(shell);
   let buildTab = 'appearance';                          // which tab the sections being built belong to
   let previewBox = null;
 
-  const apply = () => { settings.onChange?.(); settings.onViewChange?.(); saveSettings(); };
+  const apply = () => {
+    settings.onChange?.(); settings.onViewChange?.(); saveSettings();
+    // Keep the theme-preset tiles in step with look changes made in the other Appearance rows.
+    if (lookGallery?.isConnected && !lookFormOpen && !lookRenameId) drawThemePresets();
+  };
   const refractCtlHook = () => settings.onChange?.();
   const redrawPreview = () => {
     if (!previewBox) return;
@@ -42,9 +79,22 @@ function renderSettings(container, ctx) {
   };
 
   // ---- controls ----
-  const row = (parent, label, ...nodes) => {
-    const r = el('div', 'set-row' + (nodes.length < 2 ? ' plain' : ''));
-    r.append(el('span', '', label), ...nodes);
+  const previewNode = (cls, ...nodes) => {
+    const p = el('div', 'set-prev ' + cls);
+    p.setAttribute('aria-hidden', 'true');
+    p.append(...nodes);
+    return p;
+  };
+  // Every row has a label (with its icon) and a control group. A visual setting can also pass a live
+  // preview: it sits in the same row, beside the control, so it is clear which setting it shows.
+  const buildRow = (parent, label, prev, nodes) => {
+    const r = el('div', 'set-row' + (nodes.length < 2 ? ' plain' : '') + (prev ? ' has-prev' : ''));
+    const lab = el('span', 'set-label');
+    lab.append(iconNode(settingIcon(label)), el('span', 'set-label-text', label));
+    const ctl = el('div', 'set-ctl');
+    ctl.append(...nodes);
+    r.append(lab, ctl);
+    if (prev) r.append(prev);
     // Give every slider, picker and drop-down in this row an accessible name.
     for (const n of nodes) {
       const controls = [];
@@ -57,9 +107,10 @@ function renderSettings(container, ctx) {
     parent.append(r);
     return r;
   };
+  const row = (parent, label, ...nodes) => buildRow(parent, label, null, nodes);
   // onRelease: apply when the thumb is let go. Needed for the scale slider: the slider itself lives inside the
   // box being scaled, so resizing it mid-drag moves the thumb out from under the pointer and the value snaps back.
-  const slider = (parent, label, obj, key, [lo, hi, step = 1], fmt = v => String(v), after = () => {}, { onRelease = false } = {}) => {
+  const slider = (parent, label, obj, key, [lo, hi, step = 1], fmt = v => String(v), after = () => {}, { onRelease = false, prev = null } = {}) => {
     const input = el('input');
     input.type = 'range'; input.min = lo; input.max = hi; input.step = step; input.value = obj[key];
     const val = el('span', 'val', fmt(obj[key]));
@@ -70,7 +121,7 @@ function renderSettings(container, ctx) {
     } else {
       input.oninput = commit;
     }
-    row(parent, label, input, val);
+    buildRow(parent, label, prev, [input, val]);
     return input;
   };
   const toggle = (parent, label, obj, key, after = () => {}) => {
@@ -82,34 +133,64 @@ function renderSettings(container, ctx) {
     parent.append(l);
     return l;
   };
-  const select = (parent, label, obj, key, options, after = () => {}) => {
+  const select = (parent, label, obj, key, options, after = () => {}, prev = null) => {
     const s = el('select');
     for (const [value, text] of options) s.append(Object.assign(document.createElement('option'), { value, textContent: text }));
     s.value = obj[key];
     s.onchange = () => { obj[key] = s.value; after(); apply(); };
-    row(parent, label, s);
+    buildRow(parent, label, prev, [s]);
     return s;
   };
-  // a select of presets plus "Custom…", with a colour picker that appears for the custom choice
+  // colour choice: swatch chips for the presets plus a custom colour picker
   const colourChoice = (parent, label, obj, key, presets) => {
-    const s = el('select');
-    for (const [value, text] of [...presets, ['custom', 'Custom…']]) s.append(Object.assign(document.createElement('option'), { value, textContent: text }));
+    const wrap = el('div', 'colour-chips');
+    wrap.setAttribute('role', 'radiogroup');
+    wrap.setAttribute('aria-label', label);
     const c = el('input');
     c.type = 'color';
     const cur = obj[key];
-    s.value = HEX.test(cur) ? 'custom' : cur;
     c.value = HEX.test(cur) ? cur : '#7a5cff';
-    c.hidden = s.value !== 'custom';
-    const commit = () => { obj[key] = s.value === 'custom' ? c.value : s.value; c.hidden = s.value !== 'custom'; apply(); };
-    s.onchange = commit; c.oninput = commit;
-    row(parent, label, s, c);
-    return [s, c];
+    const swatchKind = value => value === 'auto' ? (key === 'overlayColor' ? 'auto' : 'theme') : value;
+    let customSw = null;
+    const sync = () => {
+      const custom = HEX.test(obj[key]);
+      const active = custom ? 'custom' : obj[key];
+      for (const b of wrap.querySelectorAll('.colour-chip')) b.setAttribute('aria-checked', String(b.dataset.value === active));
+      c.hidden = !custom;
+      if (customSw) customSw.style.background = c.value;
+    };
+    const commit = value => {
+      if (value === 'custom') { c.hidden = false; obj[key] = c.value; c.focus(); }
+      else obj[key] = value;
+      sync(); apply();
+    };
+    const chips = [];
+    for (const [value, text] of presets) {
+      const b = el('button', 'colour-chip');
+      b.type = 'button'; b.dataset.value = value; b.setAttribute('role', 'radio');
+      const sw = el('i', 'colour-swatch'); sw.dataset.kind = swatchKind(value);
+      b.append(sw, el('span', '', text));
+      b.onclick = () => commit(value);
+      chips.push(b); wrap.append(b);
+    }
+    const customChip = el('button', 'colour-chip');
+    customChip.type = 'button'; customChip.dataset.value = 'custom'; customChip.setAttribute('role', 'radio');
+    customSw = el('i', 'colour-swatch'); customSw.style.background = c.value;
+    customChip.append(customSw, el('span', '', 'Custom…'));
+    customChip.onclick = () => commit('custom');
+    chips.push(customChip); wrap.append(customChip);
+    c.oninput = () => { obj[key] = c.value; sync(); apply(); };
+    sync();
+    row(parent, label, wrap, c);
+    return [...chips, c];
   };
   const section = (title, desc, { wide = false } = {}) => {
     const card = el('section', 'card' + (wide ? ' wide' : ''));
     card.dataset.id = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     card.dataset.tab = buildTab;
-    card.append(el('h3', 'card-title', title));
+    const cardTitle = el('h3', 'card-title set-title');
+    cardTitle.append(iconNode(SECTION_ICONS[title] ?? 'settings'), el('span', 'set-title-text', title));
+    card.append(cardTitle);
     if (desc) card.append(el('p', 'set-desc', desc));
     page.append(card);
     return card;
@@ -119,21 +200,202 @@ function renderSettings(container, ctx) {
   const A = () => settings.appearance;
   const pt = () => { redrawPreview(); };
 
+  // ---- theme presets ----
+  buildTab = 'appearance';
+  const tp = section('Theme presets', 'Save the look (theme, colours, font, shape, borders, motion and blur) and switch between looks. Your background image, page layout, sounds and data stay as they are.', { wide: true });
+  const lookGallery = el('div', 'look-gallery');
+  lookGallery.setAttribute('role', 'radiogroup');
+  lookGallery.setAttribute('aria-label', 'Theme presets');
+  const lookStatus = el('p', 'set-desc look-status');
+  let lookFormOpen = false, lookRenameId = null, lookDeleteArmed = null, lookDeleteTimer = 0;
+  const stopLookKeys = node => { for (const t of ['keydown', 'keyup', 'keypress']) node.addEventListener(t, e => e.stopPropagation()); };
+  const lookHint = look => {
+    const bits = [look.theme === 'auto' ? 'Auto theme' : look.theme === 'dark' ? 'Dark' : 'Light'];
+    if (look.liquid?.on) bits.push(look.liquid.mode === 'frosted' ? 'Frosted blur' : 'Liquid glass');
+    if (look.palette?.mode && look.palette.mode !== 'off') bits.push('Palette');
+    return bits.join(' · ');
+  };
+  const lookPreviewPal = look => {
+    try { return (typeof palResolve === 'function' ? palResolve(look.palette) : null) || { light: PAL_BASE.light, dark: PAL_BASE.dark }; }
+    catch { return { light: PAL_BASE.light, dark: PAL_BASE.dark }; }
+  };
+  function drawThemePresets() {
+    lookGallery.replaceChildren();
+    const presets = settings.appearance.presets;
+    const currentKey = themeLookKey(captureThemeLook());
+    let activeName = '';
+    const tile = ({ id, name, look, builtin }) => {
+      const on = themeLookKey(look) === currentKey;
+      if (on) activeName = name;
+      const wrap = el('div', 'look-tile' + (on ? ' active' : ''));
+      const pick = el('button', 'look-apply');
+      pick.type = 'button';
+      pick.setAttribute('role', 'radio');
+      pick.setAttribute('aria-checked', String(on));
+      if (typeof palPreview === 'function') pick.append(palPreview(lookPreviewPal(look)));
+      pick.append(el('strong', '', name), el('span', 'muted', lookHint(look)));
+      pick.onclick = () => {
+        applyThemePresetLook(builtin ? defaultThemeLook() : look);
+        settingsUi.tab = 'appearance';
+        if (typeof ctx?.rebuild === 'function') ctx.rebuild(); else drawThemePresets();
+      };
+      wrap.append(pick);
+      if (builtin) {
+        wrap.append(el('span', 'look-builtin', 'Built in'));
+      } else if (lookRenameId === id) {
+        const input = el('input', 'look-name look-rename');
+        input.type = 'text'; input.maxLength = 40; input.value = name;
+        input.setAttribute('aria-label', `New name for ${name}`);
+        stopLookKeys(input);
+        let done = false;
+        const commit = () => {
+          if (done) return;
+          const next = input.value.trim();
+          if (next.toLowerCase() === 'default') {
+            input.setCustomValidity('“Default” is the built-in look name.'); input.reportValidity(); return;
+          }
+          if (next && presets.some(p => p.id !== id && p.name.toLowerCase() === next.toLowerCase())) {
+            input.setCustomValidity('That name is already used.'); input.reportValidity(); return;
+          }
+          done = true; lookRenameId = null;
+          if (next) {
+            settings.appearance.presets = sanitiseThemePresets(presets.map(p => p.id === id ? { ...p, name: next.slice(0, 40) } : p));
+            apply();
+          } else {
+            drawThemePresets();
+          }
+        };
+        input.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); commit(); }
+          else if (e.key === 'Escape') { e.preventDefault(); done = true; lookRenameId = null; drawThemePresets(); }
+        });
+        input.addEventListener('blur', commit);
+        pick.replaceWith(input);
+        setTimeout(() => { input.focus(); input.select(); }, 0);
+      } else {
+        const acts = el('div', 'look-actions');
+        const ren = el('button', 'icon-action look-act');
+        ren.type = 'button'; ren.append(iconNode('edit'));
+        ren.title = `Rename ${name}`; ren.setAttribute('aria-label', `Rename ${name}`);
+        ren.onclick = e => { e.stopPropagation(); lookRenameId = id; drawThemePresets(); };
+        const del = el('button', 'icon-action look-act');
+        del.type = 'button'; del.append(iconNode('trash'));
+        del.title = `Remove ${name}`; del.setAttribute('aria-label', `Remove ${name}`);
+        del.onclick = e => {
+          e.stopPropagation();
+          if (lookDeleteArmed !== id) {
+            lookDeleteArmed = id;
+            del.textContent = 'Remove?';
+            del.classList.add('look-arm');
+            clearTimeout(lookDeleteTimer);
+            lookDeleteTimer = setTimeout(() => { lookDeleteArmed = null; drawThemePresets(); }, 3000);
+            return;
+          }
+          clearTimeout(lookDeleteTimer);
+          lookDeleteArmed = null;
+          const removed = presets.find(p => p.id === id);
+          const at = presets.findIndex(p => p.id === id);
+          settings.appearance.presets = sanitiseThemePresets(presets.filter(p => p.id !== id));
+          apply();
+          if (removed && typeof showUndoToast === 'function') {
+            showUndoToast(`Removed look “${removed.name}”`, () => {
+              const cur = settings.appearance.presets.slice();
+              cur.splice(Math.min(at, cur.length), 0, removed);
+              settings.appearance.presets = sanitiseThemePresets(cur);
+              apply();
+            });
+          }
+        };
+        acts.append(ren, del);
+        wrap.append(acts);
+      }
+      lookGallery.append(wrap);
+    };
+    tile({ id: 'default', name: 'Default', look: defaultThemeLook(), builtin: true });
+    for (const p of presets) tile({ id: p.id, name: p.name, look: p.look });
+    if (lookFormOpen || settingsUi.openPresetSave) {
+      settingsUi.openPresetSave = false;
+      lookFormOpen = true;
+      const formWrap = el('div', 'look-tile look-form');
+      const input = el('input', 'look-name');
+      input.type = 'text'; input.maxLength = 40;
+      input.placeholder = 'Name (for example “Night study”)';
+      input.value = `My look ${presets.length + 2}`;
+      input.setAttribute('aria-label', 'Name for the new theme preset');
+      stopLookKeys(input);
+      const close = () => { lookFormOpen = false; drawThemePresets(); };
+      const commit = () => {
+        if (!lookFormOpen) return;
+        if (presets.length >= THEME_PRESET_MAX) {
+          if (typeof showUndoToast === 'function') showUndoToast(`You can save up to ${THEME_PRESET_MAX} looks. Remove one first.`);
+          return;
+        }
+        const name = (input.value.trim() || `My look ${presets.length + 2}`).slice(0, 40);
+        if (name.toLowerCase() === 'default') {
+          input.setCustomValidity('“Default” is the built-in look name.'); input.reportValidity(); return;
+        }
+        if (presets.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+          input.setCustomValidity('That name is already used.'); input.reportValidity(); return;
+        }
+        const id = 't' + Math.random().toString(36).slice(2, 9);
+        settings.appearance.presets = sanitiseThemePresets([...presets, { id, name, look: captureThemeLook() }]);
+        lookFormOpen = false;
+        apply();
+        if (typeof showUndoToast === 'function') {
+          showUndoToast(`Saved look “${name}”`, () => {
+            settings.appearance.presets = sanitiseThemePresets(settings.appearance.presets.filter(p => p.id !== id));
+            apply();
+          });
+        }
+      };
+      input.addEventListener('input', () => input.setCustomValidity(''));
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      });
+      const actions = el('div', 'set-actions look-form-actions');
+      const save = el('button', 'btn small primary', 'Save');
+      save.type = 'button'; save.onclick = commit;
+      const cancel = el('button', 'btn small', 'Cancel');
+      cancel.type = 'button'; cancel.onclick = close;
+      actions.append(save, cancel);
+      formWrap.append(el('strong', '', 'Save current look'), input, actions);
+      lookGallery.append(formWrap);
+      setTimeout(() => { if (input.isConnected) { input.focus(); input.select(); } }, 0);
+    } else {
+      const add = el('button', 'look-tile look-add');
+      add.type = 'button';
+      add.append(el('strong', '', '+ Save current look'), el('span', 'muted', `Up to ${THEME_PRESET_MAX} saved looks`));
+      add.onclick = () => { lookFormOpen = true; drawThemePresets(); };
+      lookGallery.append(add);
+    }
+    lookStatus.textContent = presets.length
+      ? (activeName ? `Using “${activeName}”.` : 'Changed from presets. Save the current look to keep it.')
+      : 'Presets keep the look only. Your background image, page layout and data stay as they are.';
+  }
+  drawThemePresets();
+  tp.append(lookStatus, lookGallery);
+
   // ---- appearance ----
   const ap = section('Appearance');
-  select(ap, 'Theme', A(), 'theme', [['auto', 'Match system'], ['light', 'Light'], ['dark', 'Dark']]);
+  const themePrev = previewNode('theme-prev');
+  for (const [id, name] of [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]) {
+    const tile = el('span', 'tp-tile'); tile.dataset.kind = id;
+    tile.append(el('i', 'tp-swatch'), el('span', '', name));
+    themePrev.append(tile);
+  }
+  select(ap, 'Theme', A(), 'theme', [['auto', 'Match system'], ['light', 'Light'], ['dark', 'Dark']], undefined, themePrev);
   // icon style, with a preview of the real icons in each style
-  const iconPrev = el('div', 'icon-prev');
+  const iconPrev = previewNode('icon-prev');
   const drawIconPrev = () => {
-    iconPrev.replaceChildren(...['home', 'calendar', 'news', 'tasks', 'events', 'staff', 'bell', 'settings', 'palette', 'sound'].map(k => iconNode(k)));
+    iconPrev.replaceChildren(...['home', 'calendar', 'news', 'tasks', 'events', 'staff', 'palette', 'settings'].map(k => iconNode(k)));
     refreshIcons(root);                                         // everything else on screen follows
   };
-  select(ap, 'Icon style', A(), 'iconStyle', (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : [['regular','Line: thin outlines'],['bold','Bold line'],['fill','Solid'],['duotone','Two-tone'],['emoji','Emoji']]).map(([id, name]) => [id, name]), drawIconPrev);
-  ap.append(iconPrev);
+  select(ap, 'Icon style', A(), 'iconStyle', (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : [['regular','Line: thin outlines'],['bold','Bold line'],['fill','Solid'],['duotone','Two-tone'],['emoji','Emoji']]).map(([id, name]) => [id, name]), drawIconPrev, iconPrev);
   drawIconPrev();
   // font: a preset, fonts installed on this computer, or a font file you upload
   const Fo = A().font;
-  const fontPrev = el('p', 'font-prev', 'The quick brown fox jumps over the lazy dog. 0123456789');
+  const fontPrev = previewNode('font-prev', el('span', '', 'The quick brown fox jumps over the lazy dog. 0123456789'));
   const fontCustom = el('input', 'font-custom');
   fontCustom.type = 'text'; fontCustom.placeholder = 'Font names on this computer, e.g. Inter, Fira Sans'; fontCustom.value = Fo.custom; fontCustom.setAttribute('aria-label', 'Font names');
   for (const k of ['keydown', 'keyup', 'keypress']) fontCustom.addEventListener(k, e => e.stopPropagation());
@@ -151,7 +413,7 @@ function renderSettings(container, ctx) {
     fontNote.textContent = Fo.family === 'custom' ? "Only fonts installed on this computer can be used. If a name isn't found, the system font is used."
       : Fo.family === 'file' ? 'A .woff2, .woff, .ttf or .otf file up to 2 MB. It is kept in this browser.' : '';
   };
-  select(ap, 'Font', Fo, 'family', [...Object.entries(FONT_PRESETS).map(([id, [name]]) => [id, name]), ['custom', 'Fonts on my computer…'], ['file', 'A font file I upload…']], syncFont);
+  select(ap, 'Font', Fo, 'family', [...Object.entries(FONT_PRESETS).map(([id, [name]]) => [id, name]), ['custom', 'Fonts on my computer…'], ['file', 'A font file I upload…']], syncFont, fontPrev);
   fontCustom.addEventListener('input', () => { Fo.custom = fontCustom.value.slice(0, 80); fontPrev.style.fontFamily = fontFamilyFor(Fo); apply(); });
   fontFileInput.onchange = async () => {
     const f = fontFileInput.files?.[0];
@@ -172,12 +434,17 @@ function renderSettings(container, ctx) {
       apply();
     } catch (err) { fontNote.textContent = `Couldn't use that file: ${err.message}.`; }
   };
-  ap.append(fontPrev, fontExtras, fontNote);
+  ap.append(fontExtras, fontNote);
   syncFont();
-  slider(ap, 'Font size', A(), 'fontSize', [11, 22], v => `${v}px`);
+  const fsLines = el('span', 'fs-lines');
+  fsLines.append(el('i'), el('i'), el('i'));
+  const fsPrev = previewNode('fs-prev', el('span', 'fs-a', 'Aa'), fsLines);
+  slider(ap, 'Font size', A(), 'fontSize', [11, 22], v => `${v}px`, () => {}, { prev: fsPrev });
   slider(ap, 'Scale (whole interface)', A(), 'scale', [70, 150, 5], v => `${v}%`, () => {}, { onRelease: true });
-  slider(ap, 'Corner roundness', A(), 'radius', [0, 24], v => `${v}px`);
-  select(ap, 'Spacing', A(), 'density', [['compact', 'Compact'], ['normal', 'Normal'], ['relaxed', 'Relaxed']]);
+  const radiusPrev = previewNode('radius-prev', el('span', 'rp-box'), el('span', 'rp-corner'));
+  slider(ap, 'Corner roundness', A(), 'radius', [0, 24], v => `${v}px`, () => {}, { prev: radiusPrev });
+  const densityPrev = previewNode('density-prev', el('i', 'dp-row'), el('i', 'dp-row'), el('i', 'dp-row'));
+  select(ap, 'Spacing', A(), 'density', [['compact', 'Compact'], ['normal', 'Normal'], ['relaxed', 'Relaxed']], undefined, densityPrev);
   const highlightSubject = el('input', '', A().highlightSubject);
   highlightSubject.placeholder = 'e.g. PE, Music';
   highlightSubject.maxLength = 100;
@@ -188,7 +455,10 @@ function renderSettings(container, ctx) {
   // ---- card borders ----
   const Bd = A().border;
   const bd = section('Card borders', 'The outline on cards, home widgets, windows and menus.');
-  slider(bd, 'Thickness', Bd, 'width', [0, 6], v => (v ? `${v}px` : 'None'));
+  const bpCard = el('span', 'bp-card');
+  bpCard.append(el('i', 'bp-line'), el('i', 'bp-line short'));
+  const borderPrev = previewNode('border-prev', bpCard);
+  slider(bd, 'Thickness', Bd, 'width', [0, 6], v => (v ? `${v}px` : 'None'), () => {}, { prev: borderPrev });
   select(bd, 'Line style', Bd, 'style', [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted'], ['double', 'Double (needs 3px or more)']]);
   colourChoice(bd, 'Colour', Bd, 'color', [['auto', 'Match the theme'], ['accent', 'Accent colour']]);
   slider(bd, 'Strength', Bd, 'strength', [0, 100], v => `${v}%`);
@@ -201,20 +471,24 @@ function renderSettings(container, ctx) {
   // ---- pages ----
   buildTab = 'layout';
   const pg = section('Pages');
-  select(pg, 'Visual flair', A(), 'flair', [['off', 'Off: plain'], ['subtle', 'Subtle: gradient titles, accent bars, soft glows'], ['bold', 'Bold: all of that, brighter, plus an animated accent line']]);
+  const flairPrev = previewNode('flair-prev', el('span', 'fp-title'), el('span', 'fp-bar'), el('span', 'fp-glow'));
+  select(pg, 'Visual flair', A(), 'flair', [['off', 'Off: plain'], ['subtle', 'Subtle: gradient titles, accent bars, soft glows'], ['bold', 'Bold: all of that, brighter, plus an animated accent line']], undefined, flairPrev);
   toggle(pg, 'Soft scroll edges (content fades out instead of being cut off)', A(), 'softEdges', () => updateEdgeFade(root.querySelector('.main')));
-  select(pg, 'Interface layout', A(), 'layout', [['classic', 'Classic: sidebar on the left'], ['studio', 'Studio: floating top bar, roomier and fluid'], ['dock', 'Dock: navigation bar along the bottom']]);
-  select(pg, 'News feed layout', A(), 'newsLayout', [['split', 'Reading pane (split)'], ['list', 'Single column (list)']]);
+  const layoutPrev = previewNode('layout-prev', el('span', 'lp-side'), el('span', 'lp-top'), el('span', 'lp-main'));
+  select(pg, 'Interface layout', A(), 'layout', [['classic', 'Classic: sidebar on the left'], ['studio', 'Studio: floating top bar, roomier and fluid'], ['dock', 'Dock: navigation bar along the bottom']], undefined, layoutPrev);
   toggle(pg, 'Show the raw HTML of news posts, task descriptions and lesson plans (each news post also has its own button)', A(), 'rawMarkup');
-  select(pg, 'Columns in task, staff and location lists', A(), 'listColumns', [['auto', 'Automatic (fit the screen)'], ['1', '1 column'], ['2', '2 columns'], ['3', '3 columns']]);
+  const colsPrev = previewNode('cols-prev', el('span'), el('span'), el('span'));
+  select(pg, 'Columns in task, staff and location lists', A(), 'listColumns', [['auto', 'Automatic (fit the screen)'], ['1', '1 column'], ['2', '2 columns'], ['3', '3 columns']], undefined, colsPrev);
   pg.append(el('p', 'set-desc', 'On pages with panels (Attendance, Classes, task groups), use “Arrange” at the top of the page to drag them into the order you like.'));
-  slider(pg, 'Page margins', A(), 'pageMargin', [0, 48], v => `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
+  const pagePrev = previewNode('page-prev', el('span', 'pp-block'), el('span', 'pp-block'));
+  slider(pg, 'Page margins', A(), 'pageMargin', [0, 48], v => `${v}px`, () => updateEdgeFade(root.querySelector('.main')), { prev: pagePrev });
   slider(pg, 'Page gap', A(), 'pageGap', [0, 48], v => `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
   slider(pg, 'Max page width (0 = unlimited)', A(), 'pageMaxWidth', [0, 2000, 20], v => v === 0 ? 'Unlimited' : `${v}px`, () => updateEdgeFade(root.querySelector('.main')));
 
   // ---- page specific settings ----
   const ps = section('Page specific settings', 'Settings that change one page only.');
-  slider(ps, 'News feed / Chronicle split', A(), 'newsSplit', [20, 80], v => `${v} / ${100 - v}`);
+  const splitPrev = previewNode('split-prev', el('span', 'sp-news'), el('span', 'sp-chron'));
+  slider(ps, 'News feed / Chronicle split', A(), 'newsSplit', [20, 80], v => `${v} / ${100 - v}`, () => {}, { prev: splitPrev });
   ps.append(el('p', 'set-desc', 'On the News feed page, the news feed and the Chronicle share one row. The first number is the news feed share and the second is the Chronicle share: 50 / 50 gives equal width, 70 / 30 gives the news feed 70%.'));
   ps.append(el('h4', 'group-label', 'Learning tasks Planner'));
   select(ps, 'Planner week starts on', settings.tasks, 'weekStart', [['monday', 'Monday'], ['sunday', 'Sunday']]);
@@ -228,7 +502,8 @@ function renderSettings(container, ctx) {
   const mo = section('Motion & effects', 'Make the interface feel fluid. All of this works with or without Liquid glass, and is switched off by your system’s “reduce motion” setting.');
   const moCtl = { tilt: [], orbs: [], glow: [], squish: [], jelly: [] };
   slider(mo, 'Animation speed', F, 'speed', [25, 250, 5], v => `${v}%`);
-  select(mo, 'Feel', F, 'feel', [['ios', 'iOS (smooth deceleration)'], ['spring', 'Spring (slight overshoot)'], ['bouncy', 'Bouncy'], ['smooth', 'Smooth'], ['snappy', 'Snappy'], ['linear', 'Linear']]);
+  const motionPrev = previewNode('motion-prev', el('span', 'mp-dot'));
+  select(mo, 'Feel', F, 'feel', [['ios', 'iOS (smooth deceleration)'], ['spring', 'Spring (slight overshoot)'], ['bouncy', 'Bouncy'], ['smooth', 'Smooth'], ['snappy', 'Snappy'], ['linear', 'Linear']], undefined, motionPrev);
   select(mo, 'Page entrance', F, 'pageEnter', [['none', 'None'], ['fade', 'Fade'], ['rise', 'Rise'], ['scale', 'Scale up'], ['blur', 'Blur in'], ['slide', 'Slide in']]);
   slider(mo, 'Stagger between cards', F, 'stagger', [0, 200, 10], v => `${v} ms`);
   select(mo, 'Card hover', F, 'cardHover', [['none', 'None'], ['lift', 'Lift'], ['scale', 'Grow'], ['tilt', '3D tilt (follows the cursor)']], () => syncAll());
@@ -280,7 +555,8 @@ function renderSettings(container, ctx) {
   toggle(lg, 'Turn on Liquid glass', L, 'on', () => syncAll());
   // Glass/blur toggle at the top of the liquid glass settings
   const modeSel = select(lg, 'Glass style', L, 'mode', [['refraction', 'Liquid glass (WebGPU, WebGL fallback)'], ['frosted', 'Frosted blur (CSS only)']], () => syncAll());
-  lgControls.push(slider(lg, 'Blur radius', L, 'blur', [0, 60], v => `${v}px`));
+  const glassPrev = previewNode('glass-prev', el('span', 'gp-blob one'), el('span', 'gp-blob two'), el('span', 'gp-pane'));
+  lgControls.push(slider(lg, 'Blur radius', L, 'blur', [0, 60], v => `${v}px`, () => {}, { prev: glassPrev }));
   lgControls.push(...colourChoice(lg, 'Colour overlay', L, 'overlayColor', [['auto', 'Automatic (light / dark accent)'], ['accent2', 'Second accent'], ['accent3', 'Third accent']]));
   lgControls.push(slider(lg, 'Overlay brightness', L, 'overlayBrightness', [-80, 80], v => `${v > 0 ? '+' : ''}${v}%`));
   lgControls.push(slider(lg, 'Overlay strength', L, 'overlayOpacity', [0, 90], v => `${v}%`));
@@ -322,7 +598,7 @@ function renderSettings(container, ctx) {
 
   // ---- background ----
   buildTab = 'appearance';
-  const bg = section('Background', 'Pick an image, then use blur and darkening to keep text readable. The image is shrunk and stored in this browser only.');
+  const bg = section('Background', 'Pick an image, then use blur and darkening to keep text readable. The image is stored in this browser only; animated GIFs keep playing.');
   bg.dataset.settingsSection = 'wallpaper';
   const file = el('input');
   file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
@@ -367,7 +643,8 @@ function renderSettings(container, ctx) {
   const urlRow = el('div', 'set-actions url-row');
   urlRow.append(urlBox, useUrl);
   bg.append(bgActions, urlRow, bgNote);
-  slider(bg, 'Image blur', A(), 'bgBlur', [0, 40], v => `${v}px`);
+  const bgPrev = previewNode('bg-prev', el('span', 'bgp-img'), el('span', 'bgp-dim'));
+  slider(bg, 'Image blur', A(), 'bgBlur', [0, 40], v => `${v}px`, () => {}, { prev: bgPrev });
   slider(bg, 'Image darkening', A(), 'bgDim', [0, 80], v => `${v}%`);
   syncAll();
 
@@ -376,7 +653,11 @@ function renderSettings(container, ctx) {
   const S = () => settings.sound;
   const so = section('Sounds', 'Short synthesized sounds for clicks, navigation, windows and notifications — no audio files needed. Browsers only allow sound after you have clicked something, so the first click is always silent.');
   toggle(so, 'Play sounds', S(), 'on', () => sfx('toggle'));
-  slider(so, 'Volume', S(), 'volume', [0, 100], v => `${v}%`, () => sfx('click'));
+  const volPrev = previewNode('vol-prev');
+  const volBars = Array.from({ length: 8 }, (_, i) => { const b = el('span', 'vol-bar'); b.style.height = `${32 + i * 9}%`; volPrev.append(b); return b; });
+  const syncVolPrev = () => { const n = Math.ceil((S().volume / 100) * volBars.length); volBars.forEach((b, i) => b.classList.toggle('on', i < n)); };
+  slider(so, 'Volume', S(), 'volume', [0, 100], v => `${v}%`, () => { syncVolPrev(); sfx('click'); }, { prev: volPrev });
+  syncVolPrev();
   select(so, 'Sound pack', S(), 'pack', [['soft', 'Soft: gentle sine blips'], ['retro', 'Retro: square-wave bleeps']], () => sfx('click'));
   const fxChecks = el('div', 'set-checks');
   const FX_LABELS = { click: 'Button clicks', nav: 'Switching pages', window: 'Windows opening / closing', toggle: 'Switches and sliders', expand: 'Sections expanding', success: 'Things saved', error: 'Errors', notify: 'New notifications' };
@@ -415,7 +696,8 @@ function renderSettings(container, ctx) {
   toggle(ntSources, 'Due and overdue tasks', settings.notify, 'dueTasks');
   toggle(ntSources, 'New grades', settings.notify, 'grades');
   toggle(ntSources, 'School news', settings.notify, 'news');
-  nt.append(ntSources);
+  toggle(ntSources, 'Saved searches', settings.notify, 'savedSearches');
+  nt.append(ntSources, el('p', 'set-desc', 'Saved searches alert you only when you tick “Notify me” on that search in the search box.'));
   toggle(nt, 'Show desktop notifications', settings.notify, 'browser');
   nt.append(el('p', 'set-desc', 'Desktop notifications use your browser and system notification settings. They are sent only while a Compass tab is open.'));
   toggle(nt, 'Quiet hours (keep items in the bell, but no sound, toasts or desktop alerts)', settings.notify, 'quiet');
@@ -690,6 +972,10 @@ function renderSettings(container, ctx) {
   if (demoBox.checked) enableDemoMode();
   dm.append(demoLbl, demoWarn);
 
+  // ---- debug layers ----
+  const dl = section('Debug layers', 'Give every box and card a different outline and tint, and show its element name, to see how the page is built. Turn it off when you are done.', { wide: true });
+  toggle(dl, 'Show layer colours and names', settings.advanced, 'debugLayers');
+
   // ---- your Compass address ----
   const ad = section('Your Compass address', 'Any address ending in compass.education works on its own. If your school uses a different address, you can add it.');
   const here = el('p', 'status', `This page is ${location.origin}.`);
@@ -723,7 +1009,9 @@ function renderSettings(container, ctx) {
     try {
       pending = checkBackup(JSON.parse(await f.text()));
       bkMsg.className = 'status';
-      bkMsg.textContent = `This replaces your current ${Object.keys(pending).filter(k => ['settings', 'layout', 'custom', 'bgImage'].includes(k)).map(k => ({ settings: 'settings', layout: 'widget layout', custom: 'nicknames and colours', bgImage: 'background image' }[k])).join(', ')}.`;
+      const backupLabels = { settings: 'settings', layout: 'widget layout', layoutPresets: 'Home layouts', activeLayoutId: 'active Home layout', custom: 'nicknames and colours', arrange: 'page arrangement', windowGeo: 'window sizes', prefs: 'preferences', migrations: 'update history', taskPlan: 'Planner plans', customEvents: 'personal events', tools: 'Tools data', savedSearches: 'saved searches', gradeGoals: 'grade goals', bgImage: 'background image' };
+      const replaced = Object.keys(pending).filter(k => backupLabels[k]).map(k => backupLabels[k]);
+      bkMsg.textContent = replaced.length ? `This replaces your current ${replaced.join(', ')}.` : 'This backup has nothing to restore.';
       confirmBtn.hidden = false;
     } catch (err) { pending = null; confirmBtn.hidden = true; bkMsg.className = 'status error'; bkMsg.textContent = `Couldn't read that file: ${err.message}.`; }
   };
@@ -731,7 +1019,10 @@ function renderSettings(container, ctx) {
     if (!pending) return;
     confirmBtn.disabled = true;
     try {
+      // Flush live Tools edits before replacing storage, so their pending save cannot land after the restore.
+      if (typeof TOOLS !== 'undefined') await TOOLS.flush();
       await browser.storage.local.set(pending);
+      if (typeof TOOLS !== 'undefined') TOOLS.suspend?.();
       bkMsg.className = 'status'; bkMsg.textContent = 'Restored. Reloading…';
       setTimeout(() => location.reload(), 700);
     } catch (err) { confirmBtn.disabled = false; bkMsg.className = 'status error'; bkMsg.textContent = `Couldn't restore: ${err.message}`; }
@@ -758,7 +1049,7 @@ function renderSettings(container, ctx) {
     applyBackground(root);
     ctx?.rebuild?.();                                      // rebuild the drawer with the defaults, keeping it open
   });
-  rs.append(el('p', 'set-desc', 'Nicknames, subject colours and the home layout are kept.'), resetBtn);
+  rs.append(el('p', 'set-desc', 'Nicknames, subject colours, Home layouts and saved looks are kept.'), resetBtn);
 
   // ---- search inside settings ----
   const searchBox = el('input', 'set-search');
@@ -771,9 +1062,8 @@ function renderSettings(container, ctx) {
   searchWrap.append(iconNode('search'), searchBox);
   const searchEmpty = el('p', 'status set-search-empty', 'No settings match your search.');
   searchEmpty.hidden = true;
-  shell.append(searchEmpty);
-  const SEARCH_UNIT_SELECTOR = '.set-row, .subj-row, .pal-mode, .pal-scheme, .set-actions, .nav-order-row, .pinned-order-row, .set-preview-box, .pal-note, .diag, .row.check';
-  const SEARCH_BASE_SELECTOR = '.set-row, .subj-row, .pal-mode, .pal-scheme, .set-actions, .nav-order-row, .pinned-order-row, .set-preview-box, .pal-note, .diag';
+  const SEARCH_UNIT_SELECTOR = '.set-row, .subj-row, .pal-mode, .pal-scheme, .look-tile, .set-actions, .nav-order-row, .pinned-order-row, .set-preview-box, .pal-note, .diag, .row.check';
+  const SEARCH_BASE_SELECTOR = '.set-row, .subj-row, .pal-mode, .pal-scheme, .look-tile, .set-actions, .nav-order-row, .pinned-order-row, .set-preview-box, .pal-note, .diag';
   const clearSearchHides = () => { for (const n of page.querySelectorAll('.set-search-hide')) n.classList.remove('set-search-hide'); };
   const applySettingsSearch = () => {
     const tokens = normKey(searchBox.value).split(/\s+/).filter(Boolean);
@@ -816,6 +1106,21 @@ function renderSettings(container, ctx) {
     ['timetable', 'calendar', 'Timetable'], ['sound', 'sound', 'Sounds'], ['notifications', 'bell', 'Notifications'], ['subjects', 'tag', 'Subjects'], ['advanced', 'tools', 'Advanced'],
   ];
   const tabBtns = new Map();
+  // The accent pill slides between tabs like the sidebar highlight: same size growth, spring and wobble.
+  const placeTabPill = () => {
+    const pill = tabRow.querySelector('.set-pill');
+    const item = tabRow.querySelector('.set-tab[aria-current="page"]');
+    if (!pill) return;
+    if (!item || !item.getClientRects().length) { pill.style.opacity = '0'; pill._placed = false; return; }
+    pill.style.opacity = '1';
+    const grow = 3;
+    const x = item.offsetLeft - grow, y = item.offsetTop - grow;
+    const w = item.offsetWidth + grow * 2, h = item.offsetHeight + grow * 2;
+    const moved = pill._placed && (pill._x !== x || pill._y !== y);
+    Object.assign(pill.style, { width: w + 'px', height: h + 'px', translate: `${x}px ${y}px` });
+    pill._x = x; pill._y = y; pill._placed = true;
+    if (moved) { pill.classList.remove('wobble'); void pill.offsetWidth; pill.classList.add('wobble'); }
+  };
   const showTab = id => {
     if (searchBox.value.trim()) { searchBox.value = ''; clearSearchHides(); shell.classList.remove('settings-searching'); searchEmpty.hidden = true; }
     settingsUi.tab = TABS.some(t => t[0] === id) ? id : 'appearance';
@@ -823,10 +1128,14 @@ function renderSettings(container, ctx) {
     for (const [tid, b] of tabBtns) { if (tid === settingsUi.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
     if (settingsUi.tab === 'timetable') redrawPreview();
     page.scrollTop = 0;
+    placeTabPill();
   };
   rail.append(searchWrap);
   const tabRow = el('div', 'set-tab-row');
-  rail.append(tabRow);
+  const tabPill = el('span', 'set-pill');
+  tabPill.setAttribute('aria-hidden', 'true');
+  tabRow.append(tabPill);
+  rail.append(tabRow, searchEmpty);
   for (const [id, icon, label] of TABS) {
     const b = el('button', 'set-tab');
     b.type = 'button';
@@ -835,6 +1144,12 @@ function renderSettings(container, ctx) {
     tabBtns.set(id, b);
     tabRow.append(b);
   }
+  const tabPillRO = new ResizeObserver(() => placeTabPill());
+  tabPillRO.observe(tabRow);
+  for (const b of tabBtns.values()) tabPillRO.observe(b);
   showTab(settingsUi.tab);
-  return () => { clearTimeout(armed); previewBox = null; settings.onPalette = undefined; };
+  return () => {
+    clearTimeout(armed); previewBox = null; settings.onPalette = undefined;
+    tabPillRO.disconnect();
+  };
 }

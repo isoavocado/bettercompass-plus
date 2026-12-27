@@ -1,5 +1,5 @@
 // Learning tasks, mapped to the real GetAllLearningTasksByUserId shape.
-const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, showDismissed: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), academicGroupId: null, yearFilterUserSet: false, visibleCategoryIds: new Set(), mode: 'list', planWeek: null, planStart: null, planWeekMode: null };    // survives re-renders
+const tasksUi = { q: '', status: 'all', subject: '', showHidden: false, showDismissed: false, groupBy: 'class', closed: new Set(), dismissed: new Set(), academicGroupId: null, yearFilterUserSet: false, visibleCategoryIds: new Set(), mode: 'list', planWeek: null, planStart: null, planWeekMode: null, goalEdit: null };    // survives re-renders
 let dismissedLoaded = false;
 let dismissedLoading = null;
 
@@ -94,6 +94,56 @@ function flushTaskPlan() {
   taskPlanSaveTimer = 0;
   return Promise.resolve(browser.storage.local.set({ taskPlan })).catch(() => {});
 }
+// ---- grade goals (local only: a target percentage per subject; kept in storage.local and backups) ----
+const GRADE_GOAL_KEY = 'gradeGoals';
+const GRADE_GOAL_MAX = 60;
+let gradeGoals = {};
+let gradeGoalsLoaded = false;
+let gradeGoalsLoading = null;
+function sanitiseGradeGoals(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (n >= GRADE_GOAL_MAX) break;
+    const key = String(k).trim().slice(0, 80);
+    const target = Math.round(Number(v && typeof v === 'object' ? v.target : v));
+    if (!key || !Number.isFinite(target) || target < 1 || target > 100) continue;
+    out[key] = { target, setAt: Number.isFinite(Number(v && typeof v === 'object' ? v.setAt : 0)) ? Math.round(Number(v.setAt)) : 0 };
+    n++;
+  }
+  return out;
+}
+async function loadGradeGoals() {
+  if (gradeGoalsLoaded) return gradeGoals;
+  if (!gradeGoalsLoading) gradeGoalsLoading = (async () => {
+    try {
+      const saved = (await browser.storage.local.get(GRADE_GOAL_KEY))[GRADE_GOAL_KEY];
+      gradeGoals = { ...sanitiseGradeGoals(saved), ...gradeGoals };
+    } catch { /* start empty */ }
+    gradeGoalsLoaded = true;
+    gradeGoalsLoading = null;
+    return gradeGoals;
+  })();
+  return gradeGoalsLoading;
+}
+function saveGradeGoals() {
+  return Promise.resolve(browser.storage.local.set({ [GRADE_GOAL_KEY]: gradeGoals })).catch(() => {});
+}
+function setGradeGoal(subject, target) {
+  const t = Math.round(Number(target));
+  if (!subject || !Number.isFinite(t) || t < 1 || t > 100) return false;
+  gradeGoals[String(subject).slice(0, 80)] = { target: t, setAt: Date.now() };
+  saveGradeGoals();
+  return true;
+}
+function removeGradeGoal(subject) {
+  if (!gradeGoals[subject]) return false;
+  delete gradeGoals[subject];
+  saveGradeGoals();
+  return true;
+}
+
 // Persist dismissed task ids so a falsely-overdue task stays dismissed across reloads.
 function ensureDismissedLoaded() {
   if (dismissedLoading) return dismissedLoading;
@@ -684,6 +734,7 @@ function renderTasks(container) {
   ensureDismissedLoaded().then(() => { if (tasksUi.mode === 'planner') redraw(); });
   loadTaskPlan().then(() => { if (tasksUi.mode === 'planner') redraw(); });
   ensureTaskCategoriesLoaded().then(() => redraw());
+  loadGradeGoals().then(() => redraw());
   ensureAcademicGroupsLoaded().then(() => {
     setGroups();
     if (tasksUi.yearFilterUserSet && tasksUi.academicGroupId == null) loadPage(true).then(loadAll);
@@ -1326,6 +1377,8 @@ function renderTasks(container) {
     const all = grades.flatMap(g => items.filter(t => t.graded && t.pct != null && taskSubject(t) === g.subject).map(t => t.pct));
     if (all.length) head.append(el('span', 'muted', `Overall ${(all.reduce((s, x) => s + x, 0) / all.length).toFixed(1)}% across ${all.length} graded task${all.length === 1 ? '' : 's'}`));
     const rows = grades.map(g => {
+      const goal = gradeGoals[g.subject];
+      const item = el('div', 'grade-item' + (goal ? ' has-goal' : ''));
       const r = el('button', 'grade-row' + (tasksUi.subject === g.subject ? ' current' : ''));
       r.title = 'Show only this subject';
       const bar = el('span', 'grade-bar');
@@ -1340,18 +1393,80 @@ function renderTasks(container) {
       const gc = subjectAccentFor(g.subject);
       if (gc) fill.style.background = gc;
       bar.append(fill);
+      if (goal) {
+        const mark = el('b', 'grade-goal-mark');
+        mark.style.left = `${Math.min(100, Math.max(0, goal.target))}%`;
+        mark.setAttribute('aria-hidden', 'true');
+        bar.append(mark);
+      }
       r.append(el('span', 'grade-name', g.subject), bar,
         el('strong', 'grade-avg', g.avg != null ? `${g.avg.toFixed(1)}%` : '—'),
         el('span', 'muted grade-meta', g.n
           ? `${g.n} task${g.n === 1 ? '' : 's'} · ${g.min.toFixed(0)}–${g.max.toFixed(0)}% · latest ${g.latest.toFixed(0)}%${g.lettered ? ` · +${g.lettered} letter/word grade${g.lettered === 1 ? '' : 's'}` : ''}`
           : `${g.lettered} letter/word grade${g.lettered === 1 ? '' : 's'} (not averaged)`));
       r.onclick = () => { tasksUi.subject = tasksUi.subject === g.subject ? '' : g.subject; subjectSel.value = tasksUi.subject; redraw(); };
-      return r;
+      item.append(r);
+      // Goal control: a small chip or + Goal link, and an inline editor that opens under the row.
+      const goalRow = el('div', 'grade-goal-row');
+      if (tasksUi.goalEdit === g.subject) {
+        const editor = el('div', 'grade-goal-editor');
+        const input = el('input', 'grade-goal-input');
+        input.type = 'number'; input.min = '1'; input.max = '100'; input.step = '1';
+        input.value = goal ? String(goal.target) : '';
+        input.placeholder = '80';
+        input.setAttribute('aria-label', `Goal for ${g.subject}`);
+        const close = () => { tasksUi.goalEdit = null; drawGrades(); };
+        const commit = () => {
+          const v = Math.round(Number(input.value));
+          if (!Number.isFinite(v) || v < 1 || v > 100) { input.setCustomValidity('Enter a number from 1 to 100.'); input.reportValidity(); return; }
+          setGradeGoal(g.subject, v);
+          close();
+        };
+        const save = el('button', 'btn small primary', 'Save'); save.type = 'button'; save.onclick = commit;
+        const cancel = el('button', 'btn small', 'Cancel'); cancel.type = 'button'; cancel.onclick = close;
+        const clear = el('button', 'btn small ghost', 'Remove goal'); clear.type = 'button'; clear.hidden = !goal;
+        clear.onclick = () => { removeGradeGoal(g.subject); close(); };
+        input.addEventListener('input', () => input.setCustomValidity(''));
+        input.addEventListener('keydown', e => {
+          e.stopPropagation();
+          if (e.key === 'Enter') { e.preventDefault(); commit(); }
+          else if (e.key === 'Escape') { e.preventDefault(); close(); }
+        });
+        editor.append(input, el('span', 'muted', '%'), save, cancel, clear);
+        goalRow.append(editor);
+        requestAnimationFrame(() => { if (input.isConnected) input.focus(); });
+      } else if (goal) {
+        const chip = el('button', 'chip grade-goal-chip');
+        chip.type = 'button';
+        chip.textContent = `Goal ${goal.target}%`;
+        chip.title = `Change the goal for ${g.subject}`;
+        chip.setAttribute('aria-label', `Goal for ${g.subject}: ${goal.target}%. Change it.`);
+        chip.onclick = () => { tasksUi.goalEdit = g.subject; drawGrades(); };
+        goalRow.append(chip);
+        if (g.avg != null) {
+          const diff = g.avg - goal.target;
+          const state = el('span', 'grade-goal-state ' + (diff >= 0 ? 'tone-ok' : diff >= -5 ? 'tone-warn' : 'grade-goal-far'));
+          state.textContent = diff >= 0 ? (diff < 0.5 ? 'At goal' : `${diff.toFixed(1)}% above goal`) : `${Math.abs(diff).toFixed(1)}% to goal`;
+          goalRow.append(state);
+        }
+      } else {
+        const add = el('button', 'btn small ghost grade-goal-add', '+ Goal');
+        add.type = 'button';
+        add.title = `Set a goal for ${g.subject}`;
+        add.setAttribute('aria-label', `Set a goal for ${g.subject}`);
+        add.onclick = () => { tasksUi.goalEdit = g.subject; drawGrades(); };
+        goalRow.append(add);
+      }
+      item.append(goalRow);
+      return item;
     });
     const foot = el('div', 'grades-foot');
     foot.append(el('span', 'muted', done ? 'Based on all your tasks.' : `Based on the ${items.length} tasks loaded so far.`));
     if (!done) { const b = el('button', 'btn small', 'Load all tasks'); b.onclick = loadAll; foot.append(b); }
-    gradesBox.replaceChildren(head, ...rows, foot);
+    const tracked = grades.filter(g => gradeGoals[g.subject] && g.avg != null);
+    const met = tracked.filter(g => g.avg >= gradeGoals[g.subject].target).length;
+    const summary = tracked.length ? el('p', 'muted grade-goal-summary', `${met} of ${tracked.length} subject${tracked.length === 1 ? '' : 's'} at goal`) : null;
+    gradesBox.replaceChildren(head, ...(summary ? [summary] : []), ...rows, foot);
   }
   async function loadAll() {
     const my = gen;

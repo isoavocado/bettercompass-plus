@@ -11,7 +11,6 @@ const SETTINGS_DEFAULT = {
     pageMargin: 16,            // px, page margins on left/right
     pageGap: 16,               // px, gap between page sections
     pageMaxWidth: 1180,        // px, max width of page content (0 = unlimited)
-    newsLayout: 'split',       // split | list (legacy grid values migrate to list once)
     iconStyle: 'regular',      // regular | bold | fill | duotone | emoji  (see icons.js)
     font: { family: 'system', custom: '' },   // system | rounded | humanist | serif | friendly | mono | custom (names you type) | file (one you uploaded)
     listColumns: 'auto',       // auto | 1 | 2 | 3  (tasks, staff, locations)
@@ -29,6 +28,7 @@ const SETTINGS_DEFAULT = {
       light: { ...PAL_BASE.light },   // for mode custom
       dark: { ...PAL_BASE.dark },
     },
+    presets: [],               // saved theme presets: { id, name, look } — see captureThemeLook()
     customCss: '',             // the user's own CSS, added last inside the interface
     // Card borders (cards, widgets, windows and menus)
     border: {
@@ -106,7 +106,7 @@ const SETTINGS_DEFAULT = {
   },
   // Notifications: bell sources, desktop notifications and quiet hours.
   notify: {
-    dueTasks: true, grades: true, news: true,
+    dueTasks: true, grades: true, news: true, savedSearches: true,
     browser: false, quiet: false, quietStart: '22:00', quietEnd: '07:00',
   },
   // Learning tasks Planner.
@@ -117,6 +117,7 @@ const SETTINGS_DEFAULT = {
   },
   advanced: {
     demo: false,                                   // demo mode: every Compass service answers with placeholder data (see demo.js)
+    debugLayers: false,                            // tint every layout box and show its element name (Settings > Advanced)
   },
 };
 
@@ -126,7 +127,7 @@ const SEARCH_SOURCE_IDS = ['tasks', 'events', 'news', 'chronicle', 'classes', 'r
 const clone = o => JSON.parse(JSON.stringify(o));
 const settings = clone(SETTINGS_DEFAULT);
 settings.onChange = null;      // set by main.js
-const NAV_VIEW_ORDER = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'health', 'changelog', 'settings'];
+const NAV_VIEW_ORDER = ['home', 'timetable', 'news', 'tasks', 'tools', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'health', 'changelog', 'settings'];
 const NAV_VIEW_IDS = new Set(NAV_VIEW_ORDER);
 
 const SETTING_LIMITS = {
@@ -169,6 +170,79 @@ const FX_SCHEMA = {
   parallax: ['bool'],
   squish: ['enum', ['off', 'subtle', 'jelly', 'stretch', 'wobble']], squishAmount: ['num', 0, 100], shockwave: ['bool'],
 };
+
+// ---- theme presets: a saved look (colours, glass, motion, font and shape; never the wallpaper or page layout) ----
+const THEME_PRESET_MAX = 12;
+const THEME_LOOK_KEYS = ['theme', 'fontSize', 'radius', 'density', 'iconStyle', 'flair', 'font', 'border', 'palette', 'liquid', 'fx'];
+function sanitiseThemeLook(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const base = SETTINGS_DEFAULT.appearance;
+  const intIn = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, n)) : d; };
+  const styles = (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : [['regular'], ['bold'], ['fill'], ['duotone'], ['emoji']]).map(x => x[0]);
+  const look = {
+    theme: ['auto', 'light', 'dark'].includes(src.theme) ? src.theme : base.theme,
+    fontSize: intIn(src.fontSize, 11, 22, base.fontSize),
+    radius: intIn(src.radius, 0, 24, base.radius),
+    density: ['compact', 'normal', 'relaxed'].includes(src.density) ? src.density : base.density,
+    iconStyle: styles.includes(String(src.iconStyle)) ? String(src.iconStyle) : base.iconStyle,
+    flair: ['off', 'subtle', 'bold'].includes(src.flair) ? src.flair : base.flair,
+    font: clone(base.font), border: clone(base.border), palette: clone(base.palette), liquid: clone(base.liquid), fx: clone(base.fx),
+  };
+  sanitiseObj(src.font, look.font, FONT_SCHEMA);
+  sanitiseObj(src.border, look.border, BORDER_SCHEMA);
+  sanitiseObj(src.palette, look.palette, PALETTE_SCHEMA);
+  sanitiseObj(src.liquid, look.liquid, LIQUID_SCHEMA);
+  sanitiseObj(src.fx, look.fx, FX_SCHEMA);
+  return look;
+}
+function sanitiseThemePresets(raw) {
+  const out = [], seen = new Set();
+  for (const p of Array.isArray(raw) ? raw : []) {
+    if (!p || typeof p !== 'object') continue;
+    const id = typeof p.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(p.id) ? p.id : '';
+    const key = id.toLowerCase();
+    if (!id || key === 'default' || seen.has(key)) continue;
+    seen.add(key);
+    const name = (typeof p.name === 'string' ? p.name.trim() : '').slice(0, 40) || `My look ${out.length + 2}`;
+    out.push({ id, name, look: sanitiseThemeLook(p.look) });
+    if (out.length >= THEME_PRESET_MAX) break;
+  }
+  return out;
+}
+function captureThemeLook() {
+  const A = settings.appearance;
+  return sanitiseThemeLook(Object.fromEntries(THEME_LOOK_KEYS.map(k => [k, A[k]])));
+}
+const themeLookKey = look => JSON.stringify(sanitiseThemeLook(look));
+const defaultThemeLook = () => sanitiseThemeLook(SETTINGS_DEFAULT.appearance);
+function applyThemePresetLook(rawLook) {
+  const look = sanitiseThemeLook(rawLook);
+  const A = settings.appearance;
+  for (const k of THEME_LOOK_KEYS) A[k] = clone(look[k]);
+  const host = document.getElementById('cct-tt-host');
+  if (host) applySettingsToHost(host);
+  try { settings.onChange?.(); } catch { /* ignore */ }
+  try { settings.onViewChange?.(); } catch { /* ignore */ }
+  saveSettings({ now: true });
+}
+function applyThemePresetById(id) {
+  const p = settings.appearance.presets.find(x => x.id === id);
+  if (!p) return false;
+  applyThemePresetLook(p.look);
+  return true;
+}
+function themePresetCommands({ customise } = {}) {
+  const list = settings.appearance.presets.map(p => ({
+    id: `look-${p.id}`, group: 'Preferences', icon: 'palette', title: `Apply look: ${p.name}`, meta: 'Theme preset',
+    keywords: 'theme preset look appearance colour glass motion', run: () => applyThemePresetById(p.id),
+  }));
+  list.push({ id: 'look-save', group: 'Preferences', icon: 'palette', title: 'Save current look as preset', meta: 'Action',
+    keywords: 'theme preset look save appearance', run: () => {
+      if (typeof settingsUi !== 'undefined') { settingsUi.tab = 'appearance'; settingsUi.openPresetSave = true; }
+      customise?.();
+    } });
+  return list;
+}
 function sanitiseObj(raw, target, schema) {
   const src = raw && typeof raw === 'object' ? raw : {};
   for (const [k, spec] of Object.entries(schema)) {
@@ -207,8 +281,6 @@ function sanitiseSettings(raw) {
   A.layout = oneOf(a.layout, ['classic', 'studio', 'dock'], A.layout);
   A.flair = oneOf(a.flair, ['off', 'subtle', 'bold'], A.flair);
   A.softEdges = bool(a.softEdges, A.softEdges);
-  // v0.38 replaced the card grid with a reading pane; existing grid users keep a familiar list instead.
-  A.newsLayout = a.newsLayout === 'grid' ? 'list' : oneOf(a.newsLayout, ['split', 'list'], A.newsLayout);
   A.iconStyle = oneOf(String(a.iconStyle), (typeof ICON_STYLES !== 'undefined' ? ICON_STYLES : [['regular','Line'],['bold','Bold'],['fill','Solid'],['duotone','Two-tone'],['emoji','Emoji']]).map(x => x[0]), A.iconStyle);
   A.listColumns = oneOf(String(a.listColumns), ['auto', '1', '2', '3'], A.listColumns);
   A.rawMarkup = bool(a.rawMarkup, A.rawMarkup);
@@ -232,6 +304,7 @@ function sanitiseSettings(raw) {
   N.dueTasks = bool(nr.dueTasks, N.dueTasks);
   N.grades = bool(nr.grades, N.grades);
   N.news = bool(nr.news, N.news);
+  N.savedSearches = bool(nr.savedSearches, N.savedSearches);
   N.browser = bool(nr.browser, N.browser);
   N.quiet = bool(nr.quiet, N.quiet);
   const clockValue = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null;
@@ -243,6 +316,7 @@ function sanitiseSettings(raw) {
   const plannerDays = Math.round(Number(tk.plannerDays));
   TK.plannerDays = Number.isFinite(plannerDays) && tk.plannerDays !== null && tk.plannerDays !== '' ? Math.min(5, Math.max(3, plannerDays)) : TK.plannerDays;
   A.customCss = typeof a.customCss === 'string' ? a.customCss.slice(0, 20000) : '';
+  A.presets = sanitiseThemePresets(a.presets);
   let lq = a.liquid ?? {};
   if (!('overlayOpacity' in lq) && ('level' in lq || a.panelOpacity != null || a.panelBlur != null)) {   // from v0.20 / v0.21
     const lvl = { soft: [10, 25], medium: [20, 30], strong: [25, 45] }[lq.level] ?? [20, 30];
@@ -301,6 +375,7 @@ function sanitiseSettings(raw) {
   out.nav.pinned = Array.isArray(raw.nav?.pinned)
     ? [...new Set(raw.nav.pinned.filter(x => NAV_VIEW_IDS.has(x) && x !== 'settings'))].slice(0, pinnedMax) : [];
   out.advanced.demo = bool(raw.advanced?.demo, out.advanced.demo);
+  out.advanced.debugLayers = bool(raw.advanced?.debugLayers, out.advanced.debugLayers);
   return out;
 }
 
@@ -337,13 +412,6 @@ async function loadSettings() {
   // so they take effect immediately on startup, not just when the user changes something.
   const host = document.getElementById('cct-tt-host');
   if (host) applySettingsToHost(host);
-  // v0.38: the old card grid becomes a readable single column. Keep this separate from Home's
-  // layout migrations so loading appearance settings can never rewrite widget positions.
-  const legacyNewsGrid = settingsStore.settings?.appearance?.newsLayout === 'grid';
-  if (legacyNewsGrid && !migrationStore.migrations?.newsLayoutList) {
-    await saveSettings({ now: true });
-    await markMigration('newsLayoutList').catch(() => {});
-  }
   // Health check is hidden by default. Saved settings from older versions stored every
   // visible page, so add it once unless the user has already gone through this migration.
   // If they show it again later, the saved list stays respected.
@@ -394,6 +462,50 @@ function lgMix(from, to, amount) {
   if (!a || !b || a.some(Number.isNaN) || b.some(Number.isNaN)) return from;
   const t = Math.max(0, Math.min(1, amount));
   return '#' + a.map((v, i) => Math.round((v + (b[i] - v) * t) * 255).toString(16).padStart(2, '0')).join('');
+}
+
+// Debug layer view (Settings > Advanced): tint every layout box in a different colour and label it with its
+// tag and class names. The observer keeps newly rendered boxes stamped while the setting is on.
+const DEBUG_LAYER_SEL = 'div, section, header, footer, nav, main, aside, article, form, ul, ol, table';
+const DEBUG_LAYER_COLOURS = ['#e53935', '#d81b60', '#8e24aa', '#5e35b1', '#3949ab', '#1e88e5', '#00897b', '#43a047', '#f4511e', '#6d4c41', '#546e7a', '#c62828'];
+const debugLayers = { root: null, observer: null, count: 0 };
+
+function stampDebugLayer(el) {
+  if (el.hasAttribute('data-debug-name') || el.closest('.set-prev')) return;
+  const cls = typeof el.className === 'string' ? el.className.trim().replace(/\s+/g, '.') : '';
+  const name = cls ? `${el.tagName.toLowerCase()}.${cls}` : el.tagName.toLowerCase();
+  el.setAttribute('data-debug-name', name.length > 64 ? name.slice(0, 61) + '…' : name);
+  el.style.setProperty('--dbg-c', DEBUG_LAYER_COLOURS[debugLayers.count++ % DEBUG_LAYER_COLOURS.length]);
+  if (getComputedStyle(el).position === 'static') el.classList.add('dbg-rel');
+}
+
+function stampDebugTree(node) {
+  if (node.matches?.(DEBUG_LAYER_SEL)) stampDebugLayer(node);
+  for (const el of node.querySelectorAll?.(DEBUG_LAYER_SEL) ?? []) stampDebugLayer(el);
+}
+
+function applyDebugLayers(host) {
+  const root = host.shadowRoot;
+  if (!root) return;
+  if (!settings.advanced?.debugLayers) {
+    debugLayers.observer?.disconnect();
+    debugLayers.observer = null; debugLayers.root = null; debugLayers.count = 0;
+    for (const el of root.querySelectorAll('[data-debug-name]')) {
+      el.removeAttribute('data-debug-name');
+      el.classList.remove('dbg-rel');
+      el.style.removeProperty('--dbg-c');
+    }
+    return;
+  }
+  if (debugLayers.root !== root || !debugLayers.observer) {
+    debugLayers.observer?.disconnect();
+    debugLayers.root = root; debugLayers.count = 0;
+    debugLayers.observer = new MutationObserver(records => {
+      for (const r of records) for (const n of r.addedNodes) stampDebugTree(n);
+    });
+    debugLayers.observer.observe(root, { childList: true, subtree: true });
+  }
+  stampDebugTree(root);
 }
 
 // Theme, font size, UI scale, accent, corner radius and density are CSS variables / attributes on the host element.
@@ -474,7 +586,6 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   host.dataset.layout = a.layout;
   host.dataset.flair = a.flair;
   on('data-softedges', a.softEdges);
-  host.dataset.news = a.newsLayout;
   host.dataset.listcols = a.listColumns;
   // Card borders: width, style and colour (colour mixed with transparent for the strength). --bc-glass is only set for a
   // custom colour, so plain glass keeps its own light rim.
@@ -504,9 +615,12 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   vars['--page-margin'] = a.pageMargin + 'px';
   vars['--page-gap'] = a.pageGap + 'px';
   vars['--page-max'] = (a.pageMaxWidth > 0 ? a.pageMaxWidth + 'px' : 'none');
+  vars['--page-max-w'] = (a.pageMaxWidth > 0 ? Math.min(a.pageMaxWidth, 2000) : 2000) + 'px';      // preview: unlimited counts as the widest
   // News page: share of the row given to the news feed; the Chronicle takes the rest.
   vars['--news-split'] = a.newsSplit + '%';
   for (const [k, v] of Object.entries(vars)) { if (v == null) host.style.removeProperty(k); else host.style.setProperty(k, v); }
+  host.toggleAttribute('data-debug-layers', !!settings.advanced?.debugLayers);
+  applyDebugLayers(host);
   applyUserCss(host);
 }
 
@@ -583,13 +697,15 @@ const uiScale = () => settings.appearance.scale / 100;
 const refractState = { failed: false, active: false, error: '', status: '', backend: '', gpuNote: '' };   // set by refract.js when no glass renderer is usable
 
 function resetSettings() {
+  const presets = clone(settings.appearance.presets);          // saved looks survive a reset of the live look
   replaceSettings(null);
+  settings.appearance.presets = presets;
   saveSettings({ now: true });
 }
 
 // ---- background image (kept under its own storage key so slider tweaks don't rewrite it) ----
 const bgState = { image: '' };
-const BG_OK = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const BG_OK = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 
 async function loadBgImage() {
   const { bgImage } = await browser.storage.local.get('bgImage');
@@ -614,7 +730,19 @@ function applyBackground(root) {
 }
 
 // Pick a file -> downscale to at most 1920px and re-encode as JPEG (stays well inside the storage quota).
+// Animated GIFs are kept byte-for-byte so they stay animated; they must already fit the size cap.
 async function imageFileToDataUrl(file, maxSide = 1920, maxChars = 1_800_000) {
+  if (file.type === 'image/gif') {
+    const raw = await new Promise((ok, no) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result || ''));
+      r.onerror = () => no(new Error("couldn't read that image"));
+      r.readAsDataURL(file);
+    });
+    if (!/^data:image\/gif;base64,[A-Za-z0-9+/=]+$/.test(raw)) throw new Error('not a supported image');
+    if (raw.length <= maxChars) return raw;
+    throw new Error('that GIF is too large. Use a smaller GIF or a still image');
+  }
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, no) => {

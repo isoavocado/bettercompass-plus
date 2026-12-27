@@ -7,6 +7,9 @@ const PAL_TINTS = [
   ['palette', "Use the palette's colours", "Hands the subjects the palette's own accents, so the timetable and tasks are made of the same colours as everything else."],
 ];
 
+const PAL_MODE_ICONS = { off: 'sun', image: 'image', colour: 'palette', custom: 'edit' };
+const PAL_TINT_ICONS = { subject: 'classes', tone: 'palette', palette: 'rainbow' };
+
 const PAL_MODES = [
   ['off', 'Built-in colours', 'The standard light and dark colours.'],
   ['image', 'From my background image', 'Finds the colours in your wallpaper and builds the whole palette around one of them.'],
@@ -84,7 +87,7 @@ function buildColoursTab({ section, apply, A, button, goTab }) {
       b.type = 'button';
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(p.mode === id));
-      b.append(el('strong', '', name), el('span', 'muted', blurb));
+      b.append(iconNode(PAL_MODE_ICONS[id] ?? 'palette'), el('strong', '', name), el('span', 'muted', blurb));
       b.onclick = () => { p.mode = id; apply(); drawAll(); };
       modes.append(b);
     }
@@ -121,11 +124,16 @@ function buildColoursTab({ section, apply, A, button, goTab }) {
         nodes.push(picker);
       }
     } else if (p.mode === 'colour') {
-      const r = el('div', 'set-row');
+      const r = el('div', 'set-row plain');
       const c = el('input');
       c.type = 'color'; c.value = p.seedColour;
+      c.setAttribute('aria-label', 'Colour');
       c.oninput = () => { p.seedColour = c.value; apply(); drawScheme(); };
-      r.append(el('span', '', 'Colour'), c);
+      const lab = el('span', 'set-label');
+      lab.append(iconNode('palette'), el('span', 'set-label-text', 'Colour'));
+      const ctl = el('div', 'set-ctl');
+      ctl.append(c);
+      r.append(lab, ctl);
       nodes.push(r);
     }
     srcBody.replaceChildren(...nodes);
@@ -160,7 +168,7 @@ function buildColoursTab({ section, apply, A, button, goTab }) {
       b.type = 'button';
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(p.tints === id));
-      b.append(el('strong', '', name), el('span', 'muted', blurb));
+      b.append(iconNode(PAL_TINT_ICONS[id] ?? 'palette'), el('strong', '', name), el('span', 'muted', blurb));
       b.onclick = () => { p.tints = id; apply(); drawTints(); };
       return b;
     }));

@@ -56,7 +56,7 @@ test.describe('search snippets, content sources and filters', () => {
     await appSearch(page, 'backstroke');
     await page.locator('.search-result').filter({ hasText: /Swimming carnival results/ }).first().click();
     await expect(page.locator('.news-columns')).toHaveClass(/show-feed/);
-    await expect(page.locator('.feed-index-item.active')).toContainText(/Swimming carnival results/);
+    await expect(page.locator('.feed-item.search-hit').first()).toContainText(/Swimming carnival results/);
     expect(await previewErrors(page)).toEqual([]);
   });
 

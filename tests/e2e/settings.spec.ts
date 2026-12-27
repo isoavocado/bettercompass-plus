@@ -4,6 +4,39 @@ import {
 } from './helpers';
 
 test.describe('settings that do work', () => {
+  test('animated GIF wallpapers stay GIFs and apply as the background', async ({ page }) => {
+    await openApp(page);
+    const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+    const result = await page.evaluate(async (gifUrl) => {
+      const w = window as unknown as {
+        imageFileToDataUrl: (_f: File) => Promise<string>;
+        setBgImage: (_u: string) => Promise<void>;
+        applyBackground: (_r: ShadowRoot) => void;
+      };
+      const bytes = Uint8Array.from(atob(gifUrl.split(',')[1] ?? ''), c => c.charCodeAt(0));
+      const dataUrl = await w.imageFileToDataUrl(new File([bytes], 'wallpaper.gif', { type: 'image/gif' }));
+      await w.setBgImage(dataUrl);
+      const root = document.getElementById('cct-tt-host')!.shadowRoot!;
+      w.applyBackground(root);
+      const img = root.querySelector('.bg-img') as HTMLElement;
+      return {
+        same: dataUrl === gifUrl,
+        url: img.style.backgroundImage,
+        hostBg: document.getElementById('cct-tt-host')!.hasAttribute('data-bgimg'),
+      };
+    }, gif);
+    expect(result.same, 'the GIF data is kept, not re-encoded as JPEG').toBe(true);
+    expect(result.url).toContain('data:image/gif;base64,');
+    expect(result.hostBg).toBe(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.appbar')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const img = document.getElementById('cct-tt-host')?.shadowRoot?.querySelector('.bg-img') as HTMLElement | null;
+      return img?.style.backgroundImage ?? '';
+    })).toContain('data:image/gif;base64,');
+    expect(await previewErrors(page)).toEqual([]);
+  });
+
   test('appearance changes apply live and survive a reload', async ({ page }) => {
     await openApp(page);
     await openCustomise(page, 'Appearance');
@@ -76,12 +109,13 @@ test.describe('settings that do work', () => {
     await expect(page.locator('.staff-row').first()).toBeVisible();
   });
 
-  test('page specific news split applies live, survives a reload, and layout changes need no reload', async ({ page }) => {
+  test('page specific news split applies live and survives a reload; the feed always uses cards', async ({ page }) => {
     await openApp(page);
     await gotoPage(page, 'news');
     await openCustomise(page, 'Layout and pages');
-    // News feed width is gone; the news feed / Chronicle split lives under Page specific settings.
+    // News feed width and the reading pane layout setting are gone; the split lives under Page specific settings.
     await expect(page.locator('.bc-customise .set-row').filter({ hasText: 'News feed width' })).toHaveCount(0);
+    await expect(page.locator('.bc-customise .set-row').filter({ hasText: 'News feed layout' })).toHaveCount(0);
     const section = page.locator('.bc-customise section[data-id="page-specific-settings"]');
     await expect(section).toContainText('Page specific settings');
     const split = section.locator('.set-row').filter({ hasText: 'News feed / Chronicle split' }).locator('input[type="range"]');
@@ -94,11 +128,10 @@ test.describe('settings that do work', () => {
     await expect.poll(() => page.evaluate(() => document.getElementById('cct-tt-host')?.style.getPropertyValue('--news-split'))).toBe('70%');
     await expect(section.locator('.set-row').filter({ hasText: 'News feed / Chronicle split' }).locator('.val')).toHaveText('70 / 30');
 
-    // Changing the news layout re-renders the page behind the open drawer without a reload.
-    await expect(page.locator('.feed-reader')).toBeVisible();
-    const newsLayout = (await settingsRow(page, 'News feed layout')).locator('select');
-    await newsLayout.selectOption('list');
-    await expect.poll(async () => page.evaluate(() => document.getElementById('cct-tt-host')?.shadowRoot?.querySelectorAll('.feed-item').length ?? 0)).toBeGreaterThan(0);
+    // The feed is always the single-column card list; there is no reading pane or index.
+    await expect(page.locator('.feed-item').first()).toBeVisible();
+    await expect(page.locator('.feed-reader')).toHaveCount(0);
+    await expect(page.locator('.feed-index')).toHaveCount(0);
     await expect(page.locator('.bc-customise')).toBeVisible();
 
     await closeCustomise(page);
@@ -123,12 +156,8 @@ test.describe('settings that do work', () => {
   test('demo mode and reset apply live, keeping the drawer open', async ({ page }) => {
     await openApp(page);
     await gotoPage(page, 'news');
-    await expect(page.locator('.feed-reader')).toContainText(/medley/i);
+    await expect(page.locator('.feed').first()).toContainText(/medley/i);
     await openCustomise(page, 'Layout and pages');
-    // Put the news feed into list layout first; reset must put the reading pane back live.
-    const newsLayout = (await settingsRow(page, 'News feed layout')).locator('select');
-    await newsLayout.selectOption('list');
-    await expect.poll(async () => page.evaluate(() => document.getElementById('cct-tt-host')?.shadowRoot?.querySelectorAll('.feed-item').length ?? 0)).toBeGreaterThan(0);
     await selectSettingsTab(page, 'Advanced');
     const demoBox = page.locator('.bc-customise label.row.check').filter({ hasText: 'Demo mode' }).locator('input');
     await demoBox.check();
@@ -147,7 +176,7 @@ test.describe('settings that do work', () => {
     await expect(page.locator('.bc-customise')).toBeVisible();
     await expect.poll(async () => page.evaluate(() => {
       const root = document.getElementById('cct-tt-host')?.shadowRoot;
-      return !!root?.querySelector('.feed-reader') && /medley/i.test(root.querySelector('.feed-reader')?.textContent ?? '');
+      return (root?.querySelectorAll('.feed-item').length ?? 0) > 0 && /medley/i.test(root?.querySelector('.feed')?.textContent ?? '');
     })).toBe(true);
     const demoAfter = page.locator('.bc-customise label.row.check').filter({ hasText: 'Demo mode' }).locator('input');
     await expect(demoAfter).not.toBeChecked();
@@ -449,5 +478,178 @@ test.describe('settings that do work', () => {
     await expect(page.locator('.appbar')).toBeVisible();
     await expect.poll(() => hostSetting(page, 'data-layout')).toBe('classic');
     await expect.poll(() => hostSetting(page, 'data-listcols')).toBe('auto');
+  });
+
+  test('settings show icons, swatch chips and live previews', async ({ page }) => {
+    await openApp(page);
+    await openCustomise(page, 'Appearance');
+    const drawer = page.locator('.bc-customise');
+    await expect(drawer.locator('.bc-drawer-head h2')).toHaveText('Settings');
+    await expect(drawer.locator('.bc-drawer-head')).not.toContainText('Make it yours');
+    await expect(drawer.locator('.bc-drawer-head')).not.toContainText('Changes preview');
+    await expect(drawer.locator('.set-title .icn').first()).toBeVisible();
+    await expect((await settingsRow(page, 'Corner roundness')).locator('.set-label .icn')).toBeVisible();
+    // The drawer is wider now, and each preview sits inside its own setting row, beside the control.
+    const drawerBox = await drawer.boundingBox();
+    expect(drawerBox!.width).toBeGreaterThan(560);
+    for (const [label, prev] of [['Theme', '.theme-prev'], ['Corner roundness', '.radius-prev'], ['Thickness', '.border-prev']] as const) {
+      const row = await settingsRow(page, label);
+      const previewBox = await row.locator(prev).boundingBox();
+      const labelBox = await row.locator('.set-label').boundingBox();
+      expect(previewBox, `${label} preview is inside its row`).not.toBeNull();
+      expect(previewBox!.x, `${label} preview is beside its label`).toBeGreaterThan(labelBox!.x + labelBox!.width);
+    }
+    // Each setting sits in its own bordered box, with a gap between boxes.
+    const boxes = await page.evaluate(() => {
+      const r = document.getElementById('cct-tt-host')!.shadowRoot!;
+      const rows = [...r.querySelectorAll('.bc-customise .set-row')].filter(x => x.getClientRects().length);
+      const first = rows[0]!, second = rows[1]!;
+      const cs = getComputedStyle(first);
+      return {
+        border: cs.borderTopWidth,
+        style: cs.borderTopStyle,
+        radius: parseFloat(cs.borderTopLeftRadius),
+        pseudo: getComputedStyle(first, '::before').content,
+        gap: second.getBoundingClientRect().top - first.getBoundingClientRect().bottom,
+      };
+    });
+    expect(boxes.border).toBe('1px');
+    expect(boxes.style).toBe('solid');
+    expect(boxes.radius).toBeGreaterThan(3);
+    expect(boxes.pseudo).toBe('none');
+    expect(boxes.gap).toBeGreaterThan(5);
+
+    const previewStyle = (sel: string, prop: string) => page.evaluate(({ sel, prop }) => {
+      const n = document.getElementById('cct-tt-host')!.shadowRoot!.querySelector(sel)!;
+      return getComputedStyle(n).getPropertyValue(prop);
+    }, { sel, prop });
+    const radius = (await settingsRow(page, 'Corner roundness')).locator('input[type="range"]');
+    await radius.fill('4');
+    await expect.poll(() => previewStyle('.rp-corner', 'border-top-left-radius')).toBe('4px');
+    await radius.fill('20');
+    await expect.poll(() => previewStyle('.rp-corner', 'border-top-left-radius')).toBe('20px');
+
+    const borderCard = drawer.locator('section[data-id="card-borders"]');
+    await expect(borderCard.locator('.colour-chip', { hasText: 'Match the theme' }).locator('.colour-swatch')).toHaveAttribute('data-kind', 'theme');
+    const accentChip = borderCard.locator('.colour-chip', { hasText: 'Accent colour' });
+    await expect(accentChip.locator('.colour-swatch')).toHaveAttribute('data-kind', 'accent');
+    await accentChip.click();
+    await expect(accentChip).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => page.evaluate(() => document.getElementById('cct-tt-host')!.style.getPropertyValue('--bc'))).toBe('var(--accent)');
+    const thickness = (await settingsRow(page, 'Thickness')).locator('input[type="range"]');
+    await thickness.fill('4');
+    await expect.poll(() => previewStyle('.bp-card', 'border-top-width')).toBe('4px');
+    await expect.poll(() => previewStyle('.bp-card', 'border-top-style')).toBe('solid');
+
+    // Pages tab: layout, flair and column previews live in their rows and follow the controls.
+    await selectSettingsTab(page, 'Layout and pages');
+    for (const [label, prev] of [['Visual flair', '.flair-prev'], ['Interface layout', '.layout-prev'], ['Columns in task, staff and location lists', '.cols-prev'], ['Page margins', '.page-prev']] as const) {
+      await expect((await settingsRow(page, label)).locator(prev)).toBeVisible();
+    }
+    await (await settingsRow(page, 'Interface layout')).locator('select').selectOption('studio');
+    await expect.poll(() => previewStyle('.layout-prev .lp-top', 'display')).toBe('block');
+    await (await settingsRow(page, 'Interface layout')).locator('select').selectOption('classic');
+    await expect.poll(() => previewStyle('.layout-prev .lp-top', 'display')).toBe('none');
+    const maxWidth = (await settingsRow(page, 'Max page width (0 = unlimited)')).locator('input[type="range"]');
+    await maxWidth.fill('400');
+    await expect.poll(() => page.evaluate(() => {
+      const n = document.getElementById('cct-tt-host')!.shadowRoot!.querySelector('.page-prev')!;
+      return getComputedStyle(n).width;
+    })).toBe('76px');
+
+    // Sounds tab: the volume preview is in the Volume row and follows the slider.
+    await selectSettingsTab(page, 'Sounds');
+    const volRow = await settingsRow(page, 'Volume');
+    await expect(volRow.locator('.vol-prev')).toBeVisible();
+    await volRow.locator('input[type="range"]').fill('50');
+    await expect(volRow.locator('.vol-bar.on')).toHaveCount(4);
+    await closeCustomise(page);
+    expect(await previewErrors(page)).toEqual([]);
+  });
+
+  test('settings strip sits in the header and tabs use the sidebar pill', async ({ page }) => {
+    await openApp(page);
+    await openCustomise(page);
+    const drawer = page.locator('.bc-customise');
+    await expect(drawer.locator('.bc-drawer-head .set-tabs .set-search')).toBeVisible();
+    await expect(drawer.locator('.bc-drawer-head .set-tab-row .set-tab')).toHaveCount(10);
+    await expect(drawer.locator('.bc-drawer-body .set-tabs')).toHaveCount(0);
+    await expect(drawer.locator('.bc-drawer-head .set-tab .ico').first()).toBeVisible();
+    expect(await page.evaluate(() => {
+      const root = document.getElementById('cct-tt-host')!.shadowRoot!;
+      const row = root.querySelector('.bc-customise .set-tab-row')!;
+      const empty = root.querySelector('.bc-customise .set-search-empty')!;
+      return !!(row.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })).toBe(true);
+
+    const pill = () => page.evaluate(() => {
+      const root = document.getElementById('cct-tt-host')!.shadowRoot!;
+      const p = root.querySelector('.bc-customise .set-pill') as HTMLElement | null;
+      const active = root.querySelector('.bc-customise .set-tab[aria-current="page"]') as HTMLElement | null;
+      if (!p || !active) return null;
+      const pr = p.getBoundingClientRect(), ar = active.getBoundingClientRect();
+      return {
+        display: getComputedStyle(p).display,
+        opacity: getComputedStyle(p).opacity,
+        radius: getComputedStyle(p).borderRadius,
+        translate: p.style.translate,
+        covers: pr.left <= ar.left + 1 && pr.right >= ar.right - 1 && pr.top <= ar.top + 1 && pr.bottom >= ar.bottom - 1,
+        activeBg: getComputedStyle(active).backgroundColor,
+      };
+    });
+    await expect.poll(async () => (await pill())?.display).toBe('block');
+    const first = await pill();
+    expect(first?.opacity).toBe('1');
+    expect(first?.radius).toBe('999px');
+    expect(first?.covers).toBe(true);
+
+    await selectSettingsTab(page, 'Layout and pages');
+    await expect.poll(async () => (await pill())?.translate).not.toBe(first?.translate);
+    await expect.poll(async () => (await pill())?.covers).toBe(true);
+    await expect.poll(async () => (await pill())?.activeBg).toBe('rgba(0, 0, 0, 0)');
+    await closeCustomise(page);
+    expect(await previewErrors(page)).toEqual([]);
+  });
+
+  test('advanced debug layers tint boxes and show their names', async ({ page }) => {
+    await openApp(page);
+    await openCustomise(page, 'Advanced');
+    const debugCard = page.locator('.bc-customise .card').filter({ hasText: 'Debug layers' });
+    const box = debugCard.locator('.row.check input[type="checkbox"]');
+    await expect(box).not.toBeChecked();
+    await box.check();
+    await expect.poll(() => page.evaluate(() => document.getElementById('cct-tt-host')?.hasAttribute('data-debug-layers'))).toBe(true);
+    await closeCustomise(page);
+
+    const info = await page.evaluate(() => {
+      const root = document.getElementById('cct-tt-host')!.shadowRoot!;
+      const els = [...root.querySelectorAll('[data-debug-name]')].filter(e => e.getClientRects().length);
+      const card = els.find(e => e.classList.contains('card')) ?? els[0];
+      const child = card?.querySelector('[data-debug-name]') ?? null;
+      const cs = card ? getComputedStyle(card) : null;
+      return {
+        count: els.length,
+        name: card?.getAttribute('data-debug-name') ?? '',
+        outlineStyle: cs?.outlineStyle,
+        outlineWidth: cs?.outlineWidth,
+        colour: card ? (card as HTMLElement).style.getPropertyValue('--dbg-c') : '',
+        childColour: child ? (child as HTMLElement).style.getPropertyValue('--dbg-c') : '',
+        label: card ? getComputedStyle(card, '::after').content : '',
+      };
+    });
+    expect(info.count).toBeGreaterThan(10);
+    expect(info.name).toContain('card');
+    expect(info.outlineStyle).toBe('dashed');
+    expect(info.outlineWidth).toBe('1px');
+    expect(info.label).toContain('card');
+    expect(info.childColour).not.toBe(info.colour);
+
+    // Turning it off removes the attribute, the stamps and the colours.
+    await openCustomise(page, 'Advanced');
+    await page.locator('.bc-customise .card').filter({ hasText: 'Debug layers' }).locator('.row.check input[type="checkbox"]').uncheck();
+    await expect.poll(() => page.evaluate(() => document.getElementById('cct-tt-host')?.hasAttribute('data-debug-layers'))).toBe(false);
+    await expect.poll(() => page.evaluate(() => document.getElementById('cct-tt-host')!.shadowRoot!.querySelectorAll('[data-debug-name]').length)).toBe(0);
+    await closeCustomise(page);
+    expect(await previewErrors(page)).toEqual([]);
   });
 });

@@ -42,7 +42,7 @@ const waitFor = async (fn, timeout = 10000) => {
       .find(b => (b.textContent || '').trim() === 'Add widget');
     addBtn?.click();
     await sleep(150);
-    const menu = [...(r?.querySelectorAll('.add-menu .btn') || [])];
+    const menu = [...(r?.querySelectorAll('.add-menu:not(.layout-menu) .btn') || [])];
     const addBrief = menu.find(b => (b.textContent || '').trim() === 'Your brief');
     check('the Add widget menu lists Your brief', !!addBrief, { labels: menu.map(b => (b.textContent || '').trim()) });
     addBrief?.click();

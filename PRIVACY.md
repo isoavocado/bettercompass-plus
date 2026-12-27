@@ -46,12 +46,13 @@ The extension keeps the following in the browser's local extension storage (`sto
 - A cached copy of your timetable and term dates, used when Compass cannot be reached.
 - Notification state, Planner plans, dismissed task ids, recent search terms, the weather place and coordinates, and cached links to staff photos until they expire.
 - Migration flags, any extra Compass addresses you added, and optional files you upload (background image, font or sound).
+- Tools state: calculator history, converter choices, formula notes, citation details, circuit inputs, graph functions and focus timer settings. Whiteboard drawings are not saved unless you export them.
 
 This data stays in your browser. It is not synced to a project server. Uninstalling the extension or clearing the extension's site data removes it.
 
 ## Exports and backups
 
-The extension can export a settings backup or, from Health check, a request log. Both files are saved by your browser to your device. The developer does not receive them. Backups can contain personal data such as your layout and Planner plans, so store them safely. Health check entries live in memory only, clear after one hour, and exported logs are redacted first, though they can still include names.
+The extension can export a settings backup or, from Health check, a request log. Both files are saved by your browser to your device. The developer does not receive them. Backups can contain personal data such as your layout, Planner plans and tool state, so store them safely. Health check entries live in memory only, clear after one hour, and exported logs are redacted first, though they can still include names.
 
 ## Desktop notifications
 

@@ -6,7 +6,7 @@ let refractPoke = () => {};
 // WebGL is the automatic fallback. The panels themselves are see-through, so the glass shows through them.
 // The canvas is drawn in screen pixels and refreshed as the page scrolls, so the glass always samples the background
 // that is actually behind each panel. If both renderers misbehave the panels fall back to plain frosted CSS glass.
-const REFRACT_SEL = '.main :is(.card:not(.in-widget), .glass, .task, .res-file, .res-head, .res-folder, .feed-index, .feed-reader-item, .classes-groups, .subject-body, .doc-tree-wrap, .doc-preview-wrap, .doc-preview, .health-stat, .planner-col, .wsettings, .set-preview-box, .toast, .widget.w-bg-glass), .nav, .appbar';
+const REFRACT_SEL = '.main :is(.card:not(.in-widget), .glass, .task, .res-file, .res-head, .res-folder, .classes-groups, .subject-body, .doc-tree-wrap, .doc-preview-wrap, .doc-preview, .health-stat, .planner-col, .wsettings, .set-preview-box, .toast, .widget.w-bg-glass), .nav, .appbar';
 
 function paintGradient(ctx, W, H, css) {                       // paints a CSS "linear-gradient(135deg, #a, #b, ...)" onto a canvas
   const angle = parseFloat(/(-?\d+(?:\.\d+)?)deg/.exec(css)?.[1] ?? '180');
@@ -23,7 +23,7 @@ function paintGradient(ctx, W, H, css) {                       // paints a CSS "
 // "origin-clean", so drawing it never taints a canvas (an <Image> loaded from a URL can, and a tainted canvas cannot be
 // uploaded to WebGL/WebGPU: "The operation is insecure").
 async function bitmapFromDataUrl(src) {
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(src);
+  const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(src);
   if (!m) throw new Error('unsupported image');
   const bin = atob(m[2]), bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -32,7 +32,7 @@ async function bitmapFromDataUrl(src) {
 
 function initRefraction(root, scroller) {
   const host = root.host;
-  let glass = null, canvas = null, wrap = null, raf = 0, orbTimer = 0, liveUntil = 0, verified = false;
+  let glass = null, canvas = null, wrap = null, raf = 0, orbTimer = 0, gifTimer = 0, liveUntil = 0, verified = false;
   let sceneDirty = true, needSync = true, params = null, img = { src: '', bmp: null };
   let panelsChanged = false;                               // the set of glass panels changed
   let backend = '';                                        // 'webgpu' | 'webgl'
@@ -161,16 +161,33 @@ function initRefraction(root, scroller) {
   function imageFor(src) {
     if (img.src !== src) {
       img = { src, bmp: null };
-      bitmapFromDataUrl(src).then(bmp => {
-        if (img.src !== src) return;
-        const probe = document.createElement('canvas');          // prove it is clean before it goes near the scene
-        probe.width = probe.height = 1;
-        const px = probe.getContext('2d');
-        px.drawImage(bmp, 0, 0, 1, 1);
-        px.getImageData(0, 0, 1, 1);
-        img.bmp = bmp;
-        sceneDirty = true; schedule();
-      }).catch(err => console.warn('[Complus] background image not used for refraction (flat colour instead):', err?.message ?? err));
+      if (/^data:image\/gif/i.test(src)) {
+        // Keep the live <img> so each redraw reads the current animation frame instead of a frozen bitmap.
+        const frame = new Image();
+        frame.onload = () => {
+          if (img.src !== src) return;
+          const probe = document.createElement('canvas');
+          probe.width = probe.height = 1;
+          const px = probe.getContext('2d');
+          px.drawImage(frame, 0, 0, 1, 1);
+          px.getImageData(0, 0, 1, 1);
+          img.bmp = frame;
+          sceneDirty = true; schedule();
+        };
+        frame.onerror = () => console.warn('[Complus] background GIF not used for refraction (flat colour instead)');
+        frame.src = src;
+      } else {
+        bitmapFromDataUrl(src).then(bmp => {
+          if (img.src !== src) return;
+          const probe = document.createElement('canvas');          // prove it is clean before it goes near the scene
+          probe.width = probe.height = 1;
+          const px = probe.getContext('2d');
+          px.drawImage(bmp, 0, 0, 1, 1);
+          px.getImageData(0, 0, 1, 1);
+          img.bmp = bmp;
+          sceneDirty = true; schedule();
+        }).catch(err => console.warn('[Complus] background image not used for refraction (flat colour instead):', err?.message ?? err));
+      }
     }
     return img.bmp;
   }
@@ -368,7 +385,9 @@ function initRefraction(root, scroller) {
   // called whenever settings change
   function update() {
     clearInterval(orbTimer); orbTimer = 0;
+    clearInterval(gifTimer); gifTimer = 0;
     if (!wanted()) { host.removeAttribute('data-refract-live'); detach(); refractState.active = false; refractState.status = ''; return; }
+    if (/^data:image\/gif/i.test(bgState.image)) gifTimer = setInterval(() => { sceneDirty = true; schedule(); }, 60);   // animated background
     refractState.active = true;
     sceneDirty = true; params = null; needSync = true; radiusGen++; lastKey = '';
     attach();
@@ -388,7 +407,7 @@ function initRefraction(root, scroller) {
   // The things that can move a panel: the cards on the page. A pointer moving
   // over them used to repaint the glass for half a second after every step,
   // which kept the GPU busy while nothing had actually changed.
-  const GLASS_MOVES = '.card:not(.in-widget), .feed-item, .staff-row, .class-card, .class-news-item, .chron-entry, .doc-tree-wrap, .doc-preview-wrap, .res-tree > .res-folder, .classes-groups, .subject-body, .health-stat, .health-row, .health-original, .health-original-row, .ev-panel, .planner-col, .planner-card, .room, .lw-card, .feed-index, .feed-reader-item, .wsettings, .toast';
+  const GLASS_MOVES = '.card:not(.in-widget), .feed-item, .staff-row, .class-card, .class-news-item, .chron-entry, .doc-tree-wrap, .doc-preview-wrap, .res-tree > .res-folder, .classes-groups, .subject-body, .health-stat, .health-row, .health-original, .health-original-row, .ev-panel, .planner-col, .planner-card, .room, .lw-card, .wsettings, .toast';
   let lastHovered = null;
   const hoverModeMoves = () => {
     const mode = settings.appearance?.fx?.cardHover;
@@ -425,7 +444,7 @@ function initRefraction(root, scroller) {
       for (const t of ['pointerover', 'pointerout']) root.removeEventListener(t, onPointer);
       root.removeEventListener('transitionend', onTransition);
       mo.disconnect(); ro?.disconnect(); root.removeEventListener('scroll', onScroll, true); removeEventListener('resize', onResize);
-      clearInterval(orbTimer); cancelAnimationFrame(raf);
+      clearInterval(orbTimer); clearInterval(gifTimer); cancelAnimationFrame(raf);
       dropRenderer();
     },
   };

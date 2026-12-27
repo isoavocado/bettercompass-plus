@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 import { closeCustomise, deepActive, gotoPage, hostSetting, openApp, openCustomise, selectSettingsTab, settingsRow } from './helpers';
 
-const PAGES = ['home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'changelog', 'health'];
+const PAGES = ['home', 'timetable', 'news', 'tasks', 'tools', 'events', 'reports', 'notifications', 'staff', 'rooms', 'classes', 'attendance', 'docs', 'changelog', 'health'];
 const SETTINGS_TABS = ['Appearance', 'Colours', 'Layout and pages', 'Motion', 'Blur', 'Timetable', 'Sounds', 'Notifications', 'Subjects', 'Advanced'];
 
 async function scan(page: Page, context: string) {

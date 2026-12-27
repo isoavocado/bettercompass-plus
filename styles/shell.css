@@ -29,7 +29,7 @@
 .shell[hidden] { display: none; }
 /* the Customise settings drawer is a side panel: on wide screens the page shifts left to make room */
 @media (min-width: 641px) {
-  :host([data-customise-open]) .shell { width: calc((100vw - var(--bc-drawer-w, 440px)) / var(--z)); }
+  :host([data-customise-open]) .shell { width: calc((100vw - var(--bc-drawer-w, 640px)) / var(--z)); }
 }
 /* drag handle on the sidebar's right edge: only where the sidebar is a vertical rail */
 .nav-resize {
@@ -132,15 +132,16 @@
 }
 .app-search:focus-within { border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
 .app-search > .ico { flex: none; font-size: 13px; }
-.app-search-filter {
+.app-search-filter, .app-search-save {
   flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0;
   border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer;
   transition: background .15s, color .15s;
 }
-.app-search-filter:hover, .app-search-filter:focus-visible, .app-search-filter[aria-expanded="true"] {
+.app-search-filter:hover, .app-search-filter:focus-visible, .app-search-filter[aria-expanded="true"],
+.app-search-save:hover, .app-search-save:focus-visible {
   background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); outline: 0;
 }
-.app-search-filter .ico { display: inline-flex; }
+.app-search-filter .ico, .app-search-save .ico { display: inline-flex; }
 .app-search-input {
   width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0;
   background: transparent; color: var(--text); font: inherit; font-size: calc(13px * var(--fs, 14) / 14);

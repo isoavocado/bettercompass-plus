@@ -20,6 +20,23 @@
 .grade-avg { text-align: right; font-variant-numeric: tabular-nums; }
 .grade-meta { font-size: calc(12px * var(--fs, 14) / 14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grades-foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: calc(12px * var(--fs, 14) / 14); }
+/* grade goals: a goal marker on the bar, a small chip and an inline editor under the row */
+.grades-card .grade-bar { overflow: visible; }
+.grade-item { display: flex; flex-direction: column; }
+.grade-goal-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); border-radius: 1px; transform: translateX(-1px); opacity: .85; pointer-events: none; }
+.grade-goal-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 10px 6px; font-size: calc(12px * var(--fs, 14) / 14); }
+.grade-goal-row:empty { display: none; }
+.grade-goal-chip { font: inherit; font-size: 11.5px; padding: 2px 9px; cursor: pointer; }
+.grade-goal-chip:hover { border-color: var(--accent); }
+.grade-goal-chip:focus-visible, .grade-goal-add:focus-visible, .grade-goal-editor button:focus-visible, .grade-goal-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.grade-goal-add { padding: 2px 8px; font-size: 11.5px; opacity: .72; }
+.grade-item:hover .grade-goal-add, .grade-goal-add:focus-visible { opacity: 1; }
+.grade-goal-state.tone-ok { color: #2e9e5b; font-weight: 600; }
+.grade-goal-state.tone-warn { color: #b37b00; font-weight: 600; }
+.grade-goal-far { color: var(--muted); }
+.grade-goal-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.grade-goal-input { width: 4.2em; padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: var(--text); font: inherit; }
+.grade-goal-summary { margin: 0 8px 2px; font-size: calc(12px * var(--fs, 14) / 14); }
 
 /* real refraction: one viewport-sized canvas (in the background layer, wrapped in .lg-wrap) draws the glass.
    The canvas is redrawn in screen pixels while scrolling, so sticky panels and the sidebar stay correct too. */

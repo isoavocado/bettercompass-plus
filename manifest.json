@@ -84,6 +84,15 @@
         "content/docs.js",
         "content/search.js",
         "content/health.js",
+        "content/tools-calc.js",
+        "content/tools-convert.js",
+        "content/tools-formulas.js",
+        "content/tools-cite.js",
+        "content/tools-circuits.js",
+        "content/tools-board.js",
+        "content/tools-graph.js",
+        "content/tools-timer.js",
+        "content/tools.js",
         "content/main.js"
       ],
       "run_at": "document_idle"

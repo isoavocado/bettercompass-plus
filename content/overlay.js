@@ -168,6 +168,7 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
     ...ordered.map(v => ({ id: `page-${v.id}`, kind: 'page', pageId: v.id, group: 'Navigation', icon: v.icon, title: v.label,
       meta: settings.nav.hidden.includes(v.id) ? 'Hidden page' : 'Page', keywords: `${v.id} go open`,
       run: () => show?.(v.id, true) })),
+    ...(typeof TOOLS !== 'undefined' && settings.search.commands ? TOOLS.paletteCommands(show) : []),
     ...[
       { id: 'health', group: 'Actions', icon: 'medical', title: 'Open Health check', meta: 'Page', keywords: 'network log diagnostics requests shapes', run: () => show?.('health', true) },
       { id: 'search-new', group: 'Actions', icon: 'search', title: 'New search', meta: 'Search', keywords: 'find app bar content query', run: () => focusSearch?.() },
@@ -177,6 +178,8 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
       { id: 'customise', group: 'Actions', icon: 'settings', title: 'Customise Complus', meta: 'Action', keywords: 'appearance widgets preferences', run: customise },
       { id: 'original', group: 'Actions', icon: 'compass', title: 'Show original Compass', meta: 'Action', keywords: 'default disable classic', run: () => setActive?.(false) },
       { id: 'home-layout', group: 'Actions', icon: 'home', title: 'Edit Home widget layout', meta: 'Action', keywords: 'arrange widgets bento', run: () => { homeUi.editing = true; show?.('home'); } },
+      ...(typeof homePresetCommands === 'function' ? homePresetCommands(show) : []),
+      ...(typeof themePresetCommands === 'function' ? themePresetCommands({ customise }) : []),
       { id: 'nav-reset', group: 'Actions', icon: 'more', title: 'Reset navigation order', meta: 'Action', keywords: 'sidebar restore defaults', run: () => {
         settings.nav.order = views.map(v => v.id); apply?.();
       } },
@@ -208,6 +211,7 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
   function repaint() { if (ctl.overlay.isConnected) paint(); }
   const paint = () => {
     if (!searchRecentsLoaded()) loadRecentSearches().then(repaint);
+    if (typeof savedSearchesLoaded === 'function' && !savedSearchesLoaded()) loadSavedSearches().then(repaint);
     const raw = input.value.trim();
     const parsed = searchParseQuery(raw);
     const tokens = parsed.tokens;
@@ -216,12 +220,33 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
     const hl = raw.length >= 2 ? tokens : [];
     const chipsOnly = chips.some(c => c.kind !== 'type') && !tokens.length;
     const recent = [];
+    if (!raw && typeof savedSearches === 'function') {
+      for (const s of savedSearches()) recent.push({ group: 'Saved searches', icon: 'save', title: s.name, meta: s.q,
+        keepOpen: true, run: () => { input.value = s.q; active = 0; paint(); input.focus(); } });
+    }
     if (!raw && searchRecentsLoaded() && searchRecents().length) {
       const list0 = searchRecents();
       for (const term of list0) recent.push({ group: 'Recent', icon: 'clock', title: term, meta: 'Recent search',
         keepOpen: true, run: () => { input.value = term; active = 0; paint(); input.focus(); } });
       recent.push({ group: 'Recent', icon: 'trash', title: 'Clear recent searches', meta: 'Action',
         keepOpen: true, run: () => { clearRecentSearches(); paint(); input.focus(); } });
+    }
+    const saveAction = [];
+    if (raw.length >= 2 && typeof savedSearches === 'function') {
+      const savedHit = savedSearches().find(s => normKey(`${s.name} ${s.q}`) === normKey(raw));
+      if (!savedHit) saveAction.push({ group: 'Saved searches', icon: 'save', title: `Save search “${raw.slice(0, 60)}”`, meta: 'Action',
+        keepOpen: true, run: async () => {
+          const saved = await saveSearchNow(raw, raw); paint(); input.focus();
+          if (!saved) {
+            if (typeof showUndoToast === 'function') showUndoToast(`You can save up to ${SAVED_SEARCH_MAX} searches. Remove one with Manage.`);
+            return;
+          }
+          if (typeof showUndoToast === 'function') showUndoToast(`Saved search “${saved.name}”`, async () => { await removeSavedSearch(saved.id); paint(); });
+        } });
+      for (const s of savedSearches().filter(x => normKey(`${x.name} ${x.q}`).includes(normKey(raw)))) {
+        recent.push({ group: 'Saved searches', icon: 'search', title: s.name, meta: s.q,
+          keepOpen: true, run: () => { input.value = s.q; active = 0; paint(); input.focus(); } });
+      }
     }
     const cmdMatches = commands.filter(c => {
       if (chipsOnly) return false;
@@ -237,7 +262,8 @@ function openBcPalette(root, { views = [], show, setActive, customise, apply, fo
       const found = contentSearchEntries(raw, tokens, { limit: 5, onUpdate: repaint, chips });
       content = found.entries; pending = found.pending;
     }
-    matches = [...recent, ...cmdMatches, ...content].slice(0, 80);
+    // Saving the query is offered after the matches, so the best result stays first for Enter.
+    matches = [...recent, ...cmdMatches, ...content, ...saveAction].slice(0, 80);
     active = Math.min(active, Math.max(0, matches.length - 1));
     renderSearchList(list, matches, {
       variant: 'palette', tokens: hl, pending,

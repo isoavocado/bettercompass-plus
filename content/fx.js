@@ -3,16 +3,16 @@
 // Parallax/glow ideas adapted from the Liquid Glass Framework (MIT) - see THIRD_PARTY_NOTICES.md.
 // Newer feature cards and panels (docs, health, classes, reports, events, etc.) share the same motion
 // selectors as styles/glass-surfaces.json so they follow the hover, press, glow and flair settings.
-const FX_PAGE_CARDS = '.feed-item, .staff-row, .class-card, .class-news-item, .chron-entry, .doc-tree-wrap, .doc-preview-wrap, .res-tree > .res-folder, .classes-groups, .subject-body, .health-stat, .health-row, .health-original, .health-original-row, .ev-panel, .planner-col, .planner-card, .room, .lw-card, .feed-index, .feed-reader-item, .wsettings, .toast';
-const FX_CARDS = '.card:not(.in-widget, .widget), ' + FX_PAGE_CARDS;
-const FX_ROWS = '.tg-head, .doc-row, .ev-row, .rep-row, .lesson-row, .notify-row, .notify-item, .react-btn, .chron-top, .set-tab, .pal-mode, .pal-scheme, .pal-seed, .group-row, .tpg-num, .tpg-item, .tpg-day, .tpg-more, .cl-head, .room-head, .feed-index-item, .res-head, .res-file, .health-sum, .health-original-sum, .subject-row';
-const FX_TILT = '.card:not(.in-widget), ' + FX_PAGE_CARDS;   // home widgets tilt too (hover lift/scale leaves them be)
+const FX_PAGE_CARDS = '.feed-item, .staff-row, .class-card, .class-news-item, .chron-entry, .doc-tree-wrap, .doc-preview-wrap, .res-tree > .res-folder, .classes-groups, .subject-body, .health-stat, .health-row, .health-original, .health-original-row, .ev-panel, .planner-col, .planner-card, .room, .lw-card, .wsettings, .toast';
+const FX_CARDS = '.card:not(.in-widget, .widget, .board-card), ' + FX_PAGE_CARDS;
+const FX_ROWS = '.tg-head, .doc-row, .ev-row, .rep-row, .lesson-row, .notify-row, .notify-item, .react-btn, .chron-top, .set-tab, .pal-mode, .pal-scheme, .look-tile, .pal-seed, .group-row, .tpg-num, .tpg-item, .tpg-day, .tpg-more, .cl-head, .room-head, .res-head, .res-file, .health-sum, .health-original-sum, .subject-row';
+const FX_TILT = '.card:not(.in-widget, .board-card), ' + FX_PAGE_CARDS;   // home widgets tilt too (hover lift/scale leaves them be)
 const FX_GLOW = FX_TILT + ', .win';
 const FX_RIPPLE = '.btn, .nav-item, .app-icon-btn, .nav-quick-btn, .studio-group-btn, .profile-menu-item, .bc-palette-result, .search-result, .customise-btn, .class-news-item, ' + FX_ROWS;
 const TILT_FULL_EDGE = 260;           // px: a card this size or smaller tilts by the full amount, bigger ones proportionally less
 const noTilt = el => el.closest('.editing, .reordering, .arranging') || el.classList.contains('dragging');
 const fx = () => settings.appearance.fx;
-const FX_STAGGER = '.widgets, .settings-page, .att-page, .feed, .feed-index, .tasks-list, .staff-list, .classes-grid, .ev-list, .rep-list, .notify-list, .health-list, .doc-list, .cl-list, .news-columns, .planner-cols, .tpg-body';
+const FX_STAGGER = '.widgets, .settings-page, .att-page, .feed, .tasks-list, .staff-list, .classes-grid, .ev-list, .rep-list, .notify-list, .health-list, .doc-list, .cl-list, .news-columns, .planner-cols, .tpg-body';
 
 // Content fades out where it scrolls off the bottom, instead of being cut by a hard line.
 // Only at the ends that actually have more content: at rest nothing is faded.
@@ -36,7 +36,7 @@ const SQUISH = {
   stretch: { k: 200, c: 13, press: .02,  follow: .11,  rot: 0,   st: 1.5 },
   wobble:  { k: 190, c: 7,  press: .03,  follow: .02,  rot: 3.2, st: .3 },
 };
-const SQUISH_TARGET = '.card, ' + FX_CARDS + ', ' + FX_ROWS;
+const SQUISH_TARGET = '.card:not(.board-card), ' + FX_CARDS + ', ' + FX_ROWS;
 const SQUISH_SKIP = 'button, a, input, select, textarea, label, summary, [contenteditable], .whandle, .wresize, .wedit, .win-grip, .range-slider';
 
 function initSquish(root) {
@@ -298,7 +298,7 @@ function initFx(root, scroller) {
 // when the entrance starts, so anything that appears later (a widget filling in,
 // a list re-rendering) does not start the whole animation again.
 const FX_ENTER_PLAIN = '.page-body > :not(.widgets):not(.settings-page):not(.att-page)';
-const FX_ENTER_BOXES = ':is(.widgets, .settings-page, .att-page, .feed, .feed-index, .tasks-list, .staff-list, .classes-grid, .ev-list, .rep-list, .notify-list, .health-list, .doc-list, .cl-list, .planner-cols, .tpg-body)';
+const FX_ENTER_BOXES = ':is(.widgets, .settings-page, .att-page, .feed, .tasks-list, .staff-list, .classes-grid, .ev-list, .rep-list, .notify-list, .health-list, .doc-list, .cl-list, .planner-cols, .tpg-body)';
 
 // An entrance item that fades from opacity 0 is a backdrop root: every glass panel
 // inside it (even one that loads later) loses its blur until the fade ends. With
@@ -310,6 +310,8 @@ function markEntrance(main) {
     if (glassOn) node.classList.add('fx-keep');
   };
   for (const node of main.querySelectorAll(FX_ENTER_PLAIN)) {
+    // Tool tabs run their own staggered card entrance; a panel DOM update during it must not re-mark the whole page.
+    if (node.classList.contains('tools-page') && node.querySelector('.fx-in')) continue;
     if (!node.classList.contains('fx-in')) keep(node, 'fx-in');
   }
   main._fxSeen ??= new Set();
@@ -325,7 +327,7 @@ function markEntrance(main) {
 
 function fxEnter(main) {
   const F = fx();
-  if (F.pageEnter === 'none') { main.classList.remove('fx-enter'); return; }
+  if (F.pageEnter === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) { main.classList.remove('fx-enter'); return; }
   main.classList.remove('fx-enter');
   // clear the marks from the last entrance
   for (const node of main.querySelectorAll('.fx-in, .fx-in-s, .fx-keep')) node.classList.remove('fx-in', 'fx-in-s', 'fx-keep');

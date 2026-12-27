@@ -35,13 +35,11 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
       // The demo news posts have to use the field names Compass sends, or the
       // post body comes out empty and the date and author go missing.
-      // The body preview is in the index item (.feed-preview); the full body is
-      // only in the reader pane once an item is selected.
       const newsBtn = [...(root()?.querySelectorAll('.nav-item') || [])].find(b => b.dataset.id === 'news');
       newsBtn?.click();
       await sleep(2500);
-      const first = root()?.querySelector('.feed-index-item');
-      const preview = (first?.querySelector('.feed-preview')?.textContent || '').trim();
+      const first = root()?.querySelector('.feed-item');
+      const preview = (first?.querySelector('.feed-body')?.textContent || '').trim();
       const author = (first?.querySelector('.feed-author')?.textContent || '').trim();
       const when = (first?.querySelector('.feed-meta')?.textContent || '').trim();
       check('the demo news posts have a body', preview.length > 0,

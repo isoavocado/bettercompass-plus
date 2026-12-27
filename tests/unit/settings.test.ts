@@ -51,7 +51,8 @@ beforeAll(() => {
 ${source}
 return {
     SETTINGS_DEFAULT, SETTING_LIMITS, sanitiseSettings, replaceSettings, resetSettings,
-    saveSettings, loadSettings, settings, cleanUserCss, applySettingsToHost, applyUserCss
+    saveSettings, loadSettings, settings, cleanUserCss, applySettingsToHost, applyUserCss,
+    sanitiseThemeLook, sanitiseThemePresets, captureThemeLook, defaultThemeLook, themeLookKey, applyThemePresetLook, applyThemePresetById
   };`);
   api = loader() as AnyRecord;
 });
@@ -72,7 +73,7 @@ describe('settings validation', () => {
     expect(partial.timetable).toEqual(api.SETTINGS_DEFAULT.timetable);
     expect(partial.nav.hidden).toEqual(['health']);
     expect(partial.nav.order).toEqual([
-      'home', 'timetable', 'news', 'tasks', 'events', 'reports', 'notifications',
+      'home', 'timetable', 'news', 'tasks', 'tools', 'events', 'reports', 'notifications',
       'staff', 'rooms', 'classes', 'attendance', 'docs', 'health', 'changelog', 'settings',
     ]);
   });
@@ -115,7 +116,7 @@ describe('settings validation', () => {
     expect(s.appearance.layout).toBe('classic');
     expect(s.appearance.iconStyle).toBe('regular');
     expect(s.appearance.listColumns).toBe('3');
-    expect(s.appearance.newsLayout).toBe('list');       // legacy grid migrates
+    expect(s.appearance).not.toHaveProperty('newsLayout');   // removed reading pane setting is dropped
     expect(s.appearance.rawMarkup).toBe(false);
     expect(s.timetable.cancelled).toBe('grey');
     expect(s.timetable.timeFormat).toBe('auto');
@@ -144,23 +145,73 @@ describe('settings validation', () => {
     const defaults = api.sanitiseSettings(null);
     expect(defaults.tasks).toEqual({ weekStart: 'monday', rollOver: true, plannerDays: 4 });
     expect(defaults.notify).toEqual({
-      dueTasks: true, grades: true, news: true,
+      dueTasks: true, grades: true, news: true, savedSearches: true,
       browser: false, quiet: false, quietStart: '22:00', quietEnd: '07:00',
     });
     const s = api.sanitiseSettings({
       tasks: { weekStart: 'friday', rollOver: 'yes', plannerDays: 9 },
       notify: {
-        dueTasks: false, grades: 'no', news: false, browser: true, quiet: true,
+        dueTasks: false, grades: 'no', news: false, savedSearches: false, browser: true, quiet: true,
         quietStart: '25:00', quietEnd: '07:30',
       },
     });
     expect(s.tasks).toEqual({ weekStart: 'monday', rollOver: true, plannerDays: 5 });
     expect(s.notify).toEqual({
-      dueTasks: false, grades: true, news: false, browser: true, quiet: true,
+      dueTasks: false, grades: true, news: false, savedSearches: false, browser: true, quiet: true,
       quietStart: '22:00', quietEnd: '07:30',
     });
     expect(api.sanitiseSettings({ tasks: { weekStart: 'sunday', rollOver: false, plannerDays: 2 } }).tasks)
       .toEqual({ weekStart: 'sunday', rollOver: false, plannerDays: 3 });
+  });
+
+  it('validates the debug layer toggle', () => {
+    expect(api.sanitiseSettings(null).advanced.debugLayers).toBe(false);
+    expect(api.sanitiseSettings({ advanced: { debugLayers: true } }).advanced.debugLayers).toBe(true);
+    expect(api.sanitiseSettings({ advanced: { debugLayers: 'yes' } }).advanced.debugLayers).toBe(false);
+  });
+
+  it('validates theme presets and keeps only safe look fields', () => {
+    const s = api.sanitiseSettings({ appearance: { presets: [
+      { id: 'default', name: 'Nope', look: {} },
+      { id: 't1', name: ' Night ', look: {
+        theme: 'dark', fontSize: 999, radius: -4, density: 'compact', iconStyle: 'sketch', flair: 'bold', customCss: 'bad',
+        palette: { mode: 'colour', scheme: 'nope', seedColour: '#112233' }, fx: { speed: 5, ripple: 'yes' },
+        border: { width: 99 }, liquid: { on: true, blur: 999 }, font: { family: 'serif' },
+      } },
+      { id: 't1', name: 'Duplicate', look: {} },
+      'bad',
+    ] } });
+    expect(s.appearance.presets).toHaveLength(1);
+    const p = s.appearance.presets[0];
+    expect(p.name).toBe('Night');
+    expect(p.look.theme).toBe('dark');
+    expect(p.look.fontSize).toBe(22);
+    expect(p.look.radius).toBe(0);
+    expect(p.look.density).toBe('compact');
+    expect(p.look.iconStyle).toBe('regular');
+    expect(p.look.flair).toBe('bold');
+    expect(p.look.font.family).toBe('serif');
+    expect(p.look).not.toHaveProperty('customCss');
+    expect(p.look.palette.mode).toBe('colour');
+    expect(p.look.palette.seedColour).toBe('#112233');
+    expect(p.look.fx.speed).toBe(25);
+    expect(p.look.border.width).toBe(6);
+    expect(p.look.liquid.blur).toBe(60);
+    expect(p.look.liquid.on).toBe(true);
+    // A default look matches the built-in capture, so Default shows as active on a fresh install.
+    expect(api.themeLookKey(api.defaultThemeLook())).toBe(api.themeLookKey(api.captureThemeLook()));
+  });
+
+  it('applies a theme preset look and keeps presets through a reset', () => {
+    api.replaceSettings({ appearance: { theme: 'light', presets: [{ id: 't1', name: 'Dark', look: { theme: 'dark', fontSize: 18 } }] } });
+    expect(api.settings.appearance.theme).toBe('light');
+    expect(api.applyThemePresetById('t1')).toBe(true);
+    expect(api.settings.appearance.theme).toBe('dark');
+    expect(api.settings.appearance.fontSize).toBe(18);
+    expect(savedWrites.some(w => w.settings?.appearance?.theme === 'dark')).toBe(true);
+    api.resetSettings();
+    expect(api.settings.appearance.theme).toBe('auto');
+    expect(api.settings.appearance.presets.map((p: AnyRecord) => p.name)).toEqual(['Dark']);
   });
 
   it('validates nested border, liquid, motion, font and palette objects', () => {
@@ -223,7 +274,7 @@ describe('settings validation', () => {
     expect(s.nav.hidden).toEqual(['news', 'home']);
     expect(s.nav.order.slice(0, 3)).toEqual(['tasks', 'home', 'timetable']);
     expect(new Set(s.nav.order).size).toBe(s.nav.order.length);
-    expect(s.nav.order).toHaveLength(api.settings.nav.order.length || 15);
+    expect(s.nav.order).toHaveLength(api.settings.nav.order.length || 16);
     expect(s.nav.quick).toEqual(['search', 'timetable', 'tasks', 'notifications']);
     expect(s.nav.pinned).toEqual(['staff', 'rooms', 'home']);
   });
@@ -312,16 +363,15 @@ describe('saving, loading and reset', () => {
     expect(written.appearance).not.toHaveProperty('unknown');
   });
 
-  it('loads stored settings and runs the legacy news-layout migration once', async () => {
-    store.settings = { appearance: { theme: 'dark', newsLayout: 'grid', fontSize: 17 }, nav: { width: 280 } };
+  it('loads stored settings and ignores the removed news layout value', async () => {
+    store.settings = { appearance: { theme: 'dark', newsLayout: 'split', fontSize: 17 }, nav: { width: 280 } };
     store.migrations = {};
     await api.loadSettings();
     expect(api.settings.appearance.theme).toBe('dark');
     expect(api.settings.appearance.fontSize).toBe(17);
-    expect(api.settings.appearance.newsLayout).toBe('list');
+    expect(api.settings.appearance).not.toHaveProperty('newsLayout');
     expect(api.settings.nav.width).toBe(280);
-    expect(store.migrations.newsLayoutList).toBe(true);
-    expect(store.settings.appearance.newsLayout).toBe('list');
+    expect(store.migrations.newsLayoutList).toBeUndefined();
   });
 
   it('hides Health check once for settings saved before it was hidden by default', async () => {

@@ -27,7 +27,7 @@ function markAllNotificationsRead() {
 }
 
 const notifyKindIcon = kind =>
-  kind === 'report' ? 'reports' : kind === 'task' ? 'tasks' : kind === 'grade' ? 'chart' : kind === 'news' ? 'news' : 'warning';
+  kind === 'report' ? 'reports' : kind === 'task' ? 'tasks' : kind === 'grade' ? 'chart' : kind === 'news' ? 'news' : kind === 'search' ? 'search' : 'warning';
 
 // Open the page or window a notification is about. Falls back to the Notifications page.
 function openNotification(item) {
@@ -62,6 +62,10 @@ function openNotification(item) {
       hooks.show('news', true);
       return true;
     }
+    if (t?.type === 'savedSearch' && t.q) {
+      if (typeof hooks.openSearch === 'function') { hooks.openSearch(t.q); return true; }
+      return false;
+    }
   } catch (err) {
     console.warn('[Complus] could not open notification target', err);
   }
@@ -80,8 +84,10 @@ async function loadNotify() {
 function saveNotify() {
   clearTimeout(notifySaveTimer);
   notifySaveTimer = setTimeout(() => {
+    const prune = (list, max) => { if (list.length > max) for (const k of list.sort((a, b) => notifyState.seen[a] - notifyState.seen[b]).slice(0, list.length - max)) delete notifyState.seen[k]; };
     const keys = Object.keys(notifyState.seen);
-    if (keys.length > 600) for (const k of keys.sort((a, b) => notifyState.seen[a] - notifyState.seen[b]).slice(0, keys.length - 600)) delete notifyState.seen[k];
+    prune(keys.filter(k => !k.startsWith('saved-search')), 600);
+    prune(keys.filter(k => k.startsWith('saved-search')), 2000);      // alert matches have their own, larger cap
     Promise.resolve(browser.storage.local.set({ notifications: { items: notifyState.items, seen: notifyState.seen, primed: notifyState.primed } })).catch(() => {});
   }, 400);
   for (const f of notifyBus) f();
@@ -218,6 +224,36 @@ async function checkNotifications() {
       if (ch.room && ch.room !== ch.roomWas) push('room', `Room change to ${ch.room}`, `${label}${ch.roomWas ? `. Usually ${ch.roomWas}.` : ''}`, ch.room);
     }
   } catch { /* timetable not available: carry on */ }
+  // Saved searches with "Notify me" ticked: run each query over the search sources and add new matches.
+  if (cfg.savedSearches !== false && typeof loadSavedSearches === 'function' && typeof contentSearchMatches === 'function') {
+    try {
+      const alerts = (await loadSavedSearches()).filter(s => s.alert);
+      if (alerts.length) {
+        ensureContentSearch(() => {});
+        for (let i = 0; i < 80 && contentSearchPending(); i++) await new Promise(r => setTimeout(r, 100));
+        for (const s of alerts) {
+          const armKey = `saved-search-armed:${s.id}`;
+          const firstRun = !notifyState.seen[armKey];      // remember current matches quietly, then announce only new ones
+          if (firstRun) notifyState.seen[armKey] = Date.now();
+          const parsed = searchParseQuery(s.q);
+          const groups = contentSearchMatches(parsed.tokens, 3, parsed.chips);
+          let added = 0;
+          for (const { src, hits } of groups) {
+            for (const hit of hits) {
+              if (!firstRun && added >= 3) break;
+              const key = `saved-search:${s.id}:${src.id}:${hit.id ?? hit.title}`;
+              const note = addNotification({
+                key, kind: 'search', title: `New match for “${s.name}”`,
+                body: [hit.title, src.label].filter(Boolean).join(' · ').slice(0, 160),
+                target: { type: 'savedSearch', id: s.id, q: s.q },
+              }, quiet || firstRun);
+              if (note) { fresh.push(note); if (!firstRun) added++; }
+            }
+          }
+        }
+      }
+    } catch { /* saved search alerts are optional */ }
+  }
   notifyState.primed = true;
   saveNotify();
   return fresh;

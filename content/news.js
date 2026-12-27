@@ -406,38 +406,26 @@ function dayHeading(d) {
 function renderNews(container) {
   const ac = new AbortController();
   const PAGE = 20;
-  const split = settings.appearance.newsLayout === 'split';
-  let savedOnly = false, items = [], done = false, busy = false, gen = 0, lastDay = '', selectedItem = null;
+  let savedOnly = false, items = [], done = false, busy = false, gen = 0, lastDay = '';
   const cursorOf = i => i.id;                                // cursor = last feedItemId
 
-  const page = el('div', `feed-page${split ? ' feed-split-page' : ''}`);
+  const page = el('div', 'feed-page');
   const allBtn = el('button', 'btn active', 'All');
   const savedBtn = el('button', 'btn', 'Saved');
   const tabs = el('div', 'tabs');
   tabs.append(allBtn, savedBtn);
-  const list = el('div', split ? 'feed-index' : 'feed');
-  const reader = split ? el('section', 'feed-reader') : null;
-  if (reader) reader.setAttribute('aria-label', 'Selected news item');
+  const list = el('div', 'feed');
+  list.setAttribute('aria-label', 'News items');
   const status = el('p', 'status');
   const more = el('button', 'btn', 'Load more');
   more.hidden = true;
   const debug = el('details', 'debug');
-  page.append(tabs);
-  if (split) {
-    const panes = el('div', 'feed-split');
-    list.setAttribute('aria-label', 'News items');
-    panes.append(list, reader);
-    page.append(panes);
-  } else page.append(list);
-  page.append(status, more);
+  page.append(tabs, list, status, more);
   if (DEBUG_FEED) page.append(debug);
   container.append(page);
 
   // The Chronicle: the school's entries about you, in a column of its own to the right
   // of the feed, built from the same parts so it looks and behaves the same way.
-  // It is a section of its own, so it is always here: the "News feed layout" setting
-  // only decides how the feed itself is arranged.
-  const pageEl = container.closest('.page');
   const columns = el('div', 'news-columns show-feed');
   // When the page is too narrow for two panels, the Chronicle gets a switch
   // rather than being pushed below the feed, where it would be miles away.
@@ -460,46 +448,6 @@ function renderNews(container) {
   const disposeChronicle = renderChronicle(columns);
   if (newsShowChronicle) { newsShowChronicle = false; pick('chronicle'); }
 
-  function drawReader() {
-    if (!split) return;
-    if (!selectedItem) {
-      reader.replaceChildren(el('p', 'status feed-reader-empty', 'Select a news item to read it here.'));
-      return;
-    }
-    const card = buildFeedCard(selectedItem, {
-      expanded: true,
-      onChange: item => {
-        for (const row of list.querySelectorAll('.feed-index-item')) {
-          if (row.feedItem === item) row.classList.toggle('unread', item.unread);
-        }
-      },
-    });
-    card.classList.add('feed-reader-item');
-    reader.replaceChildren(card);
-  }
-
-  function selectItem(item) {
-    selectedItem = item;
-    for (const row of list.querySelectorAll('.feed-index-item')) {
-      const active = row.feedItem === item;
-      row.classList.toggle('active', active);
-      row.setAttribute('aria-pressed', String(active));
-    }
-    drawReader();
-  }
-
-  function buildIndexItem(item) {
-    const row = el('button', `feed-index-item${item.unread ? ' unread' : ''}`);
-    row.type = 'button';
-    row.feedItem = item;                                   // object identity also handles items without an id
-    row.dataset.feedId = String(item.id ?? '');
-    row.setAttribute('aria-pressed', 'false');
-    // The visible title, author and preview are the accessible name, so it always matches what is on screen.
-    row.append(feedMini(item, { preview: true }));
-    row.onclick = () => selectItem(item);
-    return row;
-  }
-
   function setTab(saved) {
     savedOnly = saved;
     allBtn.classList.toggle('active', !saved);
@@ -512,8 +460,8 @@ function renderNews(container) {
 
   async function loadPage(reset) {
     if (reset) {
-      gen++; items = []; done = false; lastDay = ''; selectedItem = null;
-      list.replaceChildren(); drawReader();
+      gen++; items = []; done = false; lastDay = '';
+      list.replaceChildren();
     } else if (busy || done) return;
     const my = gen;
     busy = true;
@@ -530,17 +478,13 @@ function renderNews(container) {
       for (const item of got) {                              // a heading each time the day changes, so a long feed reads as days, not a stream
         const label = dayHeading(item.date);
         if (label !== lastDay) { list.append(el('h3', 'day-head', label)); lastDay = label; }
-        list.append(split ? buildIndexItem(item) : buildFeedCard(item));
+        list.append(buildFeedCard(item));
       }
       if (newsFocusId != null) {
         const target = items.find(i => String(i.id) === String(newsFocusId));
         newsFocusId = null;
         if (target) {
-          let node = null;
-          if (split) {
-            selectItem(target);
-            node = [...list.querySelectorAll('.feed-index-item')].find(r => r.feedItem === target) ?? null;
-          } else node = list.querySelectorAll('.feed-item')[items.indexOf(target)] ?? null;
+          const node = list.querySelectorAll('.feed-item')[items.indexOf(target)] ?? null;
           if (node) {
             node.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
             node.classList.add('search-hit');
@@ -548,7 +492,6 @@ function renderNews(container) {
           }
         }
       }
-      if (split && !selectedItem && items.length) selectItem(items[0]);
       done = got.length < PAGE;
       status.textContent = items.length ? '' : (savedOnly ? 'No saved items.' : 'No news items.');
       more.hidden = done || !got.length;
@@ -570,5 +513,5 @@ function renderNews(container) {
   }
 
   loadPage(true);
-  return () => { ac.abort(); disposeChronicle?.(); pageEl?.style.removeProperty('--page-max'); };
+  return () => { ac.abort(); disposeChronicle?.(); };
 }

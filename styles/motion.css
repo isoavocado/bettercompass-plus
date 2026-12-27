@@ -113,6 +113,16 @@
 }
 :host([data-btn="fill"]) :is(__FX_ROWS__):not(:disabled):hover :where(:not(.btn, .btn *)),
 :host([data-btn="both"]) :is(__FX_ROWS__):not(:disabled):hover :where(:not(.btn, .btn *)) { color: inherit; }
+/* Glass controls and rows are defined later with similar specificity; raise the hover fills so
+   the chosen Motion setting still wins while Liquid glass is on. */
+:host([data-liquid][data-btn="fill"]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn):not(:disabled):hover,
+:host([data-liquid][data-btn="both"]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn):not(:disabled):hover {
+  background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; box-shadow: 0 8px 24px rgba(31, 38, 135, .3);
+}
+:host([data-liquid][data-btn="fill"]) :is(__FX_ROWS__):not(:disabled):hover,
+:host([data-liquid][data-btn="both"]) :is(__FX_ROWS__):not(:disabled):hover {
+  background: var(--accent); color: var(--on-accent, #fff); border-color: transparent;
+}
 .ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: .28; transform: scale(0); pointer-events: none; animation: fx-ripple calc(.6s * var(--tk)) var(--ease) forwards; }
 
 /* sliding highlight behind the active sidebar page */
@@ -179,6 +189,11 @@
   }
   :host([data-navpill]) .nav-pill.wobble { animation: none; }
   :host([data-navpill]) .nav-pill:hover:not(.dragging):not(.wobble) { scale: none; }
+  /* page entrance, card hover movement and button press stay still when the system asks for less motion */
+  .main.fx-enter .fx-in, .main.fx-enter .fx-in-s { animation: none !important; }
+  :host([data-hover]) :is(__FX_CARDS__, __FX_TILT__) { transition: none !important; }
+  :host([data-hover]) :is(__FX_CARDS__, __FX_TILT__):hover { transform: none !important; }
+  :host([data-btn]) :is(.btn, .app-icon-btn, .nav-quick-btn, .studio-group-btn, __FX_ROWS__):active { transform: none !important; }
 }
 
 /* floating glow shapes, cursor glow, parallax, smooth scrolling */

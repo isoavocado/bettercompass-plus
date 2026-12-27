@@ -64,6 +64,85 @@ function clearRecentSearches() {
   persistSearchRecents();
 }
 
+// ---- saved searches (stored in this browser only; included in backups) ----
+const SAVED_SEARCH_KEY = 'savedSearches';
+const SAVED_SEARCH_MAX = 20;
+let savedSearchList = [], savedSearchLoaded = false, savedSearchPromise = null;
+function sanitiseSavedSearches(list) {
+  const out = [], seen = new Set();
+  for (const x of Array.isArray(list) ? list : []) {
+    if (!x || typeof x !== 'object') continue;
+    const id = typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(x.id) ? x.id : '';
+    const q = typeof x.q === 'string' ? x.q.trim().slice(0, 200) : '';
+    if (!id || seen.has(id) || q.length < 2) continue;
+    seen.add(id);
+    const name = (typeof x.name === 'string' ? x.name.trim() : '').slice(0, 40) || q.slice(0, 40);
+    out.push({ id, name, q, alert: x.alert === true, createdAt: Number.isFinite(Number(x.createdAt)) ? Math.round(Number(x.createdAt)) : 0 });
+    if (out.length >= SAVED_SEARCH_MAX) break;
+  }
+  return out;
+}
+function persistSavedSearches() {
+  try { Promise.resolve(browser.storage.local.set({ [SAVED_SEARCH_KEY]: savedSearchList })).catch(() => {}); } catch { /* storage unavailable */ }
+}
+function loadSavedSearches() {
+  if (savedSearchLoaded) return Promise.resolve(savedSearchList);
+  if (!savedSearchPromise) {
+    savedSearchPromise = Promise.resolve(browser.storage.local.get(SAVED_SEARCH_KEY))
+      .then(r => { savedSearchList = sanitiseSavedSearches(r?.[SAVED_SEARCH_KEY]); })
+      .catch(() => { savedSearchList = []; })
+      .finally(() => { savedSearchLoaded = true; savedSearchPromise = null; });
+  }
+  return savedSearchPromise;
+}
+const savedSearches = () => savedSearchList.slice();
+const savedSearchesLoaded = () => savedSearchLoaded;
+function saveSearchNow(q, name, { alert = false, id = '' } = {}) {
+  const query = String(q ?? '').trim().slice(0, 200);
+  if (query.length < 2) return Promise.resolve(null);
+  return loadSavedSearches().then(() => {
+    const nm = (String(name ?? '').trim() || query).slice(0, 40);
+    const existing = id ? savedSearchList.find(x => x.id === id) : null;
+    if (existing) {
+      existing.name = nm; existing.q = query; existing.alert = !!alert;
+      persistSavedSearches();
+      return { ...existing };
+    }
+    if (savedSearchList.length >= SAVED_SEARCH_MAX) return null;
+    const item = { id: 'ss' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: nm, q: query, alert: !!alert, createdAt: Date.now() };
+    savedSearchList.unshift(item);
+    persistSavedSearches();
+    return { ...item };
+  });
+}
+function updateSavedSearch(id, patch) {
+  return loadSavedSearches().then(() => {
+    const s = savedSearchList.find(x => x.id === id);
+    if (!s) return false;
+    if (patch && typeof patch.name === 'string') s.name = patch.name.trim().slice(0, 40) || s.name;
+    if (patch && typeof patch.alert === 'boolean') s.alert = patch.alert;
+    persistSavedSearches();
+    return true;
+  });
+}
+function removeSavedSearch(id) {
+  return loadSavedSearches().then(() => {
+    const at = savedSearchList.findIndex(x => x.id === id);
+    if (at < 0) return null;
+    const [removed] = savedSearchList.splice(at, 1);
+    persistSavedSearches();
+    return { removed, at };
+  });
+}
+function restoreSavedSearch(item, at = 0) {
+  if (!item || typeof item !== 'object') return Promise.resolve();
+  return loadSavedSearches().then(() => {
+    if (savedSearchList.length >= SAVED_SEARCH_MAX || savedSearchList.some(x => x.id === item.id)) return;
+    savedSearchList.splice(Math.min(Math.max(0, at), savedSearchList.length), 0, item);
+    persistSavedSearches();
+  });
+}
+
 const searchTokens = q => normKey(q).split(/\s+/).filter(Boolean);
 const searchAnchor = root => root.querySelector('.page') || root.querySelector('.shell') || root;
 

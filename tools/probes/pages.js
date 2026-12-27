@@ -263,8 +263,7 @@ const alphaOf = c => {
     const dayHeads = [...(root()?.querySelectorAll('.day-head') || [])];
     const readable = dayHeads.length > 0 && dayHeads.every(h => {
       if (alphaOf(getComputedStyle(h).backgroundColor) > 0.5) return true;
-      // in the split layout the dates live in the index panel, which has its own surface
-      const panel = h.closest('.feed-index, .card, .news-pane, .chronicle-list');
+      const panel = h.closest('.card, .news-pane, .chronicle-list');
       return !!panel && alphaOf(getComputedStyle(panel).backgroundColor) > 0.5;
     });
     check('the feed date headers have a background', readable,

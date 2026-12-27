@@ -4,10 +4,9 @@
   if (/^(?:www|support|help|docs|status|blog|community)\.compass\.education$/i.test(location.hostname) || location.hostname === 'compass.education') return;
   const HOST_ID = 'cct-tt-host';
   const state = { enabled: false, view: 'home' };
-  // Inline logo supplied by the user; a data URI avoids an extra packaged asset
-  // and keeps the mark self-contained inside the shadow DOM.
+  // Inline logo supplied by the user; kept as inline SVG so currentColor follows
+  // the accent colour, while avoiding an extra packaged asset.
   const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="700" zoomAndPan="magnify" viewBox="0 0 525 525.000007" height="700" preserveAspectRatio="xMidYMid meet" version="1.0"><defs><clipPath id="6c34950b0b"><path d="M 54.46875 107.941406 L 470.523438 107.941406 L 470.523438 523.996094 L 54.46875 523.996094 Z M 54.46875 107.941406 " clip-rule="nonzero"/></clipPath><clipPath id="57023b8533"><path d="M 262.496094 107.941406 C 147.605469 107.941406 54.46875 201.078125 54.46875 315.96875 C 54.46875 430.859375 147.605469 523.996094 262.496094 523.996094 C 377.386719 523.996094 470.523438 430.859375 470.523438 315.96875 C 470.523438 201.078125 377.386719 107.941406 262.496094 107.941406 Z M 262.496094 107.941406 " clip-rule="nonzero"/></clipPath><clipPath id="ad2b6cc90f"><path d="M 180 233 L 345 233 L 345 398 L 180 398 Z M 180 233 " clip-rule="nonzero"/></clipPath><clipPath id="eb75a50b0c"><path d="M 294.46875 188.402344 L 390.066406 284 L 230.605469 443.464844 L 135.003906 347.863281 Z M 294.46875 188.402344 " clip-rule="nonzero"/></clipPath><clipPath id="17ac96ccd7"><path d="M 344.269531 244.15625 L 316.152344 352.660156 C 314.003906 360.957031 307.523438 367.433594 299.226562 369.585938 L 190.726562 397.703125 C 187.921875 398.429688 184.945312 397.617188 182.898438 395.570312 C 180.851562 393.523438 180.039062 390.546875 180.765625 387.742188 L 208.882812 279.242188 C 211.035156 270.945312 217.511719 264.464844 225.808594 262.316406 L 334.3125 234.199219 C 337.113281 233.472656 340.089844 234.285156 342.136719 236.332031 C 344.183594 238.378906 344.996094 241.355469 344.269531 244.15625 Z M 344.269531 244.15625 " clip-rule="nonzero"/></clipPath><clipPath id="6322474b37"><path d="M 0 0.316406 L 165 0.316406 L 165 165 L 0 165 Z M 0 0.316406 " clip-rule="nonzero"/></clipPath><clipPath id="3e89943261"><path d="M 114.46875 -44.597656 L 210.066406 51 L 50.605469 210.464844 L -44.996094 114.863281 Z M 114.46875 -44.597656 " clip-rule="nonzero"/></clipPath><clipPath id="6c79d9d2ca"><path d="M 164.269531 11.15625 L 136.152344 119.660156 C 134.003906 127.957031 127.523438 134.433594 119.226562 136.585938 L 10.726562 164.703125 C 7.921875 165.429688 4.945312 164.617188 2.898438 162.570312 C 0.851562 160.523438 0.0390625 157.546875 0.765625 154.742188 L 28.882812 46.242188 C 31.035156 37.945312 37.511719 31.464844 45.808594 29.316406 L 154.3125 1.199219 C 157.113281 0.472656 160.089844 1.285156 162.136719 3.332031 C 164.183594 5.378906 164.996094 8.355469 164.269531 11.15625 Z M 164.269531 11.15625 " clip-rule="nonzero"/></clipPath><clipPath id="bbe369b4c7"><rect x="0" width="165" y="0" height="165"/></clipPath></defs><g clip-path="url(#6c34950b0b)"><g clip-path="url(#57023b8533)"><path stroke-linecap="butt" transform="matrix(0.748574, 0, 0, 0.748574, 54.469022, 107.939972)" fill="none" stroke-linejoin="miter" d="M 277.89776 0.00191572 C 124.418469 0.00191572 -0.000363424 124.420749 -0.000363424 277.900039 C -0.000363424 431.379329 124.418469 555.798162 277.89776 555.798162 C 431.37705 555.798162 555.795882 431.379329 555.795882 277.900039 C 555.795882 124.420749 431.37705 0.00191572 277.89776 0.00191572 Z M 277.89776 0.00191572 " stroke="currentColor" stroke-width="200" stroke-opacity="1" stroke-miterlimit="4"/></g></g><g clip-path="url(#ad2b6cc90f)"><g clip-path="url(#eb75a50b0c)"><g clip-path="url(#17ac96ccd7)"><g transform="matrix(1, 0, 0, 1, 180, 233)"><g clip-path="url(#bbe369b4c7)"><g clip-path="url(#6322474b37)"><g clip-path="url(#3e89943261)"><g clip-path="url(#6c79d9d2ca)"><path fill="currentColor" d="M 117.601562 -52.433594 L 217.902344 47.867188 L 47.46875 218.300781 L -52.832031 118 Z M 117.601562 -52.433594 " fill-opacity="1" fill-rule="nonzero"/></g></g></g></g></g></g></g></g><path stroke-linecap="round" transform="matrix(0.748574, 0, 0, 0.748574, 167.120387, 14.407962)" fill="none" stroke-linejoin="miter" d="M 50.002255 49.999024 L 204.827854 49.999024 " stroke="currentColor" stroke-width="100" stroke-opacity="1" stroke-miterlimit="4"/></svg>';
-  const COMPASS_LOGO_DATA_URI = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_SVG);
   let host, ui, fab, refractCtl = null;
   let moreMenuClose = () => {};
   let closePalette = null, closeProfile = null, closeCustomise = null;
@@ -61,6 +60,7 @@
     { id: 'timetable', icon: 'calendar', label: 'Calendar',     render: renderTimetablePage },
     { id: 'news',    icon: 'news',      label: 'News feed',      render: renderNews },
     { id: 'tasks',   icon: 'tasks',     label: 'Learning tasks', render: renderTasks },
+    { id: 'tools',   icon: 'tools',     label: 'Tools',          render: container => TOOLS.renderToolsPage(container) },
     { id: 'events',  icon: 'events',    label: 'Events',         render: renderEvents },
     { id: 'reports', icon: 'reports',   label: 'Reports',        render: renderReports },
     { id: 'notifications', icon: 'bell', label: 'Notifications', render: renderNotifications },
@@ -363,7 +363,7 @@
   let lastViewKey = '';
   let viewRefreshTimer = 0;
   const viewSettingsKey = () => JSON.stringify({
-    layout: settings.appearance.layout, newsLayout: settings.appearance.newsLayout,
+    layout: settings.appearance.layout,
     rawMarkup: settings.appearance.rawMarkup, highlightSubject: settings.appearance.highlightSubject,
     timetable: settings.timetable, demo: settings.advanced.demo, tasks: settings.tasks,
     theme: settings.appearance.theme, palette: settings.appearance.palette,
@@ -390,7 +390,7 @@
       dispose = null;
       shellCleanup();
       shellCleanup = () => {};
-      await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos()]);
+      await Promise.all([loadCustom(), loadState(), loadSettings(), loadBgImage(), loadArrange(), loadPhotos(), typeof TOOLS !== 'undefined' ? TOOLS.load() : Promise.resolve()]);
       // demo mode (Settings > Advanced): every Compass service answers with placeholders
       if (settings.advanced?.demo) {
         try { enableDemoMode(); } catch (err) { console.warn('[Complus] demo mode failed to enable', err); }
@@ -451,7 +451,7 @@
       // Static wrappers group related destinations without changing .nav as the pill's offset parent.
       // Home is a normal page here, but it can be hidden in Settings; the logo always leads to it.
       const groups = [
-        ['Workspace', ['home', 'timetable', 'news', 'tasks', 'events']],
+        ['Workspace', ['home', 'timetable', 'news', 'tasks', 'tools', 'events']],
         ['School', ['reports', 'notifications', 'staff', 'rooms', 'classes', 'docs', 'attendance']],
         ['Complus', ['health', 'changelog', 'settings']],
       ];
@@ -547,14 +547,15 @@
       brand.type = 'button';
       brand.title = 'Complus — go to Home';
       brand.setAttribute('aria-label', 'Complus — go to Home');
-      const logoImg = document.createElement('img');
-      logoImg.className = 'brand-logo';
-      logoImg.alt = '';                      // decorative: the button has its own accessible name
-      logoImg.width = 22; logoImg.height = 22;
-      logoImg.src = COMPASS_LOGO_DATA_URI;
+      const logoDoc = new DOMParser().parseFromString(LOGO_SVG, 'image/svg+xml');
+      const logo = document.importNode(logoDoc.documentElement, true);
+      logo.classList.add('brand-logo');
+      logo.setAttribute('aria-hidden', 'true');   // decorative: the button has its own accessible name
+      logo.setAttribute('focusable', 'false');
+      logo.removeAttribute('width'); logo.removeAttribute('height');
       const brandText = el('span', 'brand-text');
       brandText.append(el('span', 'brand-name', 'Complus'));
-      brand.append(logoImg, brandText);
+      brand.append(logo, brandText);
       brand.onclick = () => { sfx('nav'); show('home', true); };   // the logo always leads Home, even if the page is hidden
 
       const searchWrap = el('div', 'app-search');
@@ -570,18 +571,29 @@
       searchFilterBtn.setAttribute('aria-label', 'Search filters');
       searchFilterBtn.setAttribute('aria-expanded', 'false');
       searchFilterBtn.append(iconNode('filter'));
+      const searchSaveBtn = el('button', 'app-search-save');
+      searchSaveBtn.type = 'button';
+      searchSaveBtn.title = 'Save this search';
+      searchSaveBtn.setAttribute('aria-label', 'Save this search');
+      searchSaveBtn.append(iconNode('save'));
+      searchSaveBtn.disabled = true;
       const searchResults = el('div', 'search-results');
       searchResults.hidden = true;
+      const searchSaveBox = el('div', 'search-save-box');
+      searchSaveBox.hidden = true;
       const searchBody = el('div', 'search-body');
-      searchResults.append(searchBody);
+      searchResults.append(searchSaveBox, searchBody);
       const searchFilters = buildSearchFilters(() => updateSearch(false), { views: VIEWS });
       searchFilters.hidden = true;
-      searchWrap.append(iconNode('search'), search, searchFilterBtn, searchHint, searchFilters, searchResults);
-      let searchMatches = [], searchActive = 0;
+      searchWrap.append(iconNode('search'), search, searchFilterBtn, searchSaveBtn, searchHint, searchFilters, searchResults);
+      let searchMatches = [], searchActive = 0, searchManageOpen = false;
       const filterPanel = attachFilterPanel({ button: searchFilterBtn, panel: searchFilters, container: searchWrap, align: 'right' });
       const closeSearch = () => {
         filterPanel.close();
         searchResults.hidden = true;
+        searchSaveBox.hidden = true;
+        searchSaveBox.replaceChildren();
+        searchManageOpen = false;
       };
       searchFilterBtn.onclick = () => {
         if (filterPanel.isOpen()) filterPanel.close();
@@ -598,7 +610,96 @@
         sfx('nav');
         entry.run?.(searchCtx);
       };
-      const applySearchTerm = term => { search.value = term; updateSearch(true); search.focus(); };
+      const applySearchTerm = term => { searchManageOpen = false; search.value = term; updateSearch(true); search.focus(); };
+      const openSaveSearch = () => {
+        const raw = search.value.trim();
+        if (raw.length < 2) return;
+        searchSaveBox.replaceChildren();
+        const row = el('div', 'search-save-row');
+        const label = el('span', 'search-save-label', 'Save this search');
+        const input = el('input', 'search-save-name');
+        input.type = 'text'; input.maxLength = 40;
+        input.value = raw.slice(0, 40);
+        input.placeholder = 'Name this search';
+        input.setAttribute('aria-label', 'Name for the saved search');
+        for (const t of ['keydown', 'keyup', 'keypress']) input.addEventListener(t, e => e.stopPropagation());
+        const alertBox = el('input'); alertBox.type = 'checkbox';
+        const alertLabel = el('label', 'row check search-save-alert');
+        alertLabel.append(alertBox, el('span', '', 'Notify me in the bell'));
+        const save = el('button', 'btn small primary', 'Save'); save.type = 'button';
+        const cancel = el('button', 'btn small', 'Cancel'); cancel.type = 'button';
+        const closeBox = () => { searchSaveBox.hidden = true; searchSaveBox.replaceChildren(); };
+        const commit = async () => {
+          if (!searchSaveBox.childElementCount) return;
+          const name = input.value.trim() || raw.slice(0, 40);
+          const saved = await saveSearchNow(raw, name, { alert: alertBox.checked });
+          if (!saved) {
+            if (typeof showUndoToast === 'function') showUndoToast(`You can save up to ${SAVED_SEARCH_MAX} searches. Remove one with Manage.`);
+            return;
+          }
+          closeBox();
+          updateSearch(false);
+          if (typeof showUndoToast === 'function') showUndoToast(`Saved search “${saved.name}”`, async () => { await removeSavedSearch(saved.id); updateSearch(false); });
+        };
+        save.onclick = commit;
+        cancel.onclick = () => { closeBox(); search.focus(); };
+        input.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); commit(); }
+          else if (e.key === 'Escape') { e.preventDefault(); closeBox(); search.focus(); }
+        });
+        row.append(label, input, alertLabel, save, cancel);
+        searchSaveBox.append(row);
+        searchSaveBox.hidden = false;
+        input.focus(); input.select();
+      };
+      searchSaveBtn.onclick = () => {
+        if (searchSaveBox.hidden || !searchSaveBox.childElementCount) openSaveSearch();
+        else { searchSaveBox.hidden = true; searchSaveBox.replaceChildren(); }
+      };
+      function renderSearchManage() {
+        searchSaveBox.hidden = true;
+        searchMatches = [];
+        const head = el('div', 'search-manage-head');
+        head.append(el('span', 'search-manage-title', 'Saved searches'));
+        const done = el('button', 'btn small', 'Done'); done.type = 'button';
+        done.onclick = () => { searchManageOpen = false; updateSearch(false); search.focus(); };
+        head.append(done);
+        const list = el('div', 'search-manage-list');
+        for (const s of savedSearches()) {
+          const row = el('div', 'search-manage-row');
+          const nameIn = el('input', 'search-manage-name');
+          nameIn.type = 'text'; nameIn.maxLength = 40; nameIn.value = s.name;
+          nameIn.setAttribute('aria-label', `Name for saved search ${s.name}`);
+          for (const t of ['keydown', 'keyup', 'keypress']) nameIn.addEventListener(t, e => e.stopPropagation());
+          const commitName = async () => {
+            const nm = nameIn.value.trim();
+            if (!nm) { nameIn.value = s.name; return; }
+            await updateSavedSearch(s.id, { name: nm });
+            updateSearch(false);
+          };
+          nameIn.addEventListener('change', commitName);
+          nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); } });
+          const alertBox = el('input'); alertBox.type = 'checkbox'; alertBox.checked = !!s.alert;
+          alertBox.setAttribute('aria-label', `Notify me about ${s.name}`);
+          alertBox.onchange = () => { updateSavedSearch(s.id, { alert: alertBox.checked }); };
+          const alertLbl = el('label', 'row check search-manage-alert');
+          alertLbl.append(alertBox, el('span', '', 'Notify me'));
+          const run = el('button', 'btn small', 'Open'); run.type = 'button';
+          run.onclick = () => applySearchTerm(s.q);
+          const rm = el('button', 'btn small', 'Remove'); rm.type = 'button';
+          rm.onclick = async () => {
+            const res = await removeSavedSearch(s.id);
+            if (!res) return;
+            updateSearch(false);
+            if (typeof showUndoToast === 'function') showUndoToast(`Removed search “${res.removed.name}”`, async () => { await restoreSavedSearch(res.removed, res.at); if (host?.isConnected && !search.value.trim()) updateSearch(false); });
+          };
+          row.append(nameIn, el('span', 'search-manage-q', s.q), alertLbl, run, rm);
+          list.append(row);
+        }
+        searchBody.replaceChildren(head, list, buildSearchChipHint(applySearchTerm));
+        searchResults.hidden = false;
+        searchSaveBtn.disabled = true;
+      }
       const syncSearchActive = () => {
         [...searchResults.querySelectorAll('.search-result')].forEach((b, i) => {
           b.classList.toggle('active', i === searchActive);
@@ -607,33 +708,51 @@
       };
       const updateSearch = (reset = false) => {
         if (!host?.isConnected) return;
-        if (reset) searchActive = 0;
+        if (reset) { searchActive = 0; searchSaveBox.hidden = true; searchSaveBox.replaceChildren(); searchManageOpen = false; }
         const raw = search.value.trim();
         const parsed = searchParseQuery(raw);
         const tokens = parsed.tokens;
         const chips = parsed.chips;
         searchMatches = [];
+        searchSaveBtn.disabled = raw.length < 2 || searchManageOpen;
         if (!raw) {
-          // Empty box: show recent searches once they have loaded.
-          if (!searchRecentsLoaded()) loadRecentSearches().then(() => { if (host?.isConnected && !search.value.trim()) updateSearch(false); });
+          // Empty box: saved searches first, then recent searches, once they have loaded.
+          if (!searchRecentsLoaded() || !savedSearchesLoaded()) {
+            Promise.all([loadRecentSearches(), loadSavedSearches()]).then(() => { if (host?.isConnected && !search.value.trim()) updateSearch(false); });
+          }
+          const savedList = savedSearches();
+          if (searchManageOpen && savedList.length) { renderSearchManage(); return; }
+          searchManageOpen = false;
           const recents = searchRecents();
-          if (recents.length) {
-            searchMatches = recents.map(term => ({ group: 'Recent', title: term, icon: 'search', run: () => applySearchTerm(term) }));
+          const entries = [];
+          for (const s of savedList) entries.push({ group: 'Saved searches', title: s.name, meta: s.q, icon: 'search', run: () => applySearchTerm(s.q) });
+          for (const term of recents) entries.push({ group: 'Recent', title: term, icon: 'search', run: () => applySearchTerm(term) });
+          searchMatches = entries;
+          if (entries.length) {
             renderSearchList(searchBody, searchMatches, {
               variant: 'bar', emptyText: '',
               onChoose: chooseSearch,
               onHover: (entry, i) => { if (searchActive !== i) { searchActive = i; syncSearchActive(); } },
               decorate: b => b.classList.add('search-recent'),
             });
-            const clr = el('button', 'search-more search-recent-clear', 'Clear recent searches');
-            clr.type = 'button';
-            clr.onclick = () => { clearRecentSearches(); updateSearch(false); };
-            searchBody.append(clr, buildSearchChipHint(applySearchTerm));
+            if (savedList.length) {
+              const mg = el('button', 'search-more search-saved-manage', 'Manage saved searches');
+              mg.type = 'button';
+              mg.onclick = () => { searchManageOpen = true; updateSearch(false); };
+              searchBody.append(mg);
+            }
+            if (recents.length) {
+              const clr = el('button', 'search-more search-recent-clear', 'Clear recent searches');
+              clr.type = 'button';
+              clr.onclick = () => { clearRecentSearches(); updateSearch(false); };
+              searchBody.append(clr);
+            }
+            searchBody.append(buildSearchChipHint(applySearchTerm));
             searchResults.hidden = false;
             searchActive = Math.min(searchActive, Math.max(0, searchMatches.length - 1));
             syncSearchActive();
           } else {
-            // No recent searches yet: show the filter examples so the chips are easy to find.
+            // Nothing saved or recent yet: show the filter examples so the chips are easy to find.
             searchBody.replaceChildren(buildSearchChipHint(applySearchTerm));
             searchResults.hidden = false;
           }
@@ -642,6 +761,11 @@
         const q = normKey(parsed.free);
         const typeChip = searchChipType(chips);
         const entries = [];
+        if (q) {
+          for (const s of savedSearches().filter(x => normKey(`${x.name} ${x.q}`).includes(q)).slice(0, 3)) {
+            entries.push({ group: 'Saved searches', title: s.name, meta: s.q, icon: 'search', run: () => applySearchTerm(s.q) });
+          }
+        }
         // Pages always rank above content; exact/prefix page names come first.
         // With only a filter chip (due:, class:), leave the pages out of the way.
         const pagesAllowed = typeChip === 'page' || (!typeChip && (!!q || !chips.length));
@@ -652,6 +776,7 @@
             group: 'Pages', title: v.label, meta: settings.nav.hidden.includes(v.id) ? 'Hidden page' : 'Page', icon: v.icon,
             run: () => show(v.id, true),
           });
+          if (typeof TOOLS !== 'undefined' && searchPageOn('tools')) entries.push(...TOOLS.searchEntries(q, show));
         }
         let pending = false;
         if (!typeChip || !['page', 'command'].includes(typeChip)) {
@@ -1081,6 +1206,9 @@
       };
       document.addEventListener('keydown', onGlobalKey);
       setNotifyViewHooks?.(show, root);
+      // Open after the click that chose the notification has finished, so the outside-click handler
+      // does not immediately close the dropdown again.
+      if (notifyViewHooks) notifyViewHooks.openSearch = q => { setTimeout(() => { if (host?.isConnected) applySearchTerm(String(q ?? '')); }, 0); };
       const notifyCleanup = initNotifyWatcher({ isEnabled: () => state.enabled });
       shellCleanup = () => {
         setNotifyViewHooks?.(null, null);

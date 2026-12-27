@@ -10,10 +10,13 @@ function openBcCustomise(root, { onHomeLayout, views = [], show } = {}) {
   });
   const { dialog, close } = ctl;
   const header = el('header', 'bc-drawer-head');
+  const headTop = el('div', 'bc-drawer-head-top');
   const heading = el('div', '');
-  heading.append(el('span', 'eyebrow', 'Make it yours'), el('h2', '', 'Customise'), el('p', '', 'Changes preview instantly and save on this device.'));
-  const x = el('button', 'app-icon-btn'); x.type = 'button'; x.setAttribute('aria-label', 'Close customisation'); x.append(iconNode('close')); x.onclick = close;
-  header.append(heading, x);
+  heading.append(el('h2', '', 'Settings'));
+  const x = el('button', 'app-icon-btn'); x.type = 'button'; x.setAttribute('aria-label', 'Close settings'); x.append(iconNode('close')); x.onclick = close;
+  headTop.append(heading, x);
+  const strip = el('div', 'bc-drawer-strip');
+  header.append(headTop, strip);
   const body = el('div', 'bc-drawer-body');
   const footer = el('footer', 'bc-drawer-foot');
   const home = el('button', 'btn glass');
@@ -30,7 +33,7 @@ function openBcCustomise(root, { onHomeLayout, views = [], show } = {}) {
   const mountSettings = () => {
     disposeSettings?.();
     body.replaceChildren();
-    disposeSettings = renderSettings(body, { views, show, rebuild: () => mountSettings() });
+    disposeSettings = renderSettings(body, { views, show, rebuild: () => mountSettings(), railHost: strip });
   };
   mountSettings();
 

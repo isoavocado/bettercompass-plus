@@ -7,6 +7,9 @@
 
 const CHANGELOG = [
   { v: '0.58.0', groups: [
+    { h: 'Added', items: [
+      '**Tools page:** a new Workspace page with eight study tools: scientific calculator, unit converter, formula sheet, citation builder, circuit calculators, whiteboard, graph plotter and focus timer. Tools follow the Liquid glass, theme, spacing and Motion settings; the whiteboard recolours with the theme; the focus timer keeps running across pages and reloads. Tool state stays in this browser and is included in backups.',
+    ]},
     { h: 'Changed', items: [
       '**New name: Complus:** the extension is now called Complus. The app bar logo, the sidebar group, the popup, the options page and error messages use the new name. The Firefox add-on uses the permanent ID `complus@isoavocado.github.io`.',
       '**Data collection notice:** the manifest now declares `locationInfo`, because the weather widget sends the place name and coordinates to Open-Meteo.',
