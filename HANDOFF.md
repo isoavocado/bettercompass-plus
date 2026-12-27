@@ -3,7 +3,7 @@
 Everything you need to work on Complus: what it is, how it is put
 together, how to debug it, and what is still open.
 
-**Current version: 0.58.0** (61 content scripts including `compat.js`, plus
+**Current version: 0.59.0** (61 content scripts including `compat.js`, plus
 the shared core and generated CSS).
 
 ---
@@ -31,7 +31,7 @@ the shared core and generated CSS).
 │   └── tools/              <- the probe harness (development only, never shipped)
 │
 └── releases/                       <- every release zip (not in git)
-    └── bettercompass-plus-v0.56.0.zip   <- the current one
+    └── complus-v0.59.0.zip   <- the current one
 ```
 
 The release zips are built **into `../releases/`**, one level above the

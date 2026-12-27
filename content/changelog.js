@@ -6,10 +6,36 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
-  { v: '0.58.0', groups: [
+  { v: '0.59.0', groups: [
     { h: 'Added', items: [
       '**Tools page:** a new Workspace page with eight study tools: scientific calculator, unit converter, formula sheet, citation builder, circuit calculators, whiteboard, graph plotter and focus timer. Tools follow the Liquid glass, theme, spacing and Motion settings; the whiteboard recolours with the theme; the focus timer keeps running across pages and reloads. Tool state stays in this browser and is included in backups.',
+      '**Tools on Home and with school data:** pin the Calculator, Graph and Timer tools as Home widgets and open the full tool from the widget. Pick school data inside tools: marks for the calculator and graph, class tasks in the timer, and your classes in formula sheets. The graph plotter saves graphs, and the whiteboard pans and zooms over one endless canvas.',
+      '**Home layouts:** save, rename, switch and delete up to 12 Home layouts from the edit bar. Saved layouts are included in backups. Reset returns to Default without deleting them.',
+      '**Theme presets:** save, name, rename and delete up to 12 looks in the Appearance tab, then switch between them. Saved looks are included in backups.',
+      '**Saved searches:** save a search from the search box, open and manage saved searches in the empty search dropdown, and get a bell notification when a saved alert search finds a new match.',
+      '**Grade goals:** set a goal from 1 to 100 for each subject on the Learning tasks page. A mark shows on the grade bar and the page counts how many subjects are at their goal.',
+      '**Animated GIF backgrounds:** GIF files stay animated instead of turning into a still image, in both the background and Liquid glass refraction.',
+      '**Debug layers:** a new Advanced setting shows every layout box with its name and colour, so you can see which box is which.',
     ]},
+    { h: 'Changed', items: [
+      '**Redesigned Customise drawer:** the search box and tab strip now sit in the drawer header. Settings tabs look like sidebar buttons, with icons, a sliding accent pill and the same hover, press and reduced-motion behaviour. Cards use icons, dividers are replaced by setting boxes, and rows have live previews and colour swatch chips.',
+      '**Wider Customise drawer:** the drawer opens wider so live previews and longer labels fit on screen.',
+      '**Graph plotter:** the controls sit on the left and the graph on the right, with a draggable divider. You can pan, zoom, read roots, intercepts and intersections, plot a second function, and edit the point table.',
+      '**Whiteboard:** pan and zoom across one endless canvas with mouse, wheel and keyboard controls, and export the current view as a PNG.',
+      '**Tools tabs:** the active tool tab has a sliding accent pill like the sidebar.',
+      '**Home editor:** the edit bar stays at the top while you scroll, and the Add widget menu scrolls.',
+      '**Logo colour:** the top-left logo now uses the accent colour and follows theme and palette changes.',
+      '**News feed cards:** the reading pane setting is removed; posts stay as cards.',
+    ]},
+    { h: 'Fixed', items: [
+      '**Tools readability in dark themes:** calculator keys, formula sheet buttons, timer presets, history rows and formula notes keep readable text colours in dark themes and in Liquid glass rows mode.',
+      '**Tools layout:** inputs and fields stay inside their cards at desktop and 390 px widths, and Home tool widgets no longer scroll sideways.',
+      '**Timer after reload:** the focus timer shows its running status text again after a reload.',
+      '**Tool tab entrance:** switching tool tabs no longer plays the page entrance twice.',
+      '**Backgrounds and backups:** GIF backgrounds survive reloads and backup restore, and backups include tools, Home layouts, saved searches, grade goals and theme presets.',
+    ]},
+  ]},
+  { v: '0.58.0', groups: [
     { h: 'Changed', items: [
       '**New name: Complus:** the extension is now called Complus. The app bar logo, the sidebar group, the popup, the options page and error messages use the new name. The Firefox add-on uses the permanent ID `complus@isoavocado.github.io`.',
       '**Data collection notice:** the manifest now declares `locationInfo`, because the weather widget sends the place name and coordinates to Open-Meteo.',
