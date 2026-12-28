@@ -92,8 +92,9 @@
 .health-original-count { font-size: 11.5px; }
 .health-original-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
 .health-original-note { margin: 0; font-size: 11.5px; }
-.health-original-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
+.health-original-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow: auto; overscroll-behavior: contain; }
 .health-original-row {
+  flex: none;
   border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line));
   border-radius: var(--radius-sm); background: color-mix(in srgb, var(--card) 55%, transparent); overflow: hidden;
 }
@@ -107,11 +108,17 @@
 .health-original-meta, .health-original-suggest { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
 .health-original-empty { margin: 0; padding: 4px 0; font-size: 12px; }
 .health-pretty-hint { margin: 0 0 6px; font-size: 11.5px; }
+.health-checking { display: inline-flex; align-items: center; gap: 6px; }
+.health-checking .loading-spinner { width: 12px; height: 12px; border-width: 2px; }
 .health-json-tree { gap: 4px; }
 .health-json-tree .res-folder { background: color-mix(in srgb, var(--bg) 60%, transparent); }
 .health-json-tree .res-head { padding: 5px 8px; font-size: 12px; }
 .health-json-tree .res-body { padding: 2px 4px 6px 12px; border-top: 0; }
-.health-json-row { align-items: flex-start; flex-wrap: wrap; gap: 5px 8px; padding: 4px 6px; }
+.health-json-row {
+  align-items: flex-start; flex-wrap: wrap; gap: 5px 8px; padding: 4px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.health-json-row:last-child { border-bottom: 0; }
 .health-json-tree .res-head .health-json-key { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .health-json-row .health-json-key {
   flex: 0 1 30%; min-width: 70px; max-width: 100%; font-family: ui-monospace, monospace;

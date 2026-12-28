@@ -82,6 +82,104 @@ async function getPageUserId(sender) {
   }
 }
 
+// ---- original Compass view response capture (page MAIN world) ----
+// Installs wrappers around the page's real fetch and XHR so response bodies are kept for
+// the Health check > Original Compass view list. Replies are posted back to the content script.
+function originalHookMain(active) {
+  const KEY = '__complusOriginalHook';
+  if (!active) {
+    if (window[KEY]) window[KEY].active = false;
+    return { ok: true };
+  }
+  if (window[KEY]) {
+    window[KEY].active = true;
+    return { ok: true };
+  }
+  const st = { active: true };
+  try { window[KEY] = st; } catch { /* page may freeze globals */ }
+  const abs = url => { try { return new URL(String(url), document.baseURI).href; } catch { return String(url); } };
+  const MAX_TEXT = 400000;
+  const post = (kind, info, status, ok, ms, text, error) => {
+    if (!st.active) return;
+    try {
+      window.postMessage({
+        __complusHealth: true, kind, url: info.url, method: info.method, body: info.body,
+        status, ok, ms, text: typeof text === 'string' ? text.slice(0, MAX_TEXT) : '', error: error || '',
+      }, '*');
+    } catch { /* ignore */ }
+  };
+  try {
+    const origFetch = window.fetch;
+    if (typeof origFetch === 'function') {
+      window.fetch = function (input, init) {
+        if (!st.active) return origFetch.apply(this, arguments);
+        const info = { url: '', method: 'GET', body: '' };
+        try {
+          info.url = abs(input && typeof input === 'object' && 'url' in input ? input.url : input);
+          info.method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+          const b = init && init.body;
+          if (typeof b === 'string') info.body = b.slice(0, 10000);
+        } catch { /* ignore */ }
+        const started = performance.now();
+        return origFetch.apply(this, arguments).then(res => {
+          try {
+            const copy = res.clone();
+            copy.text().then(
+              text => post('fetch', info, res.status, res.ok, Math.round(performance.now() - started), text, ''),
+              () => post('fetch', info, res.status, res.ok, Math.round(performance.now() - started), '', 'Could not read response body'));
+          } catch {
+            post('fetch', info, res.status, res.ok, Math.round(performance.now() - started), '', 'Could not read response body');
+          }
+          return res;
+        }, err => {
+          post('fetch', info, 0, false, Math.round(performance.now() - started), '', String((err && err.message) || err));
+          throw err;
+        });
+      };
+    }
+  } catch { /* page may block replacing fetch */ }
+  try {
+    const XHR = window.XMLHttpRequest;
+    if (XHR && XHR.prototype) {
+      const proto = XHR.prototype;
+      const origOpen = proto.open, origSend = proto.send;
+      proto.open = function (method, url) {
+        try { this.__complusInfo = { url: abs(url), method: String(method || 'GET').toUpperCase(), body: '' }; } catch { /* ignore */ }
+        return origOpen.apply(this, arguments);
+      };
+      proto.send = function (body) {
+        try {
+          const xhr = this, info = this.__complusInfo || { url: '', method: 'GET', body: '' };
+          if (typeof body === 'string') info.body = body.slice(0, 10000);
+          if (st.active) {
+            const started = performance.now();
+            xhr.addEventListener('loadend', () => {
+              let text = '', error = '';
+              try {
+                if (!xhr.responseType || xhr.responseType === 'text') text = xhr.responseText || '';
+                else if (xhr.responseType === 'json') text = xhr.response == null ? '' : JSON.stringify(xhr.response);
+              } catch { error = 'Could not read response body'; }
+              if (!xhr.status) error = error || 'Request failed';
+              post('xhr', info, xhr.status, xhr.status >= 200 && xhr.status < 400, Math.round(performance.now() - started), text, error);
+            });
+          }
+        } catch { /* ignore */ }
+        return origSend.apply(this, arguments);
+      };
+    }
+  } catch { /* page may block replacing XHR */ }
+  return { ok: true };
+}
+async function installOriginalHook(sender, active) {
+  if (!sender?.tab?.id || !browser.scripting?.executeScript) return { ok: false, error: 'not available' };
+  try {
+    await browser.scripting.executeScript({ target: { tabId: sender.tab.id }, world: 'MAIN', func: originalHookMain, args: [!!active] });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+}
+
 // ---- desktop notifications ----
 async function showBrowserNotification(msg, sender) {
   if (!msg || typeof msg.title !== 'string') return { ok: false, error: 'bad notification' };
@@ -156,6 +254,7 @@ async function handleMessage(msg, sender) {
   if (msg?.type === 'fetchImage') return (await senderAllowed(sender)) ? fetchImage(msg.url) : { ok: false, error: 'not allowed' };
   if (msg?.type === 'showNotification') return (await senderAllowed(sender)) ? showBrowserNotification(msg, sender) : { ok: false, error: 'not allowed' };
   if (msg?.type === 'testEndpoint') return (await senderAllowed(sender)) ? runEndpointTest(msg.url, sender?.tab?.url || sender?.url, msg.method, msg.body) : { ok: false, error: 'not allowed' };
+  if (msg?.type === 'originalHook') return (await senderAllowed(sender)) ? installOriginalHook(sender, msg.active) : { ok: false, error: 'not allowed' };
   if (msg?.type !== 'fetchJson') return undefined;
   if (!(await senderAllowed(sender))) return { ok: false, error: 'not allowed' };
   let url;

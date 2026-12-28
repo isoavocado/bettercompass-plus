@@ -504,8 +504,8 @@ function healthEntryText(e, { redact = false } = {}) {
   return redact ? healthRedactText(text) : text;
 }
 function healthOriginalText(e, { redact = false } = {}) {
+  if (e.json != null) return JSON.stringify(healthEntryValue(e, { redact }), null, 2);
   let text = e.text || '';
-  if (!text && e.json != null) text = JSON.stringify(e.json, null, 2);
   if (healthUi.hideBase64) text = healthStripBase64Text(text);
   return redact ? healthRedactText(text) : text;
 }
@@ -768,7 +768,7 @@ function healthNotify() {
 const HEALTH_ORIGINAL_MAX = 120;
 const healthOriginal = {
   active: false, entries: [], observer: null, timer: 0, startedAt: 0, seen: new Set(),
-  hooked: false, hookTried: false,
+  hooked: false, hookTried: false, mainHook: false,
 };
 function healthOriginalReport(kind, info, status, ok, ms, text, error) {
   if (!healthOriginal.active) return;
@@ -807,6 +807,21 @@ function healthOriginalReport(kind, info, status, ok, ms, text, error) {
   item.treeState = null;
   healthNotify();
 }
+// The page-world hook (installed by background.js through browser.scripting) posts each
+// captured reply here, so responses are visible even in an isolated content-script world.
+function healthOriginalPageMessage(ev) {
+  const d = ev?.data;
+  if (!d || d.__complusHealth !== true) return;
+  const info = {
+    url: typeof d.url === 'string' ? d.url : '',
+    method: typeof d.method === 'string' ? d.method : 'GET',
+    body: typeof d.body === 'string' ? d.body.slice(0, 10000) : '',
+  };
+  const text = typeof d.text === 'string' ? d.text.slice(0, 400000) : '';
+  healthOriginalReport(d.kind === 'xhr' ? 'xhr' : 'fetch', info, Number(d.status) || 0, !!d.ok,
+    Number(d.ms) || 0, text, typeof d.error === 'string' ? d.error.slice(0, 300) : '');
+}
+if (typeof window !== 'undefined') window.addEventListener('message', healthOriginalPageMessage);
 function healthOriginalInstallSameWorldHooks() {
   if (window.__bcOriginalHooked) return true;
   window.__bcOriginalHooked = true;
@@ -965,7 +980,25 @@ function healthOriginalInstallHooks() {
   healthOriginal.hookTried = true;
   try {
     const w = window.wrappedJSObject;
-    if (typeof exportFunction === 'function' && w && w !== window) {
+    if (w === window) {
+      // Preview page: the scripts run in the page's own world already.
+      healthOriginal.hooked = healthOriginalInstallSameWorldHooks();
+    } else if (typeof browser !== 'undefined' && browser.runtime?.sendMessage) {
+      // Extension page: wrap the real page fetch/XHR in the MAIN world from the background helper.
+      healthOriginal.mainHook = true;
+      healthOriginal.hooked = true;
+      Promise.resolve(browser.runtime.sendMessage({ type: 'originalHook', active: true })).then(res => {
+        if (!res?.ok) {
+          healthOriginal.mainHook = false;
+          healthOriginal.hooked = false;
+          healthOriginal.hookTried = false;
+        }
+      }).catch(() => {
+        healthOriginal.mainHook = false;
+        healthOriginal.hooked = false;
+        healthOriginal.hookTried = false;
+      });
+    } else if (typeof exportFunction === 'function' && w && w !== window) {
       healthOriginal.hooked = healthOriginalInstallXrayHooks(w);
     } else {
       healthOriginal.hooked = healthOriginalInstallSameWorldHooks();
@@ -1036,6 +1069,9 @@ function healthStopOriginalCapture() {
   if (!healthOriginal.active) return;
   try { healthOriginalAdd(performance.getEntriesByType('resource')); } catch { /* ignore */ }
   healthOriginal.active = false;
+  if (healthOriginal.mainHook) {
+    try { Promise.resolve(browser.runtime.sendMessage({ type: 'originalHook', active: false })).catch(() => {}); } catch { /* ignore */ }
+  }
   try { healthOriginal.observer?.disconnect(); } catch { /* ignore */ }
   healthOriginal.observer = null;
   clearInterval(healthOriginal.timer);
@@ -1445,7 +1481,13 @@ function renderHealth(container, ctx = {}) {
     return st === 'warn' ? 'warning' : st === 'fail' ? 'failed' : 'ok';
   }
   function shapeNotes(e) {
-    if (!e.shape || e.shape.state === 'pending') return el('span', 'muted', 'Checking response shape…');
+    if (!e.shape || e.shape.state === 'pending') {
+      const box = el('span', 'muted health-checking');
+      const spin = el('span', 'loading-spinner');
+      spin.setAttribute('aria-hidden', 'true');
+      box.append(spin, el('span', '', 'Checking response shape…'));
+      return box;
+    }
     const box = el('div', 'health-notes');
     for (const n of e.shape.notes || []) {
       const cls = e.shape.state === 'fail' ? 'health-note health-note-fail' : e.shape.state === 'warn' ? 'health-note health-note-warn' : 'health-note health-note-ok';
@@ -1620,6 +1662,7 @@ function renderHealth(container, ctx = {}) {
     detail.append(actions);
     detail.append(el('h4', 'health-h', 'Response'));
     if (healthUi.prettyJson && item.json != null) {
+      detail.append(el('p', 'health-pretty-hint muted', 'Edit any value to sanitise it. Copy response and Export log use your edits.'));
       detail.append(buildJsonTree(item));
     } else {
       const raw = healthOriginalText(item);
@@ -1638,8 +1681,7 @@ function renderHealth(container, ctx = {}) {
     if (!t) return;
     const head = el('div', 'health-tester-result-head');
     if (t.pending) {
-      head.append(el('span', 'health-pill health-pill-warn', 'Testing…'), el('span', 'health-tester-url-shown', `${t.method || 'GET'} ${t.url}`));
-      testerResult.append(head);
+      testerResult.append(loadingIndicator('Testing…'), el('span', 'health-tester-url-shown', `${t.method || 'GET'} ${t.url}`));
       return;
     }
     const r = t.result || { ok: false, error: 'No response.' };
@@ -1655,8 +1697,15 @@ function renderHealth(container, ctx = {}) {
     else if (r.skipped) note = r.skipped;
     if (note) testerResult.append(el('p', 'health-tester-note' + (!r.ok ? ' health-v-fail' : ' muted'), note));
     if (r.ok && !r.opaque && r.body) {
-      let body = r.body;
-      try { if (/json/i.test(r.contentType || '') || /^\s*[[{]/.test(body)) body = JSON.stringify(JSON.parse(body), null, 2); } catch { /* plain text */ }
+      const entry = healthLog.entries.find(e => e.id === t.entryId);
+      if (entry && healthUi.prettyJson && entry.json != null) {
+        testerResult.append(el('p', 'health-pretty-hint muted', 'Edit any value to sanitise it. Export log uses your edits.'), buildJsonTree(entry));
+        return;
+      }
+      let body = entry && entry.json != null ? healthEntryText(entry) : r.body;
+      if (!entry || entry.json == null) {
+        try { if (/json/i.test(r.contentType || '') || /^\s*[[{]/.test(body)) body = JSON.stringify(JSON.parse(body), null, 2); } catch { /* plain text */ }
+      }
       const pre = el('pre', 'health-json health-tester-body');
       pre.textContent = body.length > 20000 ? body.slice(0, 20000) + '\n… (truncated)' : body;
       testerResult.append(pre);
@@ -1694,13 +1743,14 @@ function renderHealth(container, ctx = {}) {
     else shape = { state: 'ok', notes: [`HTTP ${status}${result.statusText ? ' ' + result.statusText : ''}${result.contentType ? ` · ${String(result.contentType).split(';')[0]}` : ''}`] };
     const meta = healthMeta('Endpoint tester');
     const sentNote = healthRequestText(sentBody);
-    healthUi.tester = { url: raw, method, result };
-    healthPush({
+    const entry = {
       id: ++healthLog.seq, time: Date.now(), label: 'Endpoint tester', endpoint: healthEndpoint(result.url), method: result.method,
       status, ok: httpOk, duration, request: sentNote, json, text: replyBody, bytes: Number(result.bytes) || (replyBody ? replyBody.length : null),
       error: result.ok ? '' : (result.error || ''), file: false, shape,
       consumers: meta.consumers, selectors: [], page: '',
-    });
+    };
+    healthUi.tester = { url: raw, method, result, entryId: entry.id };
+    healthPush(entry);
     drawTester();
   }
   function drawOriginal() {
@@ -1757,7 +1807,7 @@ function renderHealth(container, ctx = {}) {
   statusSel.addEventListener('change', drawList);
   search.addEventListener('input', drawList);
   filesBox.addEventListener('change', drawList);
-  prettyBox.onchange = () => { healthUi.prettyJson = prettyBox.checked; refreshOpenDetails(); refreshOpenOriginal(); };
+  prettyBox.onchange = () => { healthUi.prettyJson = prettyBox.checked; refreshOpenDetails(); refreshOpenOriginal(); drawTester(); };
   base64Box.onchange = () => { healthUi.hideBase64 = base64Box.checked; refreshOpenDetails(); refreshOpenOriginal(); };
   originalCopy.onclick = () => copyButtonText(originalCopy, [...new Set(healthOriginal.entries.map(e => e.path))].join('\n'), 'Copy endpoints');
   originalClear.onclick = () => {

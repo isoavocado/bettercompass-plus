@@ -68,7 +68,7 @@ def build_extension(repo, origin, workdir):
     """Copy the extension and let it run on the mock host."""
     build = workdir / "extension"
     build.mkdir(parents=True, exist_ok=True)
-    for name in ("content", "icons", "manifest.json", "background.js",
+    for name in ("content", "icons", "manifest.json", "background.js", "endpoint.js",
                  "popup.html", "popup.js", "options.html", "options.js", "options.css"):
         source = repo / name
         if source.is_dir():

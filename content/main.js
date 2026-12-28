@@ -207,7 +207,7 @@
 
     if (on) {
       try { healthStopOriginalCapture?.(); } catch { /* ignore */ }
-      show(state.view);
+      show(state.view, true);                 // keep hidden pages (for example Health check) when returning from the original view
     } else {
       showSeq++;
       for (const a of exitAnims) a.cancel();
@@ -377,7 +377,7 @@
       const key = viewSettingsKey();
       if (key === lastViewKey) return;
       lastViewKey = key;
-      if (state.view && state.view !== 'settings') show(state.view);
+      if (state.view && state.view !== 'settings') show(state.view, true);
     }, 220);
   };
 
@@ -1393,7 +1393,7 @@
   const rerender = () => {
     clearTimeout(rr);
     // the Settings page edits these values itself; rebuilding it would steal focus while you type
-    rr = setTimeout(() => { if (state.enabled && ui && state.view !== 'settings') show(state.view); }, 0);
+    rr = setTimeout(() => { if (state.enabled && ui && state.view !== 'settings') show(state.view, true); }, 0);
   };
   custom.onChange = rerender;
   browser.storage.onChanged.addListener((changes, area) => {
