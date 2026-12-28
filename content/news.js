@@ -466,7 +466,7 @@ function renderNews(container) {
     const my = gen;
     busy = true;
     more.hidden = true;
-    status.textContent = 'Loading…';
+    status.replaceChildren(loadingIndicator('Loading…'));
     try {
       const data = reset ? await getFeed(savedOnly)
         : await fetchFeed({ count: PAGE, savedOnly,

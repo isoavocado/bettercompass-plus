@@ -29,3 +29,16 @@
 .btn.primary { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
 
 .status, .empty { color: var(--muted); margin: 8px 0; }
+.loading-indicator {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; padding: 34px 12px; text-align: center; color: var(--muted);
+}
+.loading-spinner {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent);
+  animation: loading-spin calc(.9s * var(--tk, 1)) linear infinite;
+}
+.loading-text { font-size: calc(13px * var(--fs, 14) / 14); animation: loading-fade calc(1.4s * var(--tk, 1)) ease-in-out infinite; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@keyframes loading-fade { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .loading-spinner, .loading-text { animation: none; } }

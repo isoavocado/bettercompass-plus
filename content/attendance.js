@@ -239,7 +239,7 @@ function mountAttendanceDay(body, actions, state) {
   async function draw() {
     const mine = ++seq, d = state.date;
     label.textContent = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-    content.replaceChildren(el('p', 'status', 'Loading…'));
+    content.replaceChildren(loadingIndicator('Loading…'));
     try {
       const [periods, overview, events] = await Promise.all([getDayPeriods(d), getDayOverview(d), getEvents(d, d).catch(() => [])]);
       if (dead || mine !== seq) return;
@@ -327,7 +327,7 @@ function renderAttendance(container) {
 
   // ---- school approvals (item 15) ----
   const ap = card('School approvals', 'approvals', true);
-  ap.body.append(el('p', 'status', 'Loading…'));
+  ap.body.append(loadingIndicator('Loading…'));
 
   const parseWcf = v => { if (v == null) return null; const s = String(v); const a = s.indexOf('Date('); return a < 0 ? new Date(s) : new Date(Number(s.slice(a + 5, s.indexOf(')', a)))); };
   const fmt = d => d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + hm(d) : '—';
@@ -383,7 +383,7 @@ function renderAttendance(container) {
   async function drawYear() {
     const year = state.year;
     yLabel.textContent = String(year);
-    for (const b of [sum, cal, act]) b.body.replaceChildren(el('p', 'status', 'Loading…'));
+    for (const b of [sum, cal, act]) b.body.replaceChildren(loadingIndicator('Loading…'));
 
     getTermDays(year).then(raw => {
       if (dead || year !== state.year) return;

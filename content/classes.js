@@ -54,7 +54,7 @@ function openSubjectWindow(subject, from) {
   w.setTitle(subject.subjectLongName || subject.name || 'Subject',
     [subject.importIdentifier, subject.facultyName].filter(Boolean).join(' · '));
   const body = el('div', 'subject-body');
-  body.append(el('p', 'status', 'Loading classes…'));
+  body.append(loadingIndicator('Loading classes…'));
   w.body.append(body);
   getStandardClassesOfSubject(subject.subjectId).then(res => {
     const classes = res?.data ?? [];
@@ -78,7 +78,8 @@ function renderClasses(container) {
   const split = el('div', 'classes-split');
   const aside = el('aside', 'classes-groups');
   const main = el('div', 'classes-main');
-  const note = el('p', 'status', 'Loading…');
+  const note = el('p', 'status');
+  note.append(loadingIndicator('Loading…'));
   const grid = el('div', 'classes-grid');
   main.append(note, grid);
   split.append(aside, main);
@@ -101,7 +102,7 @@ function renderClasses(container) {
   }
 
   async function load() {
-    note.textContent = 'Loading…';
+    note.replaceChildren(loadingIndicator('Loading…'));
     grid.replaceChildren();
     try {
       const [gRes, uid] = await Promise.all([loadFormGroups(), resolveUserId()]);
@@ -123,7 +124,7 @@ function renderClasses(container) {
   async function loadClasses() {
     if (selectedGroupId === null) return;
     const gid = Number(selectedGroupId);
-    note.textContent = 'Loading classes…';
+    note.replaceChildren(loadingIndicator('Loading classes…'));
     grid.replaceChildren();
     try {
       // -1 = "current relevant year", which Compass resolves server-side.

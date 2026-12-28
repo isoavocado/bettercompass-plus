@@ -153,7 +153,7 @@ function renderChronicle(container) {
     const my = gen;
     busy = true;
     more.hidden = true;
-    status.textContent = 'Loading…';
+    status.replaceChildren(loadingIndicator('Loading…'));
     try {
       const data = await fetchChronicle({ start: items.length, pageSize: PAGE, signal: ac.signal });
       if (ac.signal.aborted || my !== gen) return;
@@ -195,7 +195,7 @@ function renderChronicle(container) {
       status.textContent = `Could not load the chronicle (${err.message}).`;
       status.classList.add('status', 'error');
       const retry = el('button', 'btn small', 'Try again');
-      retry.onclick = () => { status.textContent = 'Loading…'; loadPage(true); };
+      retry.onclick = () => { status.replaceChildren(loadingIndicator('Loading…')); loadPage(true); };
       status.replaceChildren(document.createTextNode(`Could not load the chronicle (${err.message}). `), retry);
     } finally {
       busy = false;

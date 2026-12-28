@@ -139,7 +139,8 @@ function buildGraphCard(g) {
 function renderReports(container) {
   let dead = false;
   const page = el('div', 'reports-page');
-  const graphs = el('div', 'graphs'), list = el('div', 'rep-list'), status = el('p', 'status', 'Loading…');
+  const graphs = el('div', 'graphs'), list = el('div', 'rep-list'), status = el('p', 'status');
+  status.append(loadingIndicator('Loading…'));
   page.append(graphs, list, status);
   container.append(page);
 

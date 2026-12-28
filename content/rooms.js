@@ -49,7 +49,7 @@ function renderRooms(container) {
   const arr = makeArrangeable(list, { page: 'rooms' });
 
   async function fillClasses(box, loc) {
-    box.replaceChildren(el('p', 'status', 'Checking your timetable…'));
+    box.replaceChildren(loadingIndicator('Checking your timetable…'));
     try {
       const start = new Date();
       start.setHours(0, 0, 0, 0);
@@ -122,7 +122,7 @@ function renderRooms(container) {
   archBox.onchange = () => { locationsUi.archived = archBox.checked; showAll = false; redraw(); };
   more.onclick = () => { showAll = true; redraw(); };
 
-  count.textContent = 'Loading…';
+  count.replaceChildren(loadingIndicator('Loading…'));
   (async () => {
     try {
       const data = await getLocations();

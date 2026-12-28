@@ -58,7 +58,7 @@ function renderSchoolDocs(container) {
 
   const treeWrap = el('div', 'doc-tree-wrap');
   const treeHost = el('div', 'doc-tree');
-  treeHost.append(el('p', 'status', 'Loading documentation…'));
+  treeHost.append(loadingIndicator('Loading documentation…'));
   treeWrap.append(treeHost);
   const previewWrap = el('div', 'doc-preview-wrap');
   const preview = el('div', 'doc-preview');
@@ -91,7 +91,7 @@ function renderSchoolDocs(container) {
   // The preview of a file that can be shown as it is: a PDF, an image or text.
   const showFilePreview = async (node, kind) => {
     if (!kind) { previewStage.replaceChildren(); return; }
-    previewStage.replaceChildren(el('p', 'status', 'Loading preview…'));
+    previewStage.replaceChildren(loadingIndicator('Loading preview…'));
     const c = node.content ?? {};
     if (!c.fileAssetId) { previewStage.replaceChildren(el('p', 'muted', 'This file is a link, so there is nothing to preview here.')); return; }
     try {

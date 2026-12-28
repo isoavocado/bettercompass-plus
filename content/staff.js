@@ -437,7 +437,7 @@ function renderStaff(container) {
   formerBox.onchange = () => { staffUi.former = formerBox.checked; showAll = false; redraw(); };
   more.onclick = () => { showAll = true; redraw(); };
 
-  count.textContent = 'Loading…';
+  count.replaceChildren(loadingIndicator('Loading…'));
   (async () => {
     try {
       const data = await getStaff();

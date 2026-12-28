@@ -233,7 +233,7 @@ function renderTimetablePage(container) {
     const mine = ++seq;
     termSel.hidden = ui.mode !== 'term';
     prev.disabled = next.disabled = false;
-    body.replaceChildren(el('p', 'status', 'Loading…'));
+    body.replaceChildren(loadingIndicator('Loading…'));
     const run = { week: drawWeek, month: drawMonth, term: drawTerm }[ui.mode];
     run(mine).catch(err => { if (!dead && mine === seq) fail(err); });
   }

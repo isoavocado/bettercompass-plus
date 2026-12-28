@@ -1,6 +1,17 @@
 const el = (tag, cls = '', text = '') =>
   Object.assign(document.createElement(tag), { className: cls, textContent: text });
 
+// A centered, animated loading indicator for pages and panels.
+const loadingIndicator = (text = 'Loading…') => {
+  const box = el('span', 'loading-indicator');
+  box.setAttribute('role', 'status');
+  box.setAttribute('aria-live', 'polite');
+  const spin = el('span', 'loading-spinner');
+  spin.setAttribute('aria-hidden', 'true');
+  box.append(spin, el('span', 'loading-text', text));
+  return box;
+};
+
 const hour12Opt = () => {
   const f = settings.timetable.timeFormat;
   return f === '12h' ? { hour12: true } : f === '24h' ? { hour12: false } : {};
