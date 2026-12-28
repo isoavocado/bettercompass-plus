@@ -89,9 +89,6 @@ See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 | `https://api.open-meteo.com/*`, `https://geocoding-api.open-meteo.com/*` | The weather widget. |
 | Optional: any `https://` site | Only the single address you choose to add, when you add it. |
 
-## Quirks/Bugs
-- Description of specific classes may not appear. If you go to learning tasks and back to the class it should fix the issue.
-
 ## Development
 
 ### Local dummy-data preview
