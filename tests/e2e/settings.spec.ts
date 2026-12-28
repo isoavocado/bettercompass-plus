@@ -391,7 +391,7 @@ test.describe('settings that do work', () => {
   test('flat task lists use the chosen column count', async ({ page }) => {
     await openApp(page);
     await gotoPage(page, 'tasks');
-    await page.locator('.staff-bar .btn', { hasText: 'Filters' }).click();
+    await page.locator('.tasks-tabs .btn', { hasText: 'Filters' }).click();
     const group = page.locator('.filters-panel select').nth(1);
     await group.selectOption('none');
     await expect(page.locator('.task-group.flat')).toBeVisible();

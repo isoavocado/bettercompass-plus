@@ -15,6 +15,7 @@
 
 /* ---------- news feed: paging + actions ---------- */
 .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.tasks-tabs { position: relative; align-items: center; flex-wrap: wrap; }
 .btn.active { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
 .btn.small { padding: 4px 10px; font-size: calc(12px * var(--fs, 14) / 14); }
 .btn:disabled { opacity: .55; cursor: default; }

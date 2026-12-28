@@ -757,7 +757,7 @@ function renderTasks(container) {
     };
     return b;
   });
-  const tabs = el('div', 'tabs');
+  const tabs = el('div', 'tabs tasks-tabs');
   tabs.append(...chips);
 
   const subjectSel = el('select');
@@ -848,7 +848,7 @@ function renderTasks(container) {
   filtersPanel.append(filterRows);
 
   const bar = el('div', 'staff-bar');
-  const filterPopover = attachFilterPanel({ button: filtersBtn, panel: filtersPanel, container: bar });
+  const filterPopover = attachFilterPanel({ button: filtersBtn, panel: filtersPanel, container: tabs });
   filtersBtn.onclick = e => { e.stopPropagation(); filterPopover.toggle(); };
   // composedPath sees the real controls inside the shadow root; ev.target is
   // retargeted to the host at document level and made inside clicks look outside.
@@ -870,7 +870,8 @@ function renderTasks(container) {
   listTab.append(iconNode('notes'), el('span', '', 'List'));
   planTab.append(iconNode('calendar'), el('span', '', 'Planner'));
   modeTabs.append(viewLabel, listTab, planTab);
-  bar.append(search, filtersBtn, filtersPanel);
+  bar.append(search);
+  tabs.append(filtersBtn, filtersPanel);
   const gradesBox = el('section', 'card grades-card');
   const note = el('p', 'status');
   const list = el('div', 'tasks-list');
@@ -1472,7 +1473,7 @@ function renderTasks(container) {
     const my = gen;
     for (let n = 0; n < 60 && !done && my === gen && !ac.signal.aborted; n++) {
       if (busy) { await new Promise(r => setTimeout(r, 120)); continue; }
-      status.textContent = `Loading the rest of your tasks… (${items.length} so far)`;
+      status.replaceChildren(loadingIndicator(`Loading the rest of your tasks… (${items.length} so far)`));
       await loadPage(false);
     }
     if (my === gen && done) status.textContent = '';
@@ -1532,8 +1533,8 @@ function renderTasks(container) {
 
     note.textContent = !done && items.length
       ? `Filters apply to the ${items.length} tasks loaded so far.` : '';
-    status.textContent = busy ? 'Loading…'
-      : !items.length ? 'No tasks.' : !shown.length ? 'No tasks match.' : '';
+    if (busy) status.replaceChildren(loadingIndicator('Loading…'));
+    else status.textContent = !items.length ? 'No tasks.' : !shown.length ? 'No tasks match.' : '';
     more.hidden = done || busy || !items.length;
   }
 
@@ -1543,7 +1544,7 @@ function renderTasks(container) {
     const my = gen;
     busy = true;
     more.hidden = true;
-    status.textContent = 'Loading…';
+    status.replaceChildren(loadingIndicator('Loading…'));
     try {
       // No academicGroupId means Compass's current relevant year. An explicit
       // selection sends its numeric id. "All years" fans out across the known
