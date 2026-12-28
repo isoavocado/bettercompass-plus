@@ -1,6 +1,6 @@
 # DESIGN.md — Complus
 
-Design tokens and patterns as they exist in the code at **v0.59.0**: the built
+Design tokens and patterns as they exist in the code at **v0.59.1**: the built
 `content/timetable.css`, `styles/*.css`, `content/settings.js`, `content/palette.js`
 and the page scripts. Every value below is read from that source. Where a setting
 changes a value, the default is given and the range is noted. Sections marked

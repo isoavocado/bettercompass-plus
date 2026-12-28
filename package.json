@@ -1,6 +1,6 @@
 {
   "name": "complus",
-  "version": "0.59.0",
+  "version": "0.59.1",
   "private": true,
   "description": "Complus browser extension development checks and build tools.",
   "scripts": {

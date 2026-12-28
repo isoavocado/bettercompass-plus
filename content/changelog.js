@@ -6,6 +6,23 @@
 // A group's heading starts with Added / Changed / Fixed, which picks its colour.
 
 const CHANGELOG = [
+  { v: '0.59.1', groups: [
+    { h: 'Added', items: [
+      '**Compass and OneRoster presets:** the Health check endpoint tester now has Compass service endpoints, OneRoster routes and an attendance summary example, with a filled-in address, method and body.',
+      '**Loading indicators:** pages and panels show a centered spinner and message while they load, including response shape checks and the endpoint tester.',
+    ]},
+    { h: 'Changed', items: [
+      '**Tasks filters:** the Filters button and panel now sit in the task tab row and wrap with the tabs, so they stay on screen on narrow pages.',
+    ]},
+    { h: 'Fixed', items: [
+      '**Liquid glass readability:** glass keeps the tint hue at the theme light or dark tone, so text and muted text stay readable over any wallpaper and palette. The wallpaper shows at 16% over the theme background while glass is on, and frosted menus stay nearly opaque.',
+      '**Class and event windows:** a window with one pane, such as a class subject list or an event without consent, medical or payment details, fills the whole window.',
+      '**Dock, tabs and drawer:** the Dock navigation and the Settings and Tools tabs wrap instead of hiding pages or tabs. The Customise drawer only pushes the page aside on screens 1280 px wide or more.',
+      '**App bar and narrow screens:** long page names wrap, the app bar adapts to the shell width, the phone search keeps its filter button, and pages no longer scroll sideways at phone widths.',
+      '**Home widgets:** Welcome chips stay visible in the widget, widget headers wrap instead of cutting titles, and changing Page gap no longer changes widget heights.',
+      '**Health check capture and Pretty JSON:** the Original Compass view captures page fetch and XHR replies in the extension, Pretty JSON edits stay in the tester, copy and export, and the original list scrolls inside its panel. Returning from the original view or changing a setting keeps you on Health check.',
+    ]},
+  ]},
   { v: '0.59.0', groups: [
     { h: 'Added', items: [
       '**Tools page:** a new Workspace page with eight study tools: scientific calculator, unit converter, formula sheet, citation builder, circuit calculators, whiteboard, graph plotter and focus timer. Tools follow the Liquid glass, theme, spacing and Motion settings; the whiteboard recolours with the theme; the focus timer keeps running across pages and reloads. Tool state stays in this browser and is included in backups.',
