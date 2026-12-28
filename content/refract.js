@@ -227,6 +227,9 @@ function initRefraction(root, scroller) {
         ctx.restore();
       }
     }
+    // theme scrim over the wallpaper: page text and glass panels stay readable over any image
+    const scrim = image && cs.getPropertyValue('--lg-scrim').trim();
+    if (scrim) { ctx.fillStyle = scrim; ctx.fillRect(0, 0, W, H); }
     // total softness behind the glass = your image blur and the glass blur, combined like Gaussians
     return { source: raw, w: W, h: H, sigma: Math.hypot(a.bgBlur, a.liquid.blur) * dpr };
   }
@@ -254,13 +257,14 @@ function initRefraction(root, scroller) {
   function paramsFor() {
     const L = settings.appearance.liquid, z = uiScale(), dpr = dprNow();
     const cs = getComputedStyle(host);
-    const tint = (cs.getPropertyValue('--lg-tint') || '255, 255, 255').split(',').map(x => parseFloat(x) / 255);
+    const baseCss = cs.getPropertyValue('--lg-base').trim() || '255, 255, 255';
+    const tint = baseCss.split(',').map(x => parseFloat(x) / 255);
     return {
       z, dpr, refract: L.refraction / 100, aberration: L.aberration / 100,
       edge: 0.7 * L.shine / 100, specular: 0.5 * L.shine / 100, fresnel: 0.6 * L.shine / 100,     // 20% = the old fixed, subtle values
       bevel: L.depth * z * dpr, distance: L.distance / 100, clarity: L.clarity / 100,
       light: [-0.7071, 0.7071],                                    // light from the top left
-      tint: [...tint, Math.min(0.9, parseFloat(cs.getPropertyValue('--lg-a')) || 0.3)],
+      tint: [...tint, parseFloat(cs.getPropertyValue('--lg-a-base')) || 0.88],
     };
   }
 

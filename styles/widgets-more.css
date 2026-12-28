@@ -1,17 +1,33 @@
 /* Source section: widgets-more. Built into content/timetable.css by scripts/build-css.mjs. */
 /* ================= welcome widget ================= */
-.hello { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; padding: 4px 2px; }
+/* the widget is a container, so the greeting and the chips fit the width of the card, not of the page */
+.hello { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; padding: 4px 2px; container-type: inline-size; }
 .hello-text { min-width: 0; flex: 1 1 14rem; }
 /* the Up next widget: the groups of lessons, one after another */
 .up-next-body { display: flex; flex-direction: column; gap: 12px; }
 .hello-title { font-size: calc(30px * var(--fs, 14) / 14); font-weight: 760; letter-spacing: -.02em; line-height: 1.15;
   background: linear-gradient(90deg, var(--text) 40%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hello-sub { color: var(--muted); margin-top: 2px; }
-.hello-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+/* the chips always share one row, so all of them stay visible in the widget's default height */
+.hello-chips { display: flex; flex-wrap: nowrap; gap: 10px; margin-left: auto; }
 .hello-chip { display: flex; flex-direction: column; gap: 1px; padding: 9px 16px; border-radius: var(--radius); min-width: 7.5rem;
   background: color-mix(in srgb, var(--accent) 11%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); }
 .hello-chip .k { font-size: calc(11px * var(--fs, 14) / 14); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
-.hello-chip .v { font-weight: 600; }
+.hello-chip .v { font-weight: 600; overflow-wrap: anywhere; }
+@container (max-width: 720px) {
+  .hello { gap: 8px 0; padding: 0 2px; }
+  .hello-text { flex: 1 1 100%; }
+  .hello-chips { width: 100%; margin-left: 0; gap: 8px; }
+  .hello-chip { flex: 1 1 0; min-width: 0; padding: 5px 10px; }
+  .hello-chip .k { font-size: calc(10px * var(--fs, 14) / 14); }
+  .hello-chip .v { font-size: calc(12px * var(--fs, 14) / 14); line-height: 1.22; }
+}
+@container (max-width: 380px) {
+  .hello { gap: 6px 0; }
+  .hello-title { font-size: calc(20px * var(--fs, 14) / 14); }
+  .hello-chip { padding: 6px 7px; }
+  .hello-chip .v { font-size: calc(11.5px * var(--fs, 14) / 14); }
+}
 
 /* countdown widget */
 .cd { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px; }

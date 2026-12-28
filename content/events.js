@@ -150,8 +150,6 @@ function openEventWindow(e, fromEl) {
   // whole window; wrapping them in a .lw-cols put them in the body's first grid column only.
   const side = el('div', 'lw-side');
   const main = el('div', 'lw-main');
-  w.body.append(side, main);
-  makeSplit(w.body, side, main, 'event', { min: 200, max: 420, def: 250 });
 
   // ---- left pane: the administrative bits ----
   if (!e.club && (e.requiresConsent || e.requiresPayment || e.cost > 0 || e.going != null)) {
@@ -176,7 +174,13 @@ function openEventWindow(e, fromEl) {
     }
     if (lines.childNodes.length) side.append(lwCard('info', 'Details', lines));
   }
-  if (!side.childNodes.length) side.append(el('p', 'status', 'Nothing extra to show for this one.'));
+  // No left-pane details for this event: the main pane fills the whole window instead of leaving an empty side pane.
+  if (side.childNodes.length) {
+    w.body.append(side, main);
+    makeSplit(w.body, side, main, 'event', { min: 200, max: 420, def: 250 });
+  } else {
+    w.body.append(main);
+  }
 
   // ---- main pane: hero, then the at-a-glance cards, then the About text ----
   const hero = el('section', 'lw-hero');
@@ -258,7 +262,7 @@ function renderEvents(container) {
     const [, , method] = EV_TABS.find(t => t[0] === eventsUi.tab);
     list.replaceChildren();
     more.hidden = true;
-    status.textContent = 'Loading…';
+    status.replaceChildren(loadingIndicator('Loading…'));
     try {
       const raw = await getActionCentre(method);
       if (dead || mine !== seq) return;

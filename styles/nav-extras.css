@@ -1,8 +1,9 @@
 /* Source section: nav-extras. Built into content/timetable.css by scripts/build-css.mjs. */
 /* ---------- sidebar quick actions & pinned pages ---------- */
 .nav-quick[hidden], .nav-pinned[hidden], .studio-group[hidden] { display: none; }
+/* one column (the grid default), so each quick action label is shown in full */
 .nav-quick {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+  display: grid; gap: 4px;
   padding-bottom: 10px; border-bottom: 1px solid var(--page-line);
 }
 .nav-quick-btn {

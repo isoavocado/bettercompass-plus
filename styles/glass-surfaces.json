@@ -272,7 +272,7 @@
     ".ql-form input",
     ".staff-bar input[type=\"text\"]",
     ".subj-row input[type=\"text\"]",
-    ".tools-page .key",
+    ".tools-page .key:not(.eq)",
     ".tools-page .mini-key",
     ".tools-page .seg",
     ".tools-page .seg-btn",

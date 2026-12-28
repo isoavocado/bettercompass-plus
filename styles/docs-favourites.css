@@ -65,9 +65,9 @@
 .fav-name { font-weight: 600; }
 .fav-url { margin-left: auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); }
-.doc-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0 2px; }
+.doc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; padding: 4px 0 2px; }
 .doc-title { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
-.doc-search { flex: none; width: 260px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); }
+.doc-search { flex: 1 1 160px; width: auto; min-width: 0; max-width: 260px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); }
 .doc-body { display: flex; flex: 1; min-height: 0; gap: 8px; }
 .doc-tree-wrap { flex: none; width: min(26rem, 45%); display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
 .doc-tree { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
@@ -97,6 +97,14 @@
 .doc-row.doc-file:hover { color: var(--accent); }
 /* the name takes the space, so the count, the meta and the button sit at the end */
 .doc-row .doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Narrow page: the search fills its row and the preview stacks under the folder tree. */
+@container main (max-width: 640px) {
+  .doc-search { max-width: none; }
+  .doc-body { flex-direction: column; }
+  .doc-tree-wrap { width: auto; max-height: 45vh; }
+  .doc-preview-wrap { min-height: 220px; }
+}
 
 /* School docs: full-height split pane. */
 .doc-page-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }

@@ -25,16 +25,21 @@
   --lg-border: rgba(255, 255, 255, .1);
   --lg-shadow: 0 8px 32px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
-:host([data-liquid]) { --surf: rgba(var(--lg-tint), var(--lg-a)); --surf2: var(--surf); }
+/* --lg-base is the readable glass colour (the chosen tint held at the theme's light or dark tone);
+   --lg-a-base is the matching surface opacity. Both come from settings.js. */
+:host([data-liquid]) { --surf: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88)); --surf2: var(--surf); }
 :host([data-liquid]) .bg:not(.has-image) { background: var(--lg-gradient); }
-:host([data-liquid]) .main { background: transparent; }
-:host([data-liquid]) :is(__GLASS_SURFACES__) { background: rgba(var(--lg-tint), 0.42); -webkit-backdrop-filter: blur(var(--lg-blur, 12px));
-  backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%); }
+/* the wallpaper shows at 16% over the theme background while glass is on, so page text and cards stay readable over any image */
+:host([data-liquid]) .bg-img { opacity: .16; }
+:host([data-liquid]) .main { background: transparent; --muted: var(--lg-muted-gap); }
+:host([data-liquid]) :is(__GLASS_SURFACES__) { background: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 12px)); backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%);
+  --muted: var(--glass-muted); }
 :host([data-liquid]) :is(__GLASS_SURFACES__) { border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow); }
-/* Frosted-blur mode: a readable frosted surface without WebGL refraction. Cards stay at a solid
-   frosted opacity so the backdrop blur is visible instead of the cards looking clear. */
+/* Frosted-blur mode: a readable frosted surface without WebGL refraction. Cards keep the tinted
+   base at a solid opacity, so the backdrop blur is visible and the text stays readable over any wallpaper. */
 :host([data-glass-frosted]) :is(__GLASS_SURFACES__) {
-  background: color-mix(in srgb, var(--bg) 20%, rgba(var(--lg-tint), calc(var(--lg-a) * 1.5 + .1)));
+  background: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88));
   -webkit-backdrop-filter: blur(var(--lg-blur, 12px));
   backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%);
 }
@@ -43,7 +48,7 @@
 }
 /* A menu floats above the page, so it must not blur the page that is already frosted:
    a second blur layer re-blurs the first. It keeps a nearly-opaque surface instead. */
-:host([data-glass-frosted]) .menu { background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: none; }
+:host([data-glass-frosted]) .menu { background: rgba(var(--lg-base, var(--lg-tint)), .97); backdrop-filter: none; }
 :host([data-glass-frosted]) .btn { backdrop-filter: none; box-shadow: 0 4px 12px rgba(31, 38, 135, .18); }
 /* Buttons sit inside frosted cards. Their own blur would stack on the card's, so they
    keep the card's surface (the button background is already opaque) and only add depth. */
@@ -53,29 +58,29 @@
 :host([data-glass-frosted]) [hidden] { display: none !important; }
 /* glass on more surfaces (Settings > Liquid glass > "Also give the glass look to") */
 :host([data-glass-lessons]) :is(__GLASS_LESSONS__) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .75)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
+  background-color: rgba(var(--lg-base, var(--lg-tint)), calc(var(--lg-a-base, .88) * .85)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
   backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6)) saturate(140%);
   border-top: 1px solid var(--bc-glass, var(--lg-border)); border-right: 1px solid var(--bc-glass, var(--lg-border)); border-bottom: 1px solid var(--bc-glass, var(--lg-border));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 14px rgba(0, 0, 0, .12);
 }
 :host([data-glass-rows]) :is(__GLASS_ROWS__) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .85)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
+  background-color: rgba(var(--lg-base, var(--lg-tint)), calc(var(--lg-a-base, .88) * .9)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
   backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5)) saturate(130%);
   border-color: var(--bc-glass, var(--lg-border));
 }
-:host([data-glass-rows]) :is(__GLASS_ROWS__):hover { background-color: rgba(var(--lg-tint), calc(var(--lg-a) * 1.2)); }
+:host([data-glass-rows]) :is(__GLASS_ROWS__):hover { background-color: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88)); }
 :host([data-glass-rows]) :is(.set-tab, .pal-mode, .pal-scheme)[aria-current="page"], :host([data-glass-rows]) :is(.pal-mode, .pal-scheme)[aria-checked="true"] {
-  background-color: color-mix(in srgb, var(--accent) 22%, rgba(var(--lg-tint), calc(var(--lg-a) * .6)));
+  background-color: color-mix(in srgb, var(--accent) 22%, rgba(var(--lg-base, var(--lg-tint)), calc(var(--lg-a-base, .88) * .7)));
 }
 :host([data-glass-inner]) :is(__GLASS_INNER__) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .7)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
+  background-color: rgba(var(--lg-base, var(--lg-tint)), calc(var(--lg-a-base, .88) * .88)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
   backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6)) saturate(130%);
   border-top-color: var(--bc-glass, var(--lg-border)); border-right-color: var(--bc-glass, var(--lg-border)); border-bottom-color: var(--bc-glass, var(--lg-border));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
 }
 :host([data-glass-inner]) .lw-hero { background-image: linear-gradient(color-mix(in srgb, var(--spine, var(--accent)) 18%, transparent), transparent); }
 :host([data-glass-controls]) :is(__GLASS_CONTROLS__) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * 1.1)); border-color: var(--bc-glass, var(--lg-border));
+  background-color: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88)); border-color: var(--bc-glass, var(--lg-border));
   -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
   backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5)) saturate(130%);
 }

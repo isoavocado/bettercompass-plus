@@ -464,6 +464,15 @@ function lgMix(from, to, amount) {
   return '#' + a.map((v, i) => Math.round((v + (b[i] - v) * t) * 255).toString(16).padStart(2, '0')).join('');
 }
 
+// Liquid glass readability: the glass keeps the chosen tint's hue but stays at the theme's light or
+// dark tone, so the theme text colours and controls keep their contrast on every glass surface.
+// Blends `hex` toward `toward` until it reaches `ratio` against `against`.
+function glassReadable(hex, against, toward, ratio) {
+  let c = hex;
+  for (let i = 0; i < 28 && palContrast(c, against) < ratio; i++) c = lgMix(c, toward, 0.08);
+  return c;
+}
+
 // Debug layer view (Settings > Advanced): tint every layout box in a different colour and label it with its
 // tag and class names. The observer keeps newly rendered boxes stamped while the setting is on.
 const DEBUG_LAYER_SEL = 'div, section, header, footer, nav, main, aside, article, form, ul, ol, table';
@@ -571,10 +580,32 @@ host.style.setProperty('--z', String(Math.min(3, Math.max(0.5, a.scale / 100))))
   vars['--lg-tint'] = HEX.test(finalTint) ? [1, 3, 5].map(i => parseInt(finalTint.slice(i, i + 2), 16)).join(', ') : null;
 
   // What the theme actually resolves to, for the code that has to work out what is on screen.
+  const hexOr = (v, fb) => HEX.test(v) ? v : fb;
   themeColours.dark = dark;
-  themeColours.bg = vars['--bg'] ?? (dark ? '#14161a' : '#ffffff');
-  themeColours.card = vars['--card'] ?? (dark ? '#1e2127' : '#f5f6f8');
-  themeColours.text = vars['--text'] ?? (dark ? '#e8eaed' : '#1b1f24');
+  themeColours.bg = hexOr(vars['--bg'], dark ? '#14161a' : '#ffffff');
+  themeColours.card = hexOr(vars['--card'], dark ? '#1e2127' : '#f5f6f8');
+  themeColours.text = hexOr(vars['--text'], dark ? '#e8eaed' : '#1b1f24');
+
+  // Liquid glass readability: the tint sets the hue, the theme sets the tone. The glass base is mixed toward
+  // the theme background until theme text stays at 7:1 or more and strong muted text at 4.6:1 or more on it.
+  // Page text that sits on the glass scrim uses its own strong muted colour, checked against the worst wallpaper.
+  const lgThemeMuted = hexOr(vars['--muted'], dark ? '#9aa3ad' : '#667085');
+  const lgChosen = hexOr(finalTint, dark ? '#070d1a' : '#e1e7f2');
+  const lgStrength = Math.max(0, Math.min(1, L.overlayOpacity / 100));
+  const lgToneTarget = dark ? '#05080f' : '#ffffff';
+  let lgBase = lgMix(lgChosen, themeColours.bg, 1 - (0.35 + 0.45 * lgStrength));
+  let lgGlassMuted = lgMix(lgThemeMuted, themeColours.text, 0.35);
+  lgBase = glassReadable(lgBase, themeColours.text, lgToneTarget, 7);
+  lgBase = glassReadable(lgBase, lgGlassMuted, lgToneTarget, 4.6);
+  lgGlassMuted = glassReadable(lgGlassMuted, lgBase, themeColours.text, 4.6);
+  const lgScrimA = 0.84;
+  const lgWorstBg = lgMix(dark ? '#ffffff' : '#000000', themeColours.bg, lgScrimA);
+  const lgGapMuted = glassReadable(lgThemeMuted, lgWorstBg, themeColours.text, 4.6);
+  vars['--lg-base'] = palHexToRgb(lgBase).map(v => Math.round(v * 255)).join(', ');
+  vars['--lg-a-base'] = (0.86 + 0.08 * lgStrength).toFixed(2);
+  vars['--lg-scrim'] = `rgba(${palHexToRgb(themeColours.bg).map(v => Math.round(v * 255)).join(', ')}, ${lgScrimA})`;
+  vars['--glass-muted'] = lgGlassMuted;
+  vars['--lg-muted-gap'] = lgGapMuted;
 
   // Motion and effects (work with or without glass)
   host.dataset.enter = F.pageEnter;

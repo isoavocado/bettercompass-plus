@@ -28,8 +28,8 @@
 .tools-page, .tools-page *, .tools-page *::before, .tools-page *::after { box-sizing: border-box; }
 .tools-page [hidden] { display: none !important; }
 .tools-page .toolbar { display: flex; align-items: center; margin-bottom: 0; }
-.tools-page .tabs { position: relative; display: flex; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.tools-page .tabs::-webkit-scrollbar { display: none; }
+/* tabs wrap onto more rows instead of hiding behind a scrollbar that is not shown */
+.tools-page .tabs { position: relative; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; max-width: 100%; }
 /* the selected-tab pill slides, wobbles and grows like the main sidebar's active highlight */
 .tools-page .tools-pill { position: absolute; left: 0; top: 0; z-index: 0; opacity: 0; pointer-events: none; border-radius: 11px; background: var(--accent); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 35%, transparent); transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s, scale calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1)), rotate calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1)); }
 .tools-page .tabs:hover .tools-pill { scale: calc(1.02 + .025 * var(--jelly-b, 1)); transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s, scale calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.32, .72, 0, 1), rotate calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.32, .72, 0, 1); }

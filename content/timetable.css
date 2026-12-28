@@ -92,8 +92,9 @@
   transition: grid-template-columns .25s var(--ease), width .28s var(--ease);
 }
 .shell[hidden] { display: none; }
-/* the Customise settings drawer is a side panel: on wide screens the page shifts left to make room */
-@media (min-width: 641px) {
+/* the Customise settings drawer is a side panel: on wide screens the page shifts left to make room;
+   below 1280px there is not enough room for both, so the drawer floats over the page instead */
+@media (min-width: 1280px) {
   :host([data-customise-open]) .shell { width: calc((100vw - var(--bc-drawer-w, 640px)) / var(--z)); }
 }
 /* drag handle on the sidebar's right edge: only where the sidebar is a vertical rail */
@@ -339,19 +340,48 @@
   /* Keep the app bar to one clean row: Home is in the top nav strip, and the
      date stays on the page and widgets. Search shrinks; secondary favourites hide. */
   .appbar { gap: 6px; padding: 0 8px; }
-  .appbar-brand, .appbar-title .sub, .app-actions .fav-wrap { display: none; }
-  .appbar-title { padding-left: 0; }
-  .appbar-title h1 { font-size: calc(18px * var(--fs, 14) / 14); white-space: nowrap; }
-  .app-search { flex: 1 1 100px; min-width: 0; height: 34px; padding: 0 8px; gap: 6px; }
+  .appbar-brand, .appbar-title .sub, .app-actions .fav-wrap, .app-actions .notify-wrap { display: none; }
+  .appbar-title h1 { font-size: calc(16px * var(--fs, 14) / 14); white-space: normal; }
+  /* long page names wrap onto a second line instead of being cut to a few letters */
+  .page-heading h1 .title-text { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.18; }
+  .app-search { height: 34px; padding: 0 6px; gap: 4px; }
   .app-search-input { font-size: calc(12px * var(--fs, 14) / 14); }
-  .app-search kbd { display: none; }
-  .app-actions { gap: 4px; }
-  .app-actions .app-icon-btn { width: 32px; height: 32px; }
-  .app-actions .btn.app-toggle { width: 32px; height: 32px; padding: 0; font-size: 0; line-height: 0; }
-  .app-toggle::before { content: "↩"; font-size: 17px; line-height: 1; }
+  .app-search-save { display: none; }
+  .app-search-filter { width: 22px; height: 22px; }
   .page { --page-pad: calc(16px * var(--pad)); }
   .page-head { align-items: flex-start; flex-wrap: wrap; }
   .page-head h1 { font-size: calc(20px * var(--fs, 14) / 14); }
+}
+
+/* The app bar adapts to the width of the shell it sits in (for example while the Customise drawer narrows the shell). */
+.appbar { container: appbar / inline-size; }
+@container appbar (max-width: 1120px) {
+  .appbar-brand { flex: none; }
+  .appbar-title { flex: 0 0 auto; }
+  .app-search { flex: 0 1 280px; min-width: 150px; }
+}
+@container appbar (max-width: 1000px) {
+  .appbar-title .sub { display: none; }
+}
+@container appbar (max-width: 900px) {
+  .appbar-brand .brand-text { display: none; }
+  .appbar-title { flex: 1 1 auto; min-width: 5.5em; padding-left: 0; }
+  .app-search { flex: 0 1 160px; min-width: 88px; max-width: 260px; }
+  .app-search kbd { display: none; }
+  .app-actions { gap: 4px; }
+  .app-actions .app-icon-btn { width: 32px; height: 32px; }
+}
+@container appbar (max-width: 820px) {
+  .appbar > .next-class { display: none; }
+}
+@container appbar (max-width: 680px) {
+  .app-actions .btn.app-toggle { width: 32px; height: 32px; padding: 0; font-size: 0; line-height: 0; }
+  .app-toggle::before { content: "↩"; font-size: 17px; line-height: 1; }
+}
+@container appbar (max-width: 520px) {
+  .appbar-brand { display: none; }
+  .appbar-title h1 { font-size: calc(16px * var(--fs, 14) / 14); }
+  .app-search { flex: 0 1 112px; min-width: 72px; }
 }
 
 /* ---- styles/home.css ---- */
@@ -386,6 +416,19 @@
 .btn.primary { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
 
 .status, .empty { color: var(--muted); margin: 8px 0; }
+.loading-indicator {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; padding: 34px 12px; text-align: center; color: var(--muted);
+}
+.loading-spinner {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent);
+  animation: loading-spin calc(.9s * var(--tk, 1)) linear infinite;
+}
+.loading-text { font-size: calc(13px * var(--fs, 14) / 14); animation: loading-fade calc(1.4s * var(--tk, 1)) ease-in-out infinite; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@keyframes loading-fade { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .loading-spinner, .loading-text { animation: none; } }
 
 /* ---- styles/timetable-base.css ---- */
 /* Source section: timetable-base. Built into content/timetable.css by scripts/build-css.mjs. */
@@ -459,6 +502,7 @@
 
 /* ---------- news feed: paging + actions ---------- */
 .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.tasks-tabs { position: relative; align-items: center; flex-wrap: wrap; }
 .btn.active { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
 .btn.small { padding: 4px 10px; font-size: calc(12px * var(--fs, 14) / 14); }
 .btn:disabled { opacity: .55; cursor: default; }
@@ -605,7 +649,8 @@ a.feed-attachment:hover, a.feed-attachment:focus-visible {
 .layout-note { margin: 4px 2px 0; font-size: 11.5px; }
 
 .widgets { --rowh: calc(24px * var(--fs, 14) / 14); position: relative;
-  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: var(--rowh); gap: var(--gap); }
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: var(--rowh); gap: calc(12px * var(--pad, 1)); }
+/* the widget grid keeps its own gap (it does not follow Page gap), so widget heights stay the same when Page gap changes */
 .widgets.editing { padding-bottom: calc(var(--rowh) * 4); }
 .widgets > .status { grid-column: 1 / -1; }
 /* every widget sits in explicit cells (inline grid-column / grid-row from home.js): nothing re-wraps */
@@ -621,10 +666,11 @@ a.feed-attachment:hover, a.feed-attachment:focus-visible {
 .widgets.stacked > .widget { grid-column: 1 !important; grid-row: auto / span var(--wrows, 8) !important; }
 .widgets.stacked .whandle, .widgets.stacked .wresize { display: none; }
 
-.whead { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.wtitle { flex: 1; min-width: 0; margin: 0; font-size: calc(14px * var(--fs, 14) / 14); letter-spacing: .02em;
+/* the header wraps when the title and its controls do not fit side by side, so the title is never cut short */
+.whead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 12px; }
+.wtitle { flex: 1 1 9em; min-width: 0; margin: 0; font-size: calc(14px * var(--fs, 14) / 14); letter-spacing: .02em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wactions { display: flex; align-items: center; gap: 6px; }
+.wactions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .wedit { display: flex; gap: 6px; }
 .range-label { font-size: calc(12px * var(--fs, 14) / 14); color: var(--muted); margin-right: 4px; white-space: nowrap; }
 .range-label .wk { display: inline-block; margin-right: 8px; padding: 2px 9px; border-radius: 999px; font-weight: 600;
@@ -728,10 +774,13 @@ a.feed-attachment:hover, a.feed-attachment:focus-visible {
 .win .sub { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .win-tools { display: flex; gap: 6px; flex: none; }
 .win-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+/* A window body with a single pane (the class window's subject list or an event with no side pane) gives that pane the whole width. */
+.win-body:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 .lw-list { overflow: auto; padding: 10px; border-right: 1px solid var(--line); }
 .lw-detail { overflow: auto; padding: 4px 16px 24px; }
 @container (max-width: 640px) {
   .win-body { grid-template-columns: 1fr; grid-template-rows: minmax(90px, 32%) minmax(0, 1fr); }
+  .win-body:has(> :only-child) { grid-template-rows: minmax(0, 1fr); }
   .lw-list { border-right: 0; border-bottom: 1px solid var(--line); }
 }
 .win-grip { position: absolute; z-index: 2; }
@@ -978,6 +1027,8 @@ a.feed-attachment:hover, a.feed-attachment:focus-visible {
 .att-key i { width: 10px; height: 10px; border-radius: 3px; background: var(--tone); display: inline-block; }
 .att-key.note i { display: none; }
 .att-table { margin-top: 2px; }
+/* wide tables scroll inside their own card instead of widening the page on a narrow screen */
+.att-card-body:has(> .att-table) { overflow-x: auto; }
 .att-table td:not(:first-child), .att-table th:not(:first-child) { text-align: right; padding-right: 10px; }
 .att-table tr.strong td { font-weight: 700; }
 .att-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
@@ -1104,7 +1155,7 @@ a.feed-attachment:hover, a.feed-attachment:focus-visible {
 .gp-blob.one { left: 10px; top: 2px; background: var(--accent); }
 .gp-blob.two { right: 10px; bottom: 0; background: var(--accent2, #af52de); }
 .gp-pane { position: relative; z-index: 1; display: block; width: 98px; height: 32px; border-radius: calc(var(--radius) * .5); border: 1px solid rgba(255, 255, 255, .55);
-  background: rgba(var(--lg-tint, 225, 231, 242), var(--lg-a, .3)); backdrop-filter: blur(var(--lg-blur, 20px)) saturate(130%); }
+  background: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88)); backdrop-filter: blur(var(--lg-blur, 20px)) saturate(130%); }
 
 .bg-prev { width: 142px; height: 52px; padding: 0; }
 .bgp-img { position: absolute; inset: -8px; filter: blur(var(--bg-blur, 0px));
@@ -1552,16 +1603,21 @@ a.feed-attachment:hover, a.feed-attachment:focus-visible {
   --lg-border: rgba(255, 255, 255, .1);
   --lg-shadow: 0 8px 32px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
-:host([data-liquid]) { --surf: rgba(var(--lg-tint), var(--lg-a)); --surf2: var(--surf); }
+/* --lg-base is the readable glass colour (the chosen tint held at the theme's light or dark tone);
+   --lg-a-base is the matching surface opacity. Both come from settings.js. */
+:host([data-liquid]) { --surf: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88)); --surf2: var(--surf); }
 :host([data-liquid]) .bg:not(.has-image) { background: var(--lg-gradient); }
-:host([data-liquid]) .main { background: transparent; }
-:host([data-liquid]) :is(.card:not(.in-widget), .nav, .appbar, .win, .menu, .glass, .task, .res-file, .res-head, .res-folder, .classes-groups, .subject-body, .doc-tree-wrap, .doc-preview-wrap, .doc-preview, .health-stat, .planner-col, .wsettings, .set-preview-box, .toast, .notify-dropdown, .search-results, .bc-dialog, .studio-menu, .fav-dropdown, .nav-more, .profile-popover, .bc-palette, .bc-customise, .filters-panel, .add-menu) { background: rgba(var(--lg-tint), 0.42); -webkit-backdrop-filter: blur(var(--lg-blur, 12px));
-  backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%); }
+/* the wallpaper shows at 16% over the theme background while glass is on, so page text and cards stay readable over any image */
+:host([data-liquid]) .bg-img { opacity: .16; }
+:host([data-liquid]) .main { background: transparent; --muted: var(--lg-muted-gap); }
+:host([data-liquid]) :is(.card:not(.in-widget), .nav, .appbar, .win, .menu, .glass, .task, .res-file, .res-head, .res-folder, .classes-groups, .subject-body, .doc-tree-wrap, .doc-preview-wrap, .doc-preview, .health-stat, .planner-col, .wsettings, .set-preview-box, .toast, .notify-dropdown, .search-results, .bc-dialog, .studio-menu, .fav-dropdown, .nav-more, .profile-popover, .bc-palette, .bc-customise, .filters-panel, .add-menu) { background: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 12px)); backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%);
+  --muted: var(--glass-muted); }
 :host([data-liquid]) :is(.card:not(.in-widget), .nav, .appbar, .win, .menu, .glass, .task, .res-file, .res-head, .res-folder, .classes-groups, .subject-body, .doc-tree-wrap, .doc-preview-wrap, .doc-preview, .health-stat, .planner-col, .wsettings, .set-preview-box, .toast, .notify-dropdown, .search-results, .bc-dialog, .studio-menu, .fav-dropdown, .nav-more, .profile-popover, .bc-palette, .bc-customise, .filters-panel, .add-menu) { border-color: var(--bc-glass, var(--lg-border)); box-shadow: var(--lg-shadow); }
-/* Frosted-blur mode: a readable frosted surface without WebGL refraction. Cards stay at a solid
-   frosted opacity so the backdrop blur is visible instead of the cards looking clear. */
+/* Frosted-blur mode: a readable frosted surface without WebGL refraction. Cards keep the tinted
+   base at a solid opacity, so the backdrop blur is visible and the text stays readable over any wallpaper. */
 :host([data-glass-frosted]) :is(.card:not(.in-widget), .nav, .appbar, .win, .menu, .glass, .task, .res-file, .res-head, .res-folder, .classes-groups, .subject-body, .doc-tree-wrap, .doc-preview-wrap, .doc-preview, .health-stat, .planner-col, .wsettings, .set-preview-box, .toast, .notify-dropdown, .search-results, .bc-dialog, .studio-menu, .fav-dropdown, .nav-more, .profile-popover, .bc-palette, .bc-customise, .filters-panel, .add-menu) {
-  background: color-mix(in srgb, var(--bg) 20%, rgba(var(--lg-tint), calc(var(--lg-a) * 1.5 + .1)));
+  background: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88));
   -webkit-backdrop-filter: blur(var(--lg-blur, 12px));
   backdrop-filter: blur(var(--lg-blur, 12px)) saturate(130%);
 }
@@ -1570,7 +1626,7 @@ a.feed-attachment:hover, a.feed-attachment:focus-visible {
 }
 /* A menu floats above the page, so it must not blur the page that is already frosted:
    a second blur layer re-blurs the first. It keeps a nearly-opaque surface instead. */
-:host([data-glass-frosted]) .menu { background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: none; }
+:host([data-glass-frosted]) .menu { background: rgba(var(--lg-base, var(--lg-tint)), .97); backdrop-filter: none; }
 :host([data-glass-frosted]) .btn { backdrop-filter: none; box-shadow: 0 4px 12px rgba(31, 38, 135, .18); }
 /* Buttons sit inside frosted cards. Their own blur would stack on the card's, so they
    keep the card's surface (the button background is already opaque) and only add depth. */
@@ -1580,29 +1636,29 @@ a.feed-attachment:hover, a.feed-attachment:focus-visible {
 :host([data-glass-frosted]) [hidden] { display: none !important; }
 /* glass on more surfaces (Settings > Liquid glass > "Also give the glass look to") */
 :host([data-glass-lessons]) :is(.period, .tt-card) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .75)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
+  background-color: rgba(var(--lg-base, var(--lg-tint)), calc(var(--lg-a-base, .88) * .85)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
   backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6)) saturate(140%);
   border-top: 1px solid var(--bc-glass, var(--lg-border)); border-right: 1px solid var(--bc-glass, var(--lg-border)); border-bottom: 1px solid var(--bc-glass, var(--lg-border));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 14px rgba(0, 0, 0, .12);
 }
 :host([data-glass-rows]) :is(.lesson-row, .staff-row, .grade-row, .set-tab, .pal-mode, .pal-scheme, .look-tile, .pal-seed, .tabs .btn:not(.active), .sub-row, .room, .notify-item, .notify-row, .doc-row, .health-row, .planner-card, .class-news-item, .tpg-day, .search-result, .bc-palette-result, .profile-menu-item, .fav-item, .group-row, .subject-row, .ev-row, .chron-entry, .task, .todo-row, .ql-row, .wx-day, .staff-detail, .health-original-row, .health-map-row, .health-json-row, .res-file, .feed-attachment, .tools-page .tab:not(.active):not([aria-selected="true"]), .tools-page .sheet-btn, .tools-page .preset, .tools-page .hist-item) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .85)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
+  background-color: rgba(var(--lg-base, var(--lg-tint)), calc(var(--lg-a-base, .88) * .9)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
   backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5)) saturate(130%);
   border-color: var(--bc-glass, var(--lg-border));
 }
-:host([data-glass-rows]) :is(.lesson-row, .staff-row, .grade-row, .set-tab, .pal-mode, .pal-scheme, .look-tile, .pal-seed, .tabs .btn:not(.active), .sub-row, .room, .notify-item, .notify-row, .doc-row, .health-row, .planner-card, .class-news-item, .tpg-day, .search-result, .bc-palette-result, .profile-menu-item, .fav-item, .group-row, .subject-row, .ev-row, .chron-entry, .task, .todo-row, .ql-row, .wx-day, .staff-detail, .health-original-row, .health-map-row, .health-json-row, .res-file, .feed-attachment, .tools-page .tab:not(.active):not([aria-selected="true"]), .tools-page .sheet-btn, .tools-page .preset, .tools-page .hist-item):hover { background-color: rgba(var(--lg-tint), calc(var(--lg-a) * 1.2)); }
+:host([data-glass-rows]) :is(.lesson-row, .staff-row, .grade-row, .set-tab, .pal-mode, .pal-scheme, .look-tile, .pal-seed, .tabs .btn:not(.active), .sub-row, .room, .notify-item, .notify-row, .doc-row, .health-row, .planner-card, .class-news-item, .tpg-day, .search-result, .bc-palette-result, .profile-menu-item, .fav-item, .group-row, .subject-row, .ev-row, .chron-entry, .task, .todo-row, .ql-row, .wx-day, .staff-detail, .health-original-row, .health-map-row, .health-json-row, .res-file, .feed-attachment, .tools-page .tab:not(.active):not([aria-selected="true"]), .tools-page .sheet-btn, .tools-page .preset, .tools-page .hist-item):hover { background-color: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88)); }
 :host([data-glass-rows]) :is(.set-tab, .pal-mode, .pal-scheme)[aria-current="page"], :host([data-glass-rows]) :is(.pal-mode, .pal-scheme)[aria-checked="true"] {
-  background-color: color-mix(in srgb, var(--accent) 22%, rgba(var(--lg-tint), calc(var(--lg-a) * .6)));
+  background-color: color-mix(in srgb, var(--accent) 22%, rgba(var(--lg-base, var(--lg-tint)), calc(var(--lg-a-base, .88) * .7)));
 }
 :host([data-glass-inner]) :is(.lw-card, .lw-hero, .lw-side, .tw-side, .tw-instr, .task-body, .subject-body, .res-folder, .grades-card, .class-news-item) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * .7)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
+  background-color: rgba(var(--lg-base, var(--lg-tint)), calc(var(--lg-a-base, .88) * .88)); -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6));
   backdrop-filter: blur(calc(var(--lg-blur, 12px) * .6)) saturate(130%);
   border-top-color: var(--bc-glass, var(--lg-border)); border-right-color: var(--bc-glass, var(--lg-border)); border-bottom-color: var(--bc-glass, var(--lg-border));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
 }
 :host([data-glass-inner]) .lw-hero { background-image: linear-gradient(color-mix(in srgb, var(--spine, var(--accent)) 18%, transparent), transparent); }
-:host([data-glass-controls]) :is(input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], input[type="color"], input[type="file"], select, textarea, .btn:not(.primary):not(.active), .app-icon-btn, .nav-quick-btn, .studio-group-btn, .year-select, .doc-search, .doc-sort, .health-filter, .health-search, .health-json-input, .planner-move, .task-link, .font-custom, .code-field, .pal-css, .pal-hex input[type="text"], .todo-add, .notes-ta, .ql-form input, .staff-bar input[type="text"], .subj-row input[type="text"], .tools-page .key, .tools-page .mini-key, .tools-page .seg, .tools-page .seg-btn, .tools-page .mode-pills, .tools-page .mode-btn, .tools-page .swap-btn, .tools-page .icon-action, .tools-page .btn.round) {
-  background-color: rgba(var(--lg-tint), calc(var(--lg-a) * 1.1)); border-color: var(--bc-glass, var(--lg-border));
+:host([data-glass-controls]) :is(input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], input[type="color"], input[type="file"], select, textarea, .btn:not(.primary):not(.active), .app-icon-btn, .nav-quick-btn, .studio-group-btn, .year-select, .doc-search, .doc-sort, .health-filter, .health-search, .health-json-input, .planner-move, .task-link, .font-custom, .code-field, .pal-css, .pal-hex input[type="text"], .todo-add, .notes-ta, .ql-form input, .staff-bar input[type="text"], .subj-row input[type="text"], .tools-page .key:not(.eq), .tools-page .mini-key, .tools-page .seg, .tools-page .seg-btn, .tools-page .mode-pills, .tools-page .mode-btn, .tools-page .swap-btn, .tools-page .icon-action, .tools-page .btn.round) {
+  background-color: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88)); border-color: var(--bc-glass, var(--lg-border));
   -webkit-backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5));
   backdrop-filter: blur(calc(var(--lg-blur, 12px) * .5)) saturate(130%);
 }
@@ -1958,18 +2014,34 @@ select { min-height: 32px; max-width: 100%; color: var(--text); background: var(
 /* ---- styles/widgets-more.css ---- */
 /* Source section: widgets-more. Built into content/timetable.css by scripts/build-css.mjs. */
 /* ================= welcome widget ================= */
-.hello { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; padding: 4px 2px; }
+/* the widget is a container, so the greeting and the chips fit the width of the card, not of the page */
+.hello { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; padding: 4px 2px; container-type: inline-size; }
 .hello-text { min-width: 0; flex: 1 1 14rem; }
 /* the Up next widget: the groups of lessons, one after another */
 .up-next-body { display: flex; flex-direction: column; gap: 12px; }
 .hello-title { font-size: calc(30px * var(--fs, 14) / 14); font-weight: 760; letter-spacing: -.02em; line-height: 1.15;
   background: linear-gradient(90deg, var(--text) 40%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hello-sub { color: var(--muted); margin-top: 2px; }
-.hello-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+/* the chips always share one row, so all of them stay visible in the widget's default height */
+.hello-chips { display: flex; flex-wrap: nowrap; gap: 10px; margin-left: auto; }
 .hello-chip { display: flex; flex-direction: column; gap: 1px; padding: 9px 16px; border-radius: var(--radius); min-width: 7.5rem;
   background: color-mix(in srgb, var(--accent) 11%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); }
 .hello-chip .k { font-size: calc(11px * var(--fs, 14) / 14); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
-.hello-chip .v { font-weight: 600; }
+.hello-chip .v { font-weight: 600; overflow-wrap: anywhere; }
+@container (max-width: 720px) {
+  .hello { gap: 8px 0; padding: 0 2px; }
+  .hello-text { flex: 1 1 100%; }
+  .hello-chips { width: 100%; margin-left: 0; gap: 8px; }
+  .hello-chip { flex: 1 1 0; min-width: 0; padding: 5px 10px; }
+  .hello-chip .k { font-size: calc(10px * var(--fs, 14) / 14); }
+  .hello-chip .v { font-size: calc(12px * var(--fs, 14) / 14); line-height: 1.22; }
+}
+@container (max-width: 380px) {
+  .hello { gap: 6px 0; }
+  .hello-title { font-size: calc(20px * var(--fs, 14) / 14); }
+  .hello-chip { padding: 6px 7px; }
+  .hello-chip .v { font-size: calc(11.5px * var(--fs, 14) / 14); }
+}
 
 /* countdown widget */
 .cd { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px; }
@@ -2685,13 +2757,13 @@ button.class-news-head:focus-visible { outline: 2px solid var(--accent); outline
   grid-template-rows: var(--appbar-h) minmax(0, 1fr) auto;
   grid-template-areas: "appbar" "body" "nav";
 }
+/* the dock bar wraps onto as many rows as it needs, so every page stays visible without a hidden scrollbar */
 :host([data-layout="dock"]) .nav {
-  flex: none; flex-direction: row; align-items: center; gap: 8px; width: 100%; margin: 0;
+  box-sizing: border-box; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 8px; width: 100%; margin: 0;
   padding: 8px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  overflow: visible;
 }
-:host([data-layout="dock"]) .nav::-webkit-scrollbar { display: none; }
-:host([data-layout="dock"]) .nav-group { flex: none; flex-direction: row; }
+:host([data-layout="dock"]) .nav-group { flex: 0 1 auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
 :host([data-layout="dock"]) .nav-group-label { display: none; }
 :host([data-layout="dock"]) .nav-group + .nav-group { padding: 0 0 0 8px; border-top: 0; border-left: 1px solid var(--page-line); }
 :host([data-layout="dock"]) .nav > .nav-more-btn { flex: none; }
@@ -2790,8 +2862,8 @@ button.class-news-head:focus-visible { outline: 2px solid var(--accent); outline
   position: static; display: flex; flex-direction: column; gap: 6px; overflow: visible; padding: 0; margin: 0;
   border: 0; border-radius: 0; background: transparent; background-image: none;
 }
-.bc-customise .set-tab-row { position: relative; display: flex; flex-direction: row; flex-wrap: nowrap; gap: 4px; overflow-x: auto; padding: 4px 3px; scrollbar-width: none; }
-.bc-customise .set-tab-row::-webkit-scrollbar { display: none; }
+/* the tabs wrap onto more rows, so every Settings tab is visible without a hidden scrollbar */
+.bc-customise .set-tab-row { position: relative; display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 4px 3px; }
 .bc-customise .set-search-wrap { padding: 0 0 4px; margin: 0; }
 .bc-customise .set-search-empty { margin: 2px 2px 0; }
 /* tabs look and move like the sidebar buttons: pill shape, icon, hover lift and a sliding accent pill */
@@ -2945,9 +3017,9 @@ button.class-news-head:focus-visible { outline: 2px solid var(--accent); outline
 .fav-name { font-weight: 600; }
 .fav-url { margin-left: auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; font-size: calc(11px * var(--fs, 14) / 14); color: var(--muted); }
-.doc-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0 2px; }
+.doc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; padding: 4px 0 2px; }
 .doc-title { margin: 0; font-size: calc(18px * var(--fs, 14) / 14); font-weight: 700; }
-.doc-search { flex: none; width: 260px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); }
+.doc-search { flex: 1 1 160px; width: auto; min-width: 0; max-width: 260px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--bg); color: inherit; font: inherit; font-size: calc(13px * var(--fs, 14) / 14); }
 .doc-body { display: flex; flex: 1; min-height: 0; gap: 8px; }
 .doc-tree-wrap { flex: none; width: min(26rem, 45%); display: flex; flex-direction: column; border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line)); border-radius: var(--radius); overflow: hidden; background: var(--surf); }
 .doc-tree { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
@@ -2977,6 +3049,14 @@ button.class-news-head:focus-visible { outline: 2px solid var(--accent); outline
 .doc-row.doc-file:hover { color: var(--accent); }
 /* the name takes the space, so the count, the meta and the button sit at the end */
 .doc-row .doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Narrow page: the search fills its row and the preview stacks under the folder tree. */
+@container main (max-width: 640px) {
+  .doc-search { max-width: none; }
+  .doc-body { flex-direction: column; }
+  .doc-tree-wrap { width: auto; max-height: 45vh; }
+  .doc-preview-wrap { min-height: 220px; }
+}
 
 /* School docs: full-height split pane. */
 .doc-page-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
@@ -3028,8 +3108,9 @@ button.class-news-head:focus-visible { outline: 2px solid var(--accent); outline
 /* Source section: nav-extras. Built into content/timetable.css by scripts/build-css.mjs. */
 /* ---------- sidebar quick actions & pinned pages ---------- */
 .nav-quick[hidden], .nav-pinned[hidden], .studio-group[hidden] { display: none; }
+/* one column (the grid default), so each quick action label is shown in full */
 .nav-quick {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+  display: grid; gap: 4px;
   padding-bottom: 10px; border-bottom: 1px solid var(--page-line);
 }
 .nav-quick-btn {
@@ -3297,8 +3378,9 @@ button.class-news-head:focus-visible { outline: 2px solid var(--accent); outline
 .health-original-count { font-size: 11.5px; }
 .health-original-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
 .health-original-note { margin: 0; font-size: 11.5px; }
-.health-original-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
+.health-original-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow: auto; overscroll-behavior: contain; }
 .health-original-row {
+  flex: none;
   border: var(--bw, 1px) var(--bs, solid) var(--bc, var(--line));
   border-radius: var(--radius-sm); background: color-mix(in srgb, var(--card) 55%, transparent); overflow: hidden;
 }
@@ -3312,11 +3394,17 @@ button.class-news-head:focus-visible { outline: 2px solid var(--accent); outline
 .health-original-meta, .health-original-suggest { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
 .health-original-empty { margin: 0; padding: 4px 0; font-size: 12px; }
 .health-pretty-hint { margin: 0 0 6px; font-size: 11.5px; }
+.health-checking { display: inline-flex; align-items: center; gap: 6px; }
+.health-checking .loading-spinner { width: 12px; height: 12px; border-width: 2px; }
 .health-json-tree { gap: 4px; }
 .health-json-tree .res-folder { background: color-mix(in srgb, var(--bg) 60%, transparent); }
 .health-json-tree .res-head { padding: 5px 8px; font-size: 12px; }
 .health-json-tree .res-body { padding: 2px 4px 6px 12px; border-top: 0; }
-.health-json-row { align-items: flex-start; flex-wrap: wrap; gap: 5px 8px; padding: 4px 6px; }
+.health-json-row {
+  align-items: flex-start; flex-wrap: wrap; gap: 5px 8px; padding: 4px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.health-json-row:last-child { border-bottom: 0; }
 .health-json-tree .res-head .health-json-key { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .health-json-row .health-json-key {
   flex: 0 1 30%; min-width: 70px; max-width: 100%; font-family: ui-monospace, monospace;
@@ -3386,8 +3474,8 @@ textarea.health-json-input { min-height: 46px; resize: vertical; }
 .tools-page, .tools-page *, .tools-page *::before, .tools-page *::after { box-sizing: border-box; }
 .tools-page [hidden] { display: none !important; }
 .tools-page .toolbar { display: flex; align-items: center; margin-bottom: 0; }
-.tools-page .tabs { position: relative; display: flex; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.tools-page .tabs::-webkit-scrollbar { display: none; }
+/* tabs wrap onto more rows instead of hiding behind a scrollbar that is not shown */
+.tools-page .tabs { position: relative; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; max-width: 100%; }
 /* the selected-tab pill slides, wobbles and grows like the main sidebar's active highlight */
 .tools-page .tools-pill { position: absolute; left: 0; top: 0; z-index: 0; opacity: 0; pointer-events: none; border-radius: 11px; background: var(--accent); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 35%, transparent); transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s, scale calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1)), rotate calc(var(--jelly-back, .55s) * var(--tk, 1)) var(--jelly-spring, cubic-bezier(.34, 1.56, .64, 1)); }
 .tools-page .tabs:hover .tools-pill { scale: calc(1.02 + .025 * var(--jelly-b, 1)); transition: translate calc(var(--jelly-slide, .42s) * var(--tk, 1)) var(--ease), opacity .2s, scale calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.32, .72, 0, 1), rotate calc(var(--jelly-back, .55s) * var(--tk, 1)) cubic-bezier(.32, .72, 0, 1); }

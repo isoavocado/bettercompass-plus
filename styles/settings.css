@@ -92,6 +92,8 @@
 .att-key i { width: 10px; height: 10px; border-radius: 3px; background: var(--tone); display: inline-block; }
 .att-key.note i { display: none; }
 .att-table { margin-top: 2px; }
+/* wide tables scroll inside their own card instead of widening the page on a narrow screen */
+.att-card-body:has(> .att-table) { overflow-x: auto; }
 .att-table td:not(:first-child), .att-table th:not(:first-child) { text-align: right; padding-right: 10px; }
 .att-table tr.strong td { font-weight: 700; }
 .att-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
@@ -218,7 +220,7 @@
 .gp-blob.one { left: 10px; top: 2px; background: var(--accent); }
 .gp-blob.two { right: 10px; bottom: 0; background: var(--accent2, #af52de); }
 .gp-pane { position: relative; z-index: 1; display: block; width: 98px; height: 32px; border-radius: calc(var(--radius) * .5); border: 1px solid rgba(255, 255, 255, .55);
-  background: rgba(var(--lg-tint, 225, 231, 242), var(--lg-a, .3)); backdrop-filter: blur(var(--lg-blur, 20px)) saturate(130%); }
+  background: rgba(var(--lg-base, var(--lg-tint)), var(--lg-a-base, .88)); backdrop-filter: blur(var(--lg-blur, 20px)) saturate(130%); }
 
 .bg-prev { width: 142px; height: 52px; padding: 0; }
 .bgp-img { position: absolute; inset: -8px; filter: blur(var(--bg-blur, 0px));

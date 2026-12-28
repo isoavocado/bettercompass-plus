@@ -27,8 +27,9 @@
   transition: grid-template-columns .25s var(--ease), width .28s var(--ease);
 }
 .shell[hidden] { display: none; }
-/* the Customise settings drawer is a side panel: on wide screens the page shifts left to make room */
-@media (min-width: 641px) {
+/* the Customise settings drawer is a side panel: on wide screens the page shifts left to make room;
+   below 1280px there is not enough room for both, so the drawer floats over the page instead */
+@media (min-width: 1280px) {
   :host([data-customise-open]) .shell { width: calc((100vw - var(--bc-drawer-w, 640px)) / var(--z)); }
 }
 /* drag handle on the sidebar's right edge: only where the sidebar is a vertical rail */
@@ -274,17 +275,46 @@
   /* Keep the app bar to one clean row: Home is in the top nav strip, and the
      date stays on the page and widgets. Search shrinks; secondary favourites hide. */
   .appbar { gap: 6px; padding: 0 8px; }
-  .appbar-brand, .appbar-title .sub, .app-actions .fav-wrap { display: none; }
-  .appbar-title { padding-left: 0; }
-  .appbar-title h1 { font-size: calc(18px * var(--fs, 14) / 14); white-space: nowrap; }
-  .app-search { flex: 1 1 100px; min-width: 0; height: 34px; padding: 0 8px; gap: 6px; }
+  .appbar-brand, .appbar-title .sub, .app-actions .fav-wrap, .app-actions .notify-wrap { display: none; }
+  .appbar-title h1 { font-size: calc(16px * var(--fs, 14) / 14); white-space: normal; }
+  /* long page names wrap onto a second line instead of being cut to a few letters */
+  .page-heading h1 .title-text { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.18; }
+  .app-search { height: 34px; padding: 0 6px; gap: 4px; }
   .app-search-input { font-size: calc(12px * var(--fs, 14) / 14); }
-  .app-search kbd { display: none; }
-  .app-actions { gap: 4px; }
-  .app-actions .app-icon-btn { width: 32px; height: 32px; }
-  .app-actions .btn.app-toggle { width: 32px; height: 32px; padding: 0; font-size: 0; line-height: 0; }
-  .app-toggle::before { content: "↩"; font-size: 17px; line-height: 1; }
+  .app-search-save { display: none; }
+  .app-search-filter { width: 22px; height: 22px; }
   .page { --page-pad: calc(16px * var(--pad)); }
   .page-head { align-items: flex-start; flex-wrap: wrap; }
   .page-head h1 { font-size: calc(20px * var(--fs, 14) / 14); }
+}
+
+/* The app bar adapts to the width of the shell it sits in (for example while the Customise drawer narrows the shell). */
+.appbar { container: appbar / inline-size; }
+@container appbar (max-width: 1120px) {
+  .appbar-brand { flex: none; }
+  .appbar-title { flex: 0 0 auto; }
+  .app-search { flex: 0 1 280px; min-width: 150px; }
+}
+@container appbar (max-width: 1000px) {
+  .appbar-title .sub { display: none; }
+}
+@container appbar (max-width: 900px) {
+  .appbar-brand .brand-text { display: none; }
+  .appbar-title { flex: 1 1 auto; min-width: 5.5em; padding-left: 0; }
+  .app-search { flex: 0 1 160px; min-width: 88px; max-width: 260px; }
+  .app-search kbd { display: none; }
+  .app-actions { gap: 4px; }
+  .app-actions .app-icon-btn { width: 32px; height: 32px; }
+}
+@container appbar (max-width: 820px) {
+  .appbar > .next-class { display: none; }
+}
+@container appbar (max-width: 680px) {
+  .app-actions .btn.app-toggle { width: 32px; height: 32px; padding: 0; font-size: 0; line-height: 0; }
+  .app-toggle::before { content: "↩"; font-size: 17px; line-height: 1; }
+}
+@container appbar (max-width: 520px) {
+  .appbar-brand { display: none; }
+  .appbar-title h1 { font-size: calc(16px * var(--fs, 14) / 14); }
+  .app-search { flex: 0 1 112px; min-width: 72px; }
 }

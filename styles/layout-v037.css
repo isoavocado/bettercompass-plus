@@ -94,13 +94,13 @@
   grid-template-rows: var(--appbar-h) minmax(0, 1fr) auto;
   grid-template-areas: "appbar" "body" "nav";
 }
+/* the dock bar wraps onto as many rows as it needs, so every page stays visible without a hidden scrollbar */
 :host([data-layout="dock"]) .nav {
-  flex: none; flex-direction: row; align-items: center; gap: 8px; width: 100%; margin: 0;
+  box-sizing: border-box; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 8px; width: 100%; margin: 0;
   padding: 8px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  overflow: visible;
 }
-:host([data-layout="dock"]) .nav::-webkit-scrollbar { display: none; }
-:host([data-layout="dock"]) .nav-group { flex: none; flex-direction: row; }
+:host([data-layout="dock"]) .nav-group { flex: 0 1 auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
 :host([data-layout="dock"]) .nav-group-label { display: none; }
 :host([data-layout="dock"]) .nav-group + .nav-group { padding: 0 0 0 8px; border-top: 0; border-left: 1px solid var(--page-line); }
 :host([data-layout="dock"]) .nav > .nav-more-btn { flex: none; }
@@ -199,8 +199,8 @@
   position: static; display: flex; flex-direction: column; gap: 6px; overflow: visible; padding: 0; margin: 0;
   border: 0; border-radius: 0; background: transparent; background-image: none;
 }
-.bc-customise .set-tab-row { position: relative; display: flex; flex-direction: row; flex-wrap: nowrap; gap: 4px; overflow-x: auto; padding: 4px 3px; scrollbar-width: none; }
-.bc-customise .set-tab-row::-webkit-scrollbar { display: none; }
+/* the tabs wrap onto more rows, so every Settings tab is visible without a hidden scrollbar */
+.bc-customise .set-tab-row { position: relative; display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 4px 3px; }
 .bc-customise .set-search-wrap { padding: 0 0 4px; margin: 0; }
 .bc-customise .set-search-empty { margin: 2px 2px 0; }
 /* tabs look and move like the sidebar buttons: pill shape, icon, hover lift and a sliding accent pill */

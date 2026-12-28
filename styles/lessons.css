@@ -20,10 +20,13 @@
 .win .sub { color: var(--muted); font-size: calc(12px * var(--fs, 14) / 14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .win-tools { display: flex; gap: 6px; flex: none; }
 .win-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+/* A window body with a single pane (the class window's subject list or an event with no side pane) gives that pane the whole width. */
+.win-body:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 .lw-list { overflow: auto; padding: 10px; border-right: 1px solid var(--line); }
 .lw-detail { overflow: auto; padding: 4px 16px 24px; }
 @container (max-width: 640px) {
   .win-body { grid-template-columns: 1fr; grid-template-rows: minmax(90px, 32%) minmax(0, 1fr); }
+  .win-body:has(> :only-child) { grid-template-rows: minmax(0, 1fr); }
   .lw-list { border-right: 0; border-bottom: 1px solid var(--line); }
 }
 .win-grip { position: absolute; z-index: 2; }
